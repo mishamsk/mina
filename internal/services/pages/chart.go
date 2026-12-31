@@ -54,7 +54,8 @@ const (
 )
 
 // ChartFigures is what a display adds to its rows so that the browser never sums or divides. A figure is nil when its
-// row holds no value, and a share also when its row sums to zero.
+// row holds no value, and a share also when its row sums to zero. Shares show parts of a whole, so no negative amount
+// has one or counts in the sum they are of.
 type ChartFigures struct {
 	// Totals holds the sum of each row of a stack.
 	Totals []*values.Decimal
@@ -62,6 +63,8 @@ type ChartFigures struct {
 	Total *values.Decimal
 	// Shares holds for each row the percent each series has of the row, or a donut's slice of the total.
 	Shares [][]*values.Decimal
+	// NotDrawn counts the negative amounts that a chart of shares leaves out.
+	NotDrawn int
 }
 
 func decodeChart(config object) (*ChartSettings, error) {
@@ -226,8 +229,9 @@ func (r *SQLResult) stackFigures(asShares bool) (*ChartFigures, error) {
 			if err != nil {
 				return nil, err
 			}
-			if asShares && amount != nil && amount.Sign() < 0 {
-				return nil, displayError("shares take no negative value; %q has one", r.Columns[series+1].Name)
+			if asShares && isNegative(amount) {
+				figures.NotDrawn++
+				continue
 			}
 			amounts[series] = amount
 		}
@@ -245,19 +249,23 @@ func (r *SQLResult) stackFigures(asShares bool) (*ChartFigures, error) {
 	return figures, nil
 }
 
-// donutFigures folds the rows past the largest slices and works out the total and the share of each slice.
+// donutFigures folds the rows past the largest slices and works out the total and the share of each slice. Rows with a
+// negative amount are no slices and come last.
 func (r *SQLResult) donutFigures() (*ChartFigures, error) {
-	amounts := make([]*values.Decimal, len(r.Rows))
-	for index, row := range r.Rows {
+	drawn, negative := [][]any{}, [][]any{}
+	var amounts []*values.Decimal
+	for _, row := range r.Rows {
 		amount, err := cellDecimal(row[1])
 		if err != nil {
 			return nil, err
 		}
-		if amount != nil && amount.Sign() < 0 {
-			return nil, displayError("donut takes no negative amount; %q has one", r.Columns[1].Name)
+		if isNegative(amount) {
+			negative = append(negative, row)
+			continue
 		}
-		amounts[index] = amount
+		drawn, amounts = append(drawn, row), append(amounts, amount)
 	}
+	r.Rows = drawn
 	total, err := sum(amounts)
 	if err != nil {
 		return nil, err
@@ -267,11 +275,12 @@ func (r *SQLResult) donutFigures() (*ChartFigures, error) {
 			return nil, err
 		}
 	}
-	percents, err := shares(amounts, total)
+	r.Rows = append(r.Rows, negative...)
+	percents, err := shares(append(amounts, make([]*values.Decimal, len(negative))...), total)
 	if err != nil {
 		return nil, err
 	}
-	figures := &ChartFigures{Total: total, Shares: make([][]*values.Decimal, len(percents))}
+	figures := &ChartFigures{Total: total, Shares: make([][]*values.Decimal, len(percents)), NotDrawn: len(negative)}
 	for index, percent := range percents {
 		figures.Shares[index] = []*values.Decimal{percent}
 	}
@@ -336,6 +345,8 @@ func cellDecimal(cell any) (*values.Decimal, error) {
 		return nil, nil
 	}
 }
+
+func isNegative(amount *values.Decimal) bool { return amount != nil && amount.Sign() < 0 }
 
 // sum adds the amounts that are there, or returns nil when none is.
 func sum(amounts []*values.Decimal) (*values.Decimal, error) {

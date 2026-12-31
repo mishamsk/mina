@@ -3477,7 +3477,7 @@ func Operations() []Operation {
 						{
 							Name:        "display",
 							Type:        "string",
-							Description: "Table keeps every column. Trend draws numeric series over its first column, with nulls for gaps, and puts the rows in date order when that column is a date. Bar draws numeric series over its first column, in row order. Combo draws what bar does, and the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut takes a name first and then a numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.",
+							Description: "Table keeps every column. Trend draws numeric series over its first column, with nulls for gaps, and puts the rows in date order when that column is a date. Bar draws numeric series over its first column, in row order. Combo draws what bar does, and the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut takes a name first and then a numeric amount. Rows with a negative amount are no slices and come last; of more than five others the read keeps the five largest not named Other, in row order, and adds up the rest in a row named Other after them.",
 							Required:    true,
 							Enum:        []string{"table", "trend", "bar", "combo", "scatter", "donut"},
 						},

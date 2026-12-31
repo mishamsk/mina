@@ -593,6 +593,7 @@ export const Bars = ({
       <ShareStrip
         entries={series.map(({ column, format, key, name, slot, light }, i) => {
           const amount = result.rows[0]?.[column];
+          const share = result.chart?.shares?.[0]?.[column - 1];
           return {
             amount: amount == null ? "—" : format.compact(Number(amount)),
             exact: categories[0]?.tip[i]?.value ?? "",
@@ -601,7 +602,7 @@ export const Bars = ({
             name,
             percent: categories[0]?.marks[i]?.drawn ?? 0,
             share: categories[0]?.marks[i]?.label ?? "",
-            slot,
+            slot: amount != null && share == null ? undefined : slot,
           };
         })}
       />

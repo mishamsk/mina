@@ -17,10 +17,11 @@ interface Slice {
   readonly amount: string;
   readonly drawn: number;
   readonly exact: string;
-  readonly fill: string;
+  readonly fill?: string;
   readonly name: string;
   readonly share: string;
-  readonly slot: SeriesSlot;
+  /** Absent for an amount that is not drawn, which has no share. */
+  readonly slot?: SeriesSlot;
 }
 
 const size = 176;
@@ -40,19 +41,28 @@ export const Donut = ({
     const share = chart?.shares?.[index]?.[0];
     // The server names the slice it folds the rest into.
     const folded = name === "Other";
-    const slot = folded ? neutralSlot : seriesSlot(index);
+    const slot =
+      amount != null && share == null
+        ? undefined
+        : folded
+          ? neutralSlot
+          : seriesSlot(index);
     return {
       amount: amount == null ? "—" : format.compact(Number(amount)),
       drawn: Number(amount ?? 0),
       exact: amount == null ? "—" : format.exact(amount),
-      fill: slot.ink,
+      fill: slot?.ink,
       name:
         name == null
           ? "—"
           : folded
             ? name
             : formatFigure(name, names.type, formats?.[names.name]),
-      share: share == null ? "—" : formatFigure(share, "decimal", "pct"),
+      share: !slot
+        ? ""
+        : share == null
+          ? "—"
+          : formatFigure(share, "decimal", "pct"),
       slot,
     };
   });
@@ -81,7 +91,7 @@ export const Donut = ({
             }}
           />
           <Pie
-            data={slices}
+            data={slices.filter(({ slot }) => slot)}
             dataKey="drawn"
             endAngle={-270}
             innerRadius="60%"
@@ -107,7 +117,9 @@ export const Donut = ({
           <Tooltip
             key={index}
             asChild
-            label={`${name} · ${title}: ${exact} · ${share}`}
+            label={[name, `${title}: ${exact}`, share]
+              .filter(Boolean)
+              .join(" · ")}
           >
             <li
               className="grid grid-cols-[12px_minmax(0,1fr)_auto_3.2em] items-center gap-2 py-1.25 leading-[1.4]"

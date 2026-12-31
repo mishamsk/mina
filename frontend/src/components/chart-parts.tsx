@@ -1,6 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
 import { DefaultZIndexes, ZIndexLayer } from "recharts";
 
+import { cn } from "@/lib/utils";
+
 /** One series color: the ink form it fills with and the bright form of a lighter series beside it. */
 export interface SeriesSlot {
   readonly ink: string;
@@ -25,21 +27,29 @@ export const seriesSlot = (index: number): SeriesSlot =>
   slots[index % slots.length] ?? neutralSlot;
 
 /** The fill of a block in a series color; a lighter series is the bright form inside an outline of the ink form. */
-export const slotStyle = (slot: SeriesSlot, light = false): CSSProperties =>
-  light
+export const slotStyle = (
+  slot?: SeriesSlot,
+  light = false,
+): CSSProperties | undefined =>
+  slot &&
+  (light
     ? { backgroundColor: slot.bright, border: `2px solid ${slot.ink}` }
-    : { backgroundColor: slot.ink };
+    : { backgroundColor: slot.ink });
 
+/** The square of a series in a legend. Without a slot its cell stays empty. */
 export const BarSwatch = ({
   light,
   slot,
 }: {
   readonly light?: boolean;
-  readonly slot: SeriesSlot;
+  readonly slot?: SeriesSlot;
 }) => (
   <span
     aria-hidden="true"
-    className="size-3 shrink-0 border border-[var(--border-ink)]"
+    className={cn(
+      "size-3 shrink-0",
+      slot && "border border-[var(--border-ink)]",
+    )}
     style={slotStyle(slot, light)}
   />
 );

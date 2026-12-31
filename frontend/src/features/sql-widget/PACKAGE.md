@@ -14,7 +14,7 @@
 - A combined chart is a bar chart with lines, whose labels stand inside the foot of each bar with room for them, because the lines cross its end.
 - Recharts walks only category axes by keyboard, so a scatter's arrow keys point at one mark after another, and its tooltip has the one path of a pointer.
 - Totals and shares come from the server. The browser sums only positions, and an answer without them draws plain bars.
-- A chart whose rows give no mark says `No values to draw.`
+- A chart whose rows give no mark says `No values to draw.` An amount without a share is one that a chart of shares does not draw, and the answer counts these for the one line under the card's chart.
 
 ## Boundaries
 

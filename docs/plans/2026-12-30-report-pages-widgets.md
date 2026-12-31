@@ -83,14 +83,15 @@ A Mina page can be a household spending report: big numbers fed by a sum over on
 | `display` | Result | `chart` | The read adds under `chart` |
 | --- | --- | --- | --- |
 | `trend` | the axis first, in date order when it is a date and in row order otherwise; then numeric series | none | nothing |
-| `bar` | the axis first, in row order; then numeric series | `orientation`: `upright` (the default) or `sideways`; `stack`; `shares`, stacked too; `light`: series drawn lighter | with `stack` or `shares`, `totals`, one for each row; with `shares`, `shares`, one percent for each row and series |
+| `bar` | the axis first, in row order; then numeric series | `orientation`: `upright` (the default) or `sideways`; `stack`; `shares`, stacked too; `light`: series drawn lighter | with `stack` or `shares`, `totals`, one for each row; with `shares`, `shares`, one percent for each row and series, and `not_drawn` |
 | `combo` | as `bar` | `lines`: up to two series drawn as lines; `light` | nothing |
-| `donut` | a name, then a numeric amount | none | rows as returned when there are five or fewer, else the five largest in query order, then `Other`; `total`; `shares`, one percent for each row |
+| `donut` | a name, then a numeric amount | none | rows as returned when there are five or fewer, else the five largest in query order, then `Other`; rows with a negative amount last; `total`; `shares`, one percent for each row; `not_drawn` |
 | `scatter` | the columns its settings name | `x`, `y`; optional `size`, `series`, `name` | nothing |
 
 - Settings name columns by the name the query returns. The database numbers a repeated name, so names are unique.
 - A `light` series follows the series it restates. A single sideways bar of shares draws as the strip with its amount legend; it has no setting.
-- A result that does not fit its display, a negative value under `shares` or `donut`, or a setting that names no column is refused with a message that starts `display:`.
+- `shares` and `donut` draw positive amounts only, and their totals, shares and `Other` count those alone. `not_drawn` counts the negative ones, which the card states under the chart.
+- A result that does not fit its display or a setting that names no column is refused with a message that starts `display:`.
 
 ### Reads
 
@@ -418,5 +419,5 @@ Needs Task 1. Add `scatter` with its named columns: one mark for each row over t
 
 Needs Task 1. Add `donut`: the server keeps the five largest slices and folds the rest into `Other`, last and neutral, with the total and each share; the browser draws the ring with the compact total in its middle and a legend of every amount and share.
 
-- [x] App-tests cover five rows or fewer left as they are, more folded exactly, and a negative amount refused.
+- [x] App-tests cover five rows or fewer left as they are, more folded exactly, and a negative amount left out.
 - [x] Commit as `feat(pages): donut display for SQL widgets`.

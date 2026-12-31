@@ -312,6 +312,8 @@ Each screen below defines its purpose, layout, behavior, and primary data source
 - A combined chart draws up to two line series over its bars on one scale, such as a forecast or a target against actual. Bar values sit inside the foot of each bar, and line values are in the tooltip.
 - A trend's value axis starts at a round value below its lowest point, so the lines' shape reads. Bars always start at zero.
 - A donut draws at most six slices, `Other` last when it folds rows into it, with the compact total in its middle and a legend listing every slice's amount and share.
+- A donut and a bar of shares draw positive amounts only, and shares, `Other` and the donut's total count those alone.
+- A negative amount is left out and the card says so under the chart: `N negative amounts not drawn`. A donut and a single bar of shares list it after their drawn entries with its amount and no color or share, and a chart of several bars lists it in the tooltip.
 - A scatter draws one mark per row over two numeric axes, each with its title. A size column scales each mark, and a series column gives each series its own color and shape.
 - Bar, combined, scatter and trend charts with more than one series name them in a legend above the plot. An axis name that does not fit wraps onto a second line, and short names such as months thin out.
 - A group card is a titled card holding the widgets that name it, in the page's order. Its title sits where every widget's title sits.

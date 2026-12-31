@@ -2186,7 +2186,7 @@ export type SqlWidgetChart = {
      */
     stack?: boolean;
     /**
-     * Stacks a row's series into one bar of shares of 100%, without negative values. A single sideways bar of shares draws as a strip whose legend carries the amounts.
+     * Stacks a row's series into one bar of shares of 100%, which draws positive amounts only. A single sideways bar of shares draws as a strip whose legend carries the amounts.
      */
     shares?: boolean;
     /**
@@ -2237,7 +2237,7 @@ export type FigureFormat = 'usd' | 'usd_compact' | 'usd_compact_signed' | 'pct' 
 export type SqlWidgetQuery = string;
 
 /**
- * Table keeps every column. Trend draws numeric series over its first column, with nulls for gaps, and puts the rows in date order when that column is a date. Bar draws numeric series over its first column, in row order. Combo draws what bar does, and the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut takes a name first and then a numeric amount without negative values; with more than five rows the read keeps the five largest of those not named Other, in row order, and adds up the rest in a last row named Other.
+ * Table keeps every column. Trend draws numeric series over its first column, with nulls for gaps, and puts the rows in date order when that column is a date. Bar draws numeric series over its first column, in row order. Combo draws what bar does, and the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut takes a name first and then a numeric amount. Rows with a negative amount are no slices and come last; of more than five others the read keeps the five largest not named Other, in row order, and adds up the rest in a row named Other after them.
  */
 export type SqlWidgetDisplay = 'table' | 'trend' | 'bar' | 'combo' | 'scatter' | 'donut';
 
@@ -2280,17 +2280,21 @@ export type ReadTodayEndsAt = string;
  */
 export type SqlWidgetChartFigures = {
     /**
-     * The sum of each row of a stack. Null when the row holds no value.
+     * The sum of each row of a stack, without negative amounts in a bar of shares. Null when the row holds no value to add up.
      */
     totals?: Array<string | null>;
     /**
-     * The sum of a donut. Absent when no row holds an amount.
+     * The sum of a donut's slices. Absent when no slice holds an amount.
      */
     total?: string;
     /**
-     * The percent of its row for each series of each row of a bar of shares, or the percent of the total for each row of a donut. Null for a missing value and for a sum of zero.
+     * The percent of its row for each series of each row of a bar of shares, or the percent of the total for each row of a donut. Null for a missing or negative value and for a sum of zero.
      */
     shares?: Array<Array<string | null>>;
+    /**
+     * How many negative amounts a donut or a bar of shares leaves out. Absent when there is none.
+     */
+    not_drawn?: number;
 };
 
 export type SqlWidgetColumn = {

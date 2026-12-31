@@ -17,7 +17,8 @@ export interface ShareStripEntry {
   /** Its length, in percent of the strip. */
   readonly percent: number;
   readonly share: string;
-  readonly slot: SeriesSlot;
+  /** Absent for an amount that is not drawn. */
+  readonly slot?: SeriesSlot;
 }
 
 const entryWidth = 150;
@@ -37,6 +38,10 @@ export const ShareStrip = ({
   const holder = useRef<HTMLUListElement>(null);
   const width = useElementSize(holder)?.width ?? 0;
   const drawn = entries.filter(({ percent }) => percent > 0);
+  const listed = [
+    ...entries.filter(({ slot }) => slot),
+    ...entries.filter(({ slot }) => !slot),
+  ];
   return (
     <div className="font-mono text-xs">
       <div className="paper:h-6.5 flex h-8" aria-hidden="true">
@@ -64,7 +69,7 @@ export const ShareStrip = ({
           gridTemplateColumns: `repeat(${legendColumns(entries.length, width)}, minmax(0, 1fr))`,
         }}
       >
-        {entries.map(({ amount, exact, key, light, name, share, slot }) => (
+        {listed.map(({ amount, exact, key, light, name, share, slot }) => (
           <li key={key}>
             <span className="flex items-center gap-2 wrap-anywhere">
               <BarSwatch light={light} slot={slot} />

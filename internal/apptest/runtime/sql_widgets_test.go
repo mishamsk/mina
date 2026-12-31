@@ -130,7 +130,7 @@ func TestSQLFormats(t *testing.T) {
 func TestSQLBars(t *testing.T) {
 	c := apptest.New(t)
 	ctx := context.Background()
-	const spending = "SELECT 'Food' AS name, 10.10 AS spent, 20.20 AS planned, NULL::BIGINT AS gifts UNION ALL SELECT 'Rent', 0, 0, 0 UNION ALL SELECT 'Fun', 1, 1, 1 UNION ALL SELECT NULL, NULL, NULL, NULL"
+	const spending = "SELECT 'Food' AS name, 10.10 AS spent, 20.20 AS planned, NULL::BIGINT AS gifts UNION ALL SELECT 'Rent', 0, 0, 0 UNION ALL SELECT 'Fun', 1, 1, 1 UNION ALL SELECT NULL, NULL, NULL, NULL UNION ALL SELECT 'Travel', -200, 1, 3 UNION ALL SELECT 'Refunds', -1, NULL, -2"
 	preview := func(query string, chart httpclient.SQLWidgetChart) *httpclient.PreviewSQLWidgetResponse {
 		t.Helper()
 		r, err := c.REST().PreviewSQLWidgetWithResponse(ctx, httpclient.SQLWidgetPreview{Query: query, Display: httpclient.SQLDisplayBar, Chart: &chart})
@@ -146,8 +146,8 @@ func TestSQLBars(t *testing.T) {
 		want  string
 	}{
 		{"grouped", httpclient.SQLWidgetChart{Light: &[]string{"planned"}}, ``},
-		{"stacked", httpclient.SQLWidgetChart{Stack: &yes, Orientation: &sideways}, `"chart":{"totals":["30.30000000","0.00000000","3.00000000",null]}`},
-		{"shares", httpclient.SQLWidgetChart{Shares: &yes}, `"shares":[["33.33333333","66.66666667",null],[null,null,null],["33.33333333","33.33333333","33.33333333"],[null,null,null]]`},
+		{"stacked", httpclient.SQLWidgetChart{Stack: &yes, Orientation: &sideways}, `"chart":{"totals":["30.30000000","0.00000000","3.00000000",null,"-196.00000000","-3.00000000"]}`},
+		{"shares", httpclient.SQLWidgetChart{Shares: &yes}, `"chart":{"not_drawn":3,"shares":[["33.33333333","66.66666667",null],[null,null,null],["33.33333333","33.33333333","33.33333333"],[null,null,null],[null,"25.00000000","75.00000000"],[null,null,null]],"totals":["30.30000000","0.00000000","3.00000000",null,"4.00000000",null]}`},
 	} {
 		r := preview(spending, tc.chart)
 		requireClientResponse(t, tc.name, nil, r.StatusCode(), 200, r.Body)
@@ -163,7 +163,6 @@ func TestSQLBars(t *testing.T) {
 		{"SELECT 'Food' AS name", httpclient.SQLWidgetChart{}, "display: bar needs a numeric series after its first column"},
 		{"SELECT 'Food' AS name, 1 AS spent, 'x' AS note", httpclient.SQLWidgetChart{}, "display: bar column 3 must be integer or decimal"},
 		{spending, httpclient.SQLWidgetChart{Light: &[]string{"plan"}}, "display: light names no series"},
-		{"SELECT 'Food' AS name, -1 AS spent, 2 AS planned", httpclient.SQLWidgetChart{Shares: &yes}, "display: shares take no negative value"},
 		{spending, httpclient.SQLWidgetChart{Orientation: &tilted}, "chart.orientation: value is not one of the allowed values"},
 	} {
 		r := preview(tc.query, tc.chart)
@@ -244,7 +243,9 @@ func TestSQLDonut(t *testing.T) {
 		{"rest folded", five + " UNION ALL SELECT 'Pets', 5 UNION ALL SELECT 'Trips', 5 UNION ALL SELECT 'Books', 100", `"rows":[["Rent","30"],["Food","25"],["Fun","15"],["Pets","5"],["Books","100"],["Other","25"]]`},
 		{"rest folded exactly", "SELECT 'Slice ' || i AS name, CAST(0.1 * i AS DECIMAL(18,8)) AS spent FROM range(1, 9) t(i)", `["Slice 8","0.80000000"],["Other","0.60000000"]]`},
 		{"nothing spent", "SELECT 'Food' AS name, 0 AS spent", `"chart":{"shares":[[null]],"total":"0.00000000"}`},
-		{"negative", five + " UNION ALL SELECT 'Refund', -1", `display: donut takes no negative amount; \"spent\" has one`},
+		{"negative left out", "SELECT 'Refund' AS name, -1 AS spent UNION ALL SELECT 'Other', -7 UNION ALL " + five, `"chart":{"not_drawn":2,"shares":[["33.33333333"],["27.77777778"],["22.22222222"],["16.66666667"],[null],[null],[null]],"total":"90.00000000"}`},
+		{"negative after the fold", "SELECT 'Refund' AS name, -1 AS spent UNION ALL " + five + " UNION ALL SELECT 'Pets', 5 UNION ALL SELECT 'Books', 5", `["Pets","5"],["Books","5"],["Other","20"],["Refund","-1"]]`},
+		{"nothing positive", "SELECT 'Food' AS name, 0 AS spent UNION ALL SELECT 'Refund', -1", `"chart":{"not_drawn":1,"shares":[[null],[null]],"total":"0.00000000"}`},
 		{"no amount", "SELECT 'Food' AS name", "display: donut needs a numeric series after its first column"},
 	} {
 		r, err := c.REST().PreviewSQLWidgetWithResponse(t.Context(), httpclient.SQLWidgetPreview{Query: tc.query, Display: httpclient.SQLDisplayDonut})

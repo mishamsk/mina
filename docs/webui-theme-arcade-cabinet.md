@@ -149,6 +149,7 @@ Theme treatments for the shared component inventory in `docs/webui-design.md`:
 - A lighter series is its partner's bright form inside a 2px outline of the partner's ink form, in the plot and the legend alike.
 - Lines over bars: 4px ink, dashed `8 4` then `2 8` with flat ends, and 4px dots outlined in ink and filled yellow-bright then white, as on the flow report's trend.
 - Donut: 176px across with a 60% hole, 2px card-colored gaps between slices and the total in 20px mono Bold; beside its legend from 28rem of card width and above it below.
+- A chart's `not drawn` line is 12px sans muted, 8px under the chart and its legend. A legend entry that is not drawn leaves its swatch cell empty.
 - Scatter marks: squares, diamonds and triangles by series, a 65% fill under a 1.5px outline of the same color, 9px across or 7 to 22px by size.
 - Group card: one white card with 16px padding; rows 16px apart with a 1px `--hairline` between them; inner titles 14px mono SemiBold; inner blocks have no outline, shadow or padding, except the padding of a big number's tile.
 - Group card columns: narrow and wide widgets share a row 2:3 from 32rem of card width, or by the group's own split; no column is narrower than 11rem.

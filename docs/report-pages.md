@@ -137,15 +137,16 @@ A SQL widget's `display` is `table` or one of these. `chart` beside it holds the
 | `trend` | the axis first, in date order when it is a date and in row order otherwise; then numeric series | none |
 | `bar` | the axis first, in row order; then numeric series | `orientation`: `upright` (the default) or `sideways`; `stack`; `shares`, stacked too; `light`: series drawn lighter |
 | `combo` | as `bar` | `lines`: up to two series drawn as lines; `light` |
-| `donut` | a name, then a numeric amount without negative values | none |
+| `donut` | a name, then a numeric amount | none |
 | `scatter` | one mark for each row that has both `x` and `y`, in the columns its settings name | `x` and `y`, numeric; optional `size`, numeric, `series` and `name` |
 
 - A name the query repeats comes back with a number after it. A `light` series follows the series it restates.
 - The server works out what a chart adds to its rows: with `stack` or `shares` a total for each row, and with `shares` each series' percent of its row, rounded to 8 decimals. A row that sums to zero has no shares.
 - A donut of up to five rows keeps them as returned. With more, the server keeps the five largest of the rows not named `Other`, in row order, and adds up all the rest in a last row `Other`. It works out the total and each row's share of it. The amount's column names the total.
+- `shares` and `donut` draw positive amounts only, and their totals, shares and `Other` count those alone. A negative amount has no share, comes after `Other` in a donut, and counts in the answer's `not_drawn`, which the card states under the chart.
 - A single `sideways` bar of `shares` draws as a strip whose legend carries the amounts.
 - A scatter's axis takes its column's name as its title. It reaches zero unless its values lie close together and far from it, as years do, and a whole number without a format reads as plain digits. A negative size draws the smallest mark.
-- A result that does not fit its display, a negative value under `shares` or `donut` and a setting that names no such column fail the read with a message that starts `display:`.
+- A result that does not fit its display and a setting that names no such column fail the read with a message that starts `display:`.
 
 ## Dependency Order
 

@@ -30,6 +30,13 @@ const drawsMarks = (
   );
 };
 
+/** Says how many amounts a chart of shares leaves out. */
+const NotDrawn = ({ count }: { readonly count: number }) => (
+  <p className="text-muted-foreground mt-2 text-xs/normal">
+    {count} negative {count === 1 ? "amount" : "amounts"} not drawn
+  </p>
+);
+
 type Props = WidgetProps<SqlWidgetConfig>;
 export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
   const focusTarget = useRef<HTMLElement>(null);
@@ -95,6 +102,9 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
                 <Donut config={shown} result={result} />
               ) : (
                 <Bars result={result} config={shown} />
+              )}
+              {result.chart?.not_drawn && (
+                <NotDrawn count={result.chart.not_drawn} />
               )}
             </>
           ) : result === null && !loading ? (

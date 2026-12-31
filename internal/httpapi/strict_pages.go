@@ -207,6 +207,9 @@ func chartFigures(chart *pages.ChartFigures) *openapi.SQLWidgetChartFigures {
 		}
 		figures.Shares = &shares
 	}
+	if chart.NotDrawn > 0 {
+		figures.NotDrawn = &chart.NotDrawn
+	}
 	return figures
 }
 
