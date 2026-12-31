@@ -166,7 +166,7 @@ export const seriesFormat = (format?: FigureFormat): SeriesFormat => {
         compact: (value) => compactAmount(value, plus),
         exact: (value) => exactAmount(value, plus),
         label: (value) =>
-          signed(nearest(value), compact(Math.abs(value), true)),
+          signed(nearest(value), compact(Math.abs(value), true), plus),
       };
     }
     case "pct":
