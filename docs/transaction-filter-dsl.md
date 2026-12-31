@@ -9,7 +9,7 @@ This document owns the transaction filter language: grammar, fields, matching se
 - Whitespace outside quoted values is insignificant, including around fields, operators, values, keywords, and parentheses. Whitespace inside a quoted value is data, and values containing whitespace must be quoted: `member : "Avery Blake"` is valid while `member : Avery Blake` is not.
 - Membership terms have the shape `field:value`. Unquoted values cannot contain a colon; values containing a colon must be double quoted so the membership separator is unambiguous.
 - Comparison terms use `field OP value`, where `OP` is one of `=`, `>`, `>=`, `<`, or `<=`.
-- Values containing whitespace, parentheses, quotes, or colons beyond the membership separator must be double quoted with `"…"`; inside quotes, `\"`, `\\`, and `\*` represent a quote, backslash, and literal asterisk respectively. The asterisk escape distinguishes an exact entity FQN equal to `*` or ending in `:*` from an all-entity or hierarchy scope.
+- Values containing whitespace, parentheses, quotes, or colons beyond the membership separator must be double quoted with `"…"`, except [named values](#named-values); inside quotes, `\"`, `\\`, and `\*` represent a quote, backslash, and literal asterisk respectively. The asterisk escape distinguishes an exact entity FQN equal to `*` or ending in `:*` from an all-entity or hierarchy scope.
 - An empty expression is invalid; `filter` must contain at least one term.
 - Valid examples include `amount > 5`, `amount=19..20`, `member : "Avery Blake"`, `memo:"summit dinner"`, `not transaction:#42`, and `(tag:A or tag:B) and not lifecycle:cancelled`.
 
