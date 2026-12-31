@@ -53,7 +53,7 @@ Page SQL is one read-only `SELECT` over the accounting tables and Mina's [reserv
 - A table whose id is an SQL keyword is read in quotes: `FROM "any"`.
 - A CTE cannot take the id of a page variable or the name of a reserved table. It may take the name of an accounting table, which it then hides.
 - `date_trunc` returns a timestamp: write `CAST(date_trunc('year', $today) AS DATE)`.
-- An unnested empty list has no element type, which some functions refuse: cast its column, as in `starts_with(category, CAST(path AS VARCHAR))`.
+- An unnested empty list has no element type, which some functions refuse: cast its column, as in `starts_with(category || ':', CAST(path AS VARCHAR) || ':')`.
 - `$today` is the page's date. `current_date` is the database's own clock.
 
 ## Filter Tables
