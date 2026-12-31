@@ -214,10 +214,10 @@ Each task writes the part it makes true, in the same commit. The pull request de
 - [x] The Transactions filter bar accepts memo and id terms, and the frontend e2e suite covers it.
 - [x] Every other screen, every saved page without variables and every filter accepted before this pull request behaves as before; Task 1's tests pass unchanged except where a task names a changed refusal.
 - [x] Every item in [Where each design item lands](#where-each-design-item-lands) is delivered, and the documents say what [Documents](#documents) lists.
-- [ ] The pull request description states `UI impact: yes`, attaches 1440x900 screenshots of the Advanced filter bar with memo and id terms and of the acceptance page, and lists every changed ground-truth sentence with its document.
-- [ ] `just pre-commit`, `just test`, `just test-integration` and `just test-frontend-e2e` pass on the final commit.
-- [ ] The PR owner records the pull request on Kata `mina#qh75` and leaves it open; the implementer does not write to Kata.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
+- [x] The pull request description states `UI impact: yes`, attaches 1440x900 screenshots of the Advanced filter bar with memo and id terms and of the acceptance page, and lists every changed ground-truth sentence with its document.
+- [x] `just pre-commit`, `just test`, `just test-integration` and `just test-frontend-e2e` pass on the final commit.
+- [x] The PR owner records the pull request on Kata `mina#qh75` and leaves it open; the implementer does not write to Kata.
+- [x] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
 ## Tasks
 
