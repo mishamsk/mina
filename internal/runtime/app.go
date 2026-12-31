@@ -370,7 +370,12 @@ func newAppServices(
 	}
 	services.Settings = settingsService
 	// Appconfig keys a provider's settings group by the provider's id.
-	services.BankFeeds = bankfeeds.NewService(plaidProvider(cfg, opts), settingsService.GroupFields(plaid.Configuration.ProviderID))
+	services.BankFeeds = bankfeeds.NewService(bankfeeds.Options{
+		Provider:  plaidProvider(cfg, opts),
+		Settings:  settingsService.GroupFields(plaid.Configuration.ProviderID),
+		Positions: store.NewReadingPositionStore(appDB),
+		OneShot:   opts.ExecutionProfile == ExecutionProfileOneShot,
+	})
 	services.Demo = newDemoService(appDB, cfg, opts, services)
 	services.Authentication = authenticationService
 

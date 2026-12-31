@@ -1627,6 +1627,36 @@ func (e ProviderId) Valid() bool {
 	}
 }
 
+// Defines values for ProviderSignInState.
+const (
+	ProviderSignInStateConnected         ProviderSignInState = "connected"
+	ProviderSignInStateDeclined          ProviderSignInState = "declined"
+	ProviderSignInStateExited            ProviderSignInState = "exited"
+	ProviderSignInStateExpired           ProviderSignInState = "expired"
+	ProviderSignInStateLooksLikeExisting ProviderSignInState = "looks_like_existing"
+	ProviderSignInStatePending           ProviderSignInState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the ProviderSignInState enum.
+func (e ProviderSignInState) Valid() bool {
+	switch e {
+	case ProviderSignInStateConnected:
+		return true
+	case ProviderSignInStateDeclined:
+		return true
+	case ProviderSignInStateExited:
+		return true
+	case ProviderSignInStateExpired:
+		return true
+	case ProviderSignInStateLooksLikeExisting:
+		return true
+	case ProviderSignInStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProviderState.
 const (
 	ProviderStateConfigurationUnreadable ProviderState = "configuration_unreadable"
@@ -5651,6 +5681,11 @@ type ProviderConnectionHealth string
 // ProviderConnectionRepairReason `sign_in_required` is repaired by signing in at the bank again; `connection_gone` is no longer known to the provider's source, so the bank has to be connected as new.
 type ProviderConnectionRepairReason string
 
+// ProviderDisconnectRequest defines model for ProviderDisconnectRequest.
+type ProviderDisconnectRequest struct {
+	ConnectionHandle string `json:"connection_handle"`
+}
+
 // ProviderId defines model for ProviderId.
 type ProviderId string
 
@@ -5664,7 +5699,7 @@ type ProviderKey struct {
 
 // ProviderResponse defines model for ProviderResponse.
 type ProviderResponse struct {
-	// Connections Connections made for the running environment and keys. Others are kept and not listed.
+	// Connections Connections made in the running environment. Those of the other environment are kept and not listed.
 	Connections []ProviderConnection `json:"connections"`
 
 	// Keys The provider's keys and whether each is set; empty in demo, which never looks for them.
@@ -5677,8 +5712,59 @@ type ProviderResponse struct {
 	// Settings The provider's host settings, as the settings read reports them.
 	Settings []SettingField `json:"settings"`
 
+	// SignIns Sign-ins in progress, without their addresses; a restart forgets them.
+	SignIns []ProviderSignIn `json:"sign_ins"`
+
 	// State `ready` can contact its source. `not_configured` lacks a key. `configuration_unreadable` found provider configuration that it cannot use and leaves it untouched. `demo` never contacts its source.
 	State ProviderState `json:"state"`
+}
+
+// ProviderSignIn defines model for ProviderSignIn.
+type ProviderSignIn struct {
+	// ConnectionHandle The connection the sign-in made; null until it is connected.
+	ConnectionHandle *string `json:"connection_handle"`
+
+	// ExpiresAt When the sign-in page stops working.
+	ExpiresAt time.Time `json:"expires_at"`
+
+	// Handle Mina's name for the sign-in, valid until Mina restarts.
+	Handle string `json:"handle"`
+
+	// Matches Why the result looks like an existing connection; empty unless it waits to be accepted or declined.
+	Matches []ProviderSignInMatch `json:"matches"`
+
+	// State `pending` until the person finishes on the provider's page. `looks_like_existing` waits to be accepted or declined. `connected`, `declined`, `exited`, and `expired` are over; only `connected` made a connection.
+	State ProviderSignInState `json:"state"`
+}
+
+// ProviderSignInCheckRequest defines model for ProviderSignInCheckRequest.
+type ProviderSignInCheckRequest struct {
+	Handle string `json:"handle"`
+}
+
+// ProviderSignInDecisionRequest defines model for ProviderSignInDecisionRequest.
+type ProviderSignInDecisionRequest struct {
+	// Accept True makes the connection; false drops the result.
+	Accept bool   `json:"accept"`
+	Handle string `json:"handle"`
+}
+
+// ProviderSignInMatch A bank account of an existing connection with the same name and last digits as one in the sign-in's result.
+type ProviderSignInMatch struct {
+	AccountName      string  `json:"account_name"`
+	BankName         string  `json:"bank_name"`
+	ConnectionHandle string  `json:"connection_handle"`
+	LastDigits       *string `json:"last_digits"`
+}
+
+// ProviderSignInState `pending` until the person finishes on the provider's page. `looks_like_existing` waits to be accepted or declined. `connected`, `declined`, `exited`, and `expired` are over; only `connected` made a connection.
+type ProviderSignInState string
+
+// ProviderStartedSignIn defines model for ProviderStartedSignIn.
+type ProviderStartedSignIn struct {
+	// Address The provider's own page where the person signs in at the bank. Anyone who has it can use it until it expires, and Mina does not show it again.
+	Address string         `json:"address"`
+	SignIn  ProviderSignIn `json:"sign_in"`
 }
 
 // ProviderState `ready` can contact its source. `not_configured` lacks a key. `configuration_unreadable` found provider configuration that it cannot use and leaves it untouched. `demo` never contacts its source.
@@ -7989,6 +8075,15 @@ type PreviewSQLWidgetJSONRequestBody = SQLWidgetPreview
 // PutPageJSONRequestBody defines body for PutPage for application/json ContentType.
 type PutPageJSONRequestBody = PageDefinition
 
+// DisconnectProviderJSONRequestBody defines body for DisconnectProvider for application/json ContentType.
+type DisconnectProviderJSONRequestBody = ProviderDisconnectRequest
+
+// CheckProviderSignInJSONRequestBody defines body for CheckProviderSignIn for application/json ContentType.
+type CheckProviderSignInJSONRequestBody = ProviderSignInCheckRequest
+
+// DecideProviderSignInJSONRequestBody defines body for DecideProviderSignIn for application/json ContentType.
+type DecideProviderSignInJSONRequestBody = ProviderSignInDecisionRequest
+
 // BulkReassignJournalRecordAccountJSONRequestBody defines body for BulkReassignJournalRecordAccount for application/json ContentType.
 type BulkReassignJournalRecordAccountJSONRequestBody = BulkReassignRecordsAccountRequest
 
@@ -9783,8 +9878,26 @@ type ClientInterface interface {
 	// GetProvider request
 	GetProvider(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DisconnectProviderWithBody request with any body
+	DisconnectProviderWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	DisconnectProvider(ctx context.Context, providerId ProviderID, body DisconnectProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RefreshProvider request
 	RefreshProvider(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartProviderSignIn request
+	StartProviderSignIn(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckProviderSignInWithBody request with any body
+	CheckProviderSignInWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CheckProviderSignIn(ctx context.Context, providerId ProviderID, body CheckProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideProviderSignInWithBody request with any body
+	DecideProviderSignInWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	DecideProviderSignIn(ctx context.Context, providerId ProviderID, body DecideProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SearchJournalRecords request
 	SearchJournalRecords(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11206,8 +11319,92 @@ func (c *Client) GetProvider(ctx context.Context, providerId ProviderID, reqEdit
 	return c.Client.Do(req)
 }
 
+func (c *Client) DisconnectProviderWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDisconnectProviderRequestWithBody(c.Server, providerId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DisconnectProvider(ctx context.Context, providerId ProviderID, body DisconnectProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDisconnectProviderRequest(c.Server, providerId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) RefreshProvider(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRefreshProviderRequest(c.Server, providerId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) StartProviderSignIn(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartProviderSignInRequest(c.Server, providerId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CheckProviderSignInWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckProviderSignInRequestWithBody(c.Server, providerId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CheckProviderSignIn(ctx context.Context, providerId ProviderID, body CheckProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckProviderSignInRequest(c.Server, providerId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DecideProviderSignInWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideProviderSignInRequestWithBody(c.Server, providerId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DecideProviderSignIn(ctx context.Context, providerId ProviderID, body DecideProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideProviderSignInRequest(c.Server, providerId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -17168,6 +17365,53 @@ func NewGetProviderRequest(server string, providerId ProviderID) (*http.Request,
 	return req, nil
 }
 
+// NewDisconnectProviderRequest calls the generic DisconnectProvider builder with application/json body
+func NewDisconnectProviderRequest(server string, providerId ProviderID, body DisconnectProviderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDisconnectProviderRequestWithBody(server, providerId, "application/json", bodyReader)
+}
+
+// NewDisconnectProviderRequestWithBody generates requests for DisconnectProvider with any type of body
+func NewDisconnectProviderRequestWithBody(server string, providerId ProviderID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider_id", providerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/providers/%s/disconnect", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRefreshProviderRequest generates requests for RefreshProvider
 func NewRefreshProviderRequest(server string, providerId ProviderID) (*http.Request, error) {
 	var err error
@@ -17198,6 +17442,134 @@ func NewRefreshProviderRequest(server string, providerId ProviderID) (*http.Requ
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewStartProviderSignInRequest generates requests for StartProviderSignIn
+func NewStartProviderSignInRequest(server string, providerId ProviderID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider_id", providerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/providers/%s/sign-ins", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCheckProviderSignInRequest calls the generic CheckProviderSignIn builder with application/json body
+func NewCheckProviderSignInRequest(server string, providerId ProviderID, body CheckProviderSignInJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCheckProviderSignInRequestWithBody(server, providerId, "application/json", bodyReader)
+}
+
+// NewCheckProviderSignInRequestWithBody generates requests for CheckProviderSignIn with any type of body
+func NewCheckProviderSignInRequestWithBody(server string, providerId ProviderID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider_id", providerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/providers/%s/sign-ins/check", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDecideProviderSignInRequest calls the generic DecideProviderSignIn builder with application/json body
+func NewDecideProviderSignInRequest(server string, providerId ProviderID, body DecideProviderSignInJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDecideProviderSignInRequestWithBody(server, providerId, "application/json", bodyReader)
+}
+
+// NewDecideProviderSignInRequestWithBody generates requests for DecideProviderSignIn with any type of body
+func NewDecideProviderSignInRequestWithBody(server string, providerId ProviderID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider_id", providerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/providers/%s/sign-ins/decide", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -21105,8 +21477,26 @@ type ClientWithResponsesInterface interface {
 	// GetProviderWithResponse request
 	GetProviderWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*GetProviderResponse, error)
 
+	// DisconnectProviderWithBodyWithResponse request with any body
+	DisconnectProviderWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DisconnectProviderResponse, error)
+
+	DisconnectProviderWithResponse(ctx context.Context, providerId ProviderID, body DisconnectProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*DisconnectProviderResponse, error)
+
 	// RefreshProviderWithResponse request
 	RefreshProviderWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*RefreshProviderResponse, error)
+
+	// StartProviderSignInWithResponse request
+	StartProviderSignInWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*StartProviderSignInResponse, error)
+
+	// CheckProviderSignInWithBodyWithResponse request with any body
+	CheckProviderSignInWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckProviderSignInResponse, error)
+
+	CheckProviderSignInWithResponse(ctx context.Context, providerId ProviderID, body CheckProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckProviderSignInResponse, error)
+
+	// DecideProviderSignInWithBodyWithResponse request with any body
+	DecideProviderSignInWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideProviderSignInResponse, error)
+
+	DecideProviderSignInWithResponse(ctx context.Context, providerId ProviderID, body DecideProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideProviderSignInResponse, error)
 
 	// SearchJournalRecordsWithResponse request
 	SearchJournalRecordsWithResponse(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*SearchJournalRecordsResponse, error)
@@ -24006,6 +24396,43 @@ func (r GetProviderResponse) ContentType() string {
 	return ""
 }
 
+type DisconnectProviderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProviderResponse
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+	JSON500      *InternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r DisconnectProviderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DisconnectProviderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DisconnectProviderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RefreshProviderResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -24035,6 +24462,116 @@ func (r RefreshProviderResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RefreshProviderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartProviderSignInResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProviderStartedSignIn
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+	JSON500      *InternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r StartProviderSignInResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartProviderSignInResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartProviderSignInResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CheckProviderSignInResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProviderSignIn
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+	JSON500      *InternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckProviderSignInResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckProviderSignInResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckProviderSignInResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DecideProviderSignInResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProviderSignIn
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+	JSON500      *InternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r DecideProviderSignInResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DecideProviderSignInResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DecideProviderSignInResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -26947,6 +27484,23 @@ func (c *ClientWithResponses) GetProviderWithResponse(ctx context.Context, provi
 	return ParseGetProviderResponse(rsp)
 }
 
+// DisconnectProviderWithBodyWithResponse request with arbitrary body returning *DisconnectProviderResponse
+func (c *ClientWithResponses) DisconnectProviderWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DisconnectProviderResponse, error) {
+	rsp, err := c.DisconnectProviderWithBody(ctx, providerId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDisconnectProviderResponse(rsp)
+}
+
+func (c *ClientWithResponses) DisconnectProviderWithResponse(ctx context.Context, providerId ProviderID, body DisconnectProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*DisconnectProviderResponse, error) {
+	rsp, err := c.DisconnectProvider(ctx, providerId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDisconnectProviderResponse(rsp)
+}
+
 // RefreshProviderWithResponse request returning *RefreshProviderResponse
 func (c *ClientWithResponses) RefreshProviderWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*RefreshProviderResponse, error) {
 	rsp, err := c.RefreshProvider(ctx, providerId, reqEditors...)
@@ -26954,6 +27508,49 @@ func (c *ClientWithResponses) RefreshProviderWithResponse(ctx context.Context, p
 		return nil, err
 	}
 	return ParseRefreshProviderResponse(rsp)
+}
+
+// StartProviderSignInWithResponse request returning *StartProviderSignInResponse
+func (c *ClientWithResponses) StartProviderSignInWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*StartProviderSignInResponse, error) {
+	rsp, err := c.StartProviderSignIn(ctx, providerId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartProviderSignInResponse(rsp)
+}
+
+// CheckProviderSignInWithBodyWithResponse request with arbitrary body returning *CheckProviderSignInResponse
+func (c *ClientWithResponses) CheckProviderSignInWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckProviderSignInResponse, error) {
+	rsp, err := c.CheckProviderSignInWithBody(ctx, providerId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckProviderSignInResponse(rsp)
+}
+
+func (c *ClientWithResponses) CheckProviderSignInWithResponse(ctx context.Context, providerId ProviderID, body CheckProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckProviderSignInResponse, error) {
+	rsp, err := c.CheckProviderSignIn(ctx, providerId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckProviderSignInResponse(rsp)
+}
+
+// DecideProviderSignInWithBodyWithResponse request with arbitrary body returning *DecideProviderSignInResponse
+func (c *ClientWithResponses) DecideProviderSignInWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideProviderSignInResponse, error) {
+	rsp, err := c.DecideProviderSignInWithBody(ctx, providerId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideProviderSignInResponse(rsp)
+}
+
+func (c *ClientWithResponses) DecideProviderSignInWithResponse(ctx context.Context, providerId ProviderID, body DecideProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideProviderSignInResponse, error) {
+	rsp, err := c.DecideProviderSignIn(ctx, providerId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideProviderSignInResponse(rsp)
 }
 
 // SearchJournalRecordsWithResponse request returning *SearchJournalRecordsResponse
@@ -31603,6 +32200,81 @@ func ParseGetProviderResponse(rsp *http.Response) (*GetProviderResponse, error) 
 	return response, nil
 }
 
+// ParseDisconnectProviderResponse parses an HTTP response from a DisconnectProviderWithResponse call
+func ParseDisconnectProviderResponse(rsp *http.Response) (*DisconnectProviderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DisconnectProviderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseRefreshProviderResponse parses an HTTP response from a RefreshProviderWithResponse call
 func ParseRefreshProviderResponse(rsp *http.Response) (*RefreshProviderResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -31658,6 +32330,224 @@ func ParseRefreshProviderResponse(rsp *http.Response) (*RefreshProviderResponse,
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartProviderSignInResponse parses an HTTP response from a StartProviderSignInWithResponse call
+func ParseStartProviderSignInResponse(rsp *http.Response) (*StartProviderSignInResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartProviderSignInResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderStartedSignIn
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCheckProviderSignInResponse parses an HTTP response from a CheckProviderSignInWithResponse call
+func ParseCheckProviderSignInResponse(rsp *http.Response) (*CheckProviderSignInResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckProviderSignInResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderSignIn
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDecideProviderSignInResponse parses an HTTP response from a DecideProviderSignInWithResponse call
+func ParseDecideProviderSignInResponse(rsp *http.Response) (*DecideProviderSignInResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DecideProviderSignInResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderSignIn
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	}
 

@@ -439,6 +439,13 @@ func WithConfigDirectory(path string) Option {
 	}
 }
 
+// WithoutConfigFileLocation leaves the app without a config-file location, as on a host where none can be resolved.
+func WithoutConfigFileLocation() Option {
+	return func(opts *clientOptions) {
+		opts.config.ConfigFilePath = ""
+	}
+}
+
 // WithDemo composes the app as serve --demo does, without seeding it.
 func WithDemo() Option {
 	return func(opts *clientOptions) {
@@ -643,7 +650,10 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 	if opts.plaidKeys != nil {
 		opts.plaidKeys.setEnvironment(t)
 	}
-	configDirectory := filepath.Dir(opts.config.ConfigFilePath)
+	var configDirectory string
+	if opts.config.ConfigFilePath != "" {
+		configDirectory = filepath.Dir(opts.config.ConfigFilePath)
+	}
 	if opts.plaidConfiguration != nil {
 		writePlaidConfiguration(t, configDirectory, opts.plaidConfiguration)
 	}

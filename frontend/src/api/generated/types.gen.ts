@@ -3154,6 +3154,65 @@ export type ProviderConnection = {
     bank_accounts: Array<ProviderBankAccount>;
 };
 
+/**
+ * `pending` until the person finishes on the provider's page. `looks_like_existing` waits to be accepted or declined. `connected`, `declined`, `exited`, and `expired` are over; only `connected` made a connection.
+ */
+export type ProviderSignInState = 'pending' | 'looks_like_existing' | 'connected' | 'declined' | 'exited' | 'expired';
+
+/**
+ * A bank account of an existing connection with the same name and last digits as one in the sign-in's result.
+ */
+export type ProviderSignInMatch = {
+    connection_handle: string;
+    bank_name: string;
+    account_name: string;
+    last_digits: string | null;
+};
+
+export type ProviderSignIn = {
+    /**
+     * Mina's name for the sign-in, valid until Mina restarts.
+     */
+    handle: string;
+    state: ProviderSignInState;
+    /**
+     * When the sign-in page stops working.
+     */
+    expires_at: string;
+    /**
+     * The connection the sign-in made; null until it is connected.
+     */
+    connection_handle: string | null;
+    /**
+     * Why the result looks like an existing connection; empty unless it waits to be accepted or declined.
+     */
+    matches: Array<ProviderSignInMatch>;
+};
+
+export type ProviderStartedSignIn = {
+    sign_in: ProviderSignIn;
+    /**
+     * The provider's own page where the person signs in at the bank. Anyone who has it can use it until it expires, and Mina does not show it again.
+     */
+    address: string;
+};
+
+export type ProviderSignInCheckRequest = {
+    handle: string;
+};
+
+export type ProviderSignInDecisionRequest = {
+    handle: string;
+    /**
+     * True makes the connection; false drops the result.
+     */
+    accept: boolean;
+};
+
+export type ProviderDisconnectRequest = {
+    connection_handle: string;
+};
+
 export type ProviderResponse = {
     provider_id: ProviderId;
     state: ProviderState;
@@ -3170,7 +3229,11 @@ export type ProviderResponse = {
      */
     settings: Array<SettingField>;
     /**
-     * Connections made for the running environment and keys. Others are kept and not listed.
+     * Sign-ins in progress, without their addresses; a restart forgets them.
+     */
+    sign_ins: Array<ProviderSignIn>;
+    /**
+     * Connections made in the running environment. Those of the other environment are kept and not listed.
      */
     connections: Array<ProviderConnection>;
 };
@@ -4152,6 +4215,218 @@ export type RefreshProviderResponses = {
 };
 
 export type RefreshProviderResponse = RefreshProviderResponses[keyof RefreshProviderResponses];
+
+export type StartProviderSignInData = {
+    body?: never;
+    path: {
+        /**
+         * Bank-feed provider.
+         */
+        provider_id: ProviderId;
+    };
+    query?: never;
+    url: '/api/providers/{provider_id}/sign-ins';
+};
+
+export type StartProviderSignInErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+    /**
+     * The server failed unexpectedly.
+     */
+    500: ErrorResponse;
+};
+
+export type StartProviderSignInError = StartProviderSignInErrors[keyof StartProviderSignInErrors];
+
+export type StartProviderSignInResponses = {
+    /**
+     * The started sign-in.
+     */
+    200: ProviderStartedSignIn;
+};
+
+export type StartProviderSignInResponse = StartProviderSignInResponses[keyof StartProviderSignInResponses];
+
+export type CheckProviderSignInData = {
+    body: ProviderSignInCheckRequest;
+    path: {
+        /**
+         * Bank-feed provider.
+         */
+        provider_id: ProviderId;
+    };
+    query?: never;
+    url: '/api/providers/{provider_id}/sign-ins/check';
+};
+
+export type CheckProviderSignInErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+    /**
+     * The server failed unexpectedly.
+     */
+    500: ErrorResponse;
+};
+
+export type CheckProviderSignInError = CheckProviderSignInErrors[keyof CheckProviderSignInErrors];
+
+export type CheckProviderSignInResponses = {
+    /**
+     * What became of the sign-in.
+     */
+    200: ProviderSignIn;
+};
+
+export type CheckProviderSignInResponse = CheckProviderSignInResponses[keyof CheckProviderSignInResponses];
+
+export type DecideProviderSignInData = {
+    body: ProviderSignInDecisionRequest;
+    path: {
+        /**
+         * Bank-feed provider.
+         */
+        provider_id: ProviderId;
+    };
+    query?: never;
+    url: '/api/providers/{provider_id}/sign-ins/decide';
+};
+
+export type DecideProviderSignInErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+    /**
+     * The server failed unexpectedly.
+     */
+    500: ErrorResponse;
+};
+
+export type DecideProviderSignInError = DecideProviderSignInErrors[keyof DecideProviderSignInErrors];
+
+export type DecideProviderSignInResponses = {
+    /**
+     * What became of the sign-in.
+     */
+    200: ProviderSignIn;
+};
+
+export type DecideProviderSignInResponse = DecideProviderSignInResponses[keyof DecideProviderSignInResponses];
+
+export type DisconnectProviderData = {
+    body: ProviderDisconnectRequest;
+    path: {
+        /**
+         * Bank-feed provider.
+         */
+        provider_id: ProviderId;
+    };
+    query?: never;
+    url: '/api/providers/{provider_id}/disconnect';
+};
+
+export type DisconnectProviderErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+    /**
+     * The server failed unexpectedly.
+     */
+    500: ErrorResponse;
+};
+
+export type DisconnectProviderError = DisconnectProviderErrors[keyof DisconnectProviderErrors];
+
+export type DisconnectProviderResponses = {
+    /**
+     * The provider's status without the connection.
+     */
+    200: ProviderResponse;
+};
+
+export type DisconnectProviderResponse = DisconnectProviderResponses[keyof DisconnectProviderResponses];
 
 export type ListHouseholdConfigData = {
     body?: never;

@@ -6,8 +6,10 @@
 
 ## Implicit Contracts
 
-- The directory is that of the resolved config-file location, whether or not a config file exists there. A host without that location stores nothing.
+- The directory is that of the resolved config-file location, whether or not a config file exists there. A write creates a missing directory for its owner only, and a host without that location refuses to write.
 - A missing file or directory is an absent configuration; every other read failure is an error that names the path and never the content.
+
+- A write goes to a temporary file beside the stored one, which `os.CreateTemp` makes readable and writable by its owner only, and a rename puts it in place with that mode.
 
 ## Boundaries
 

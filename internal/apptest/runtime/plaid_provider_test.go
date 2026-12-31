@@ -144,7 +144,7 @@ func TestPlaidListsPreparedConnections(t *testing.T) {
 		t.Fatalf("Plaid = %s, want ready with connections %+v", response.Body, want)
 	}
 	for _, private := range []string{
-		apptest.PlaidTestClientID, apptest.PlaidTestSecret, apptest.PlaidTestHouseholdID, apptest.PlaidClientIDDigest(apptest.PlaidTestClientID),
+		apptest.PlaidTestClientID, apptest.PlaidTestSecret,
 		"access-token", "first-item", "second-item", "first-institution", "second-institution", "first-checking", "first-card", "second-other",
 	} {
 		if bytes.Contains(response.Body, []byte(private)) {
@@ -155,10 +155,13 @@ func TestPlaidListsPreparedConnections(t *testing.T) {
 
 func TestPlaidLeavesUnreadableConfigurationUntouched(t *testing.T) {
 	for name, content := range map[string]string{
-		"not JSON":         `{"version": 1, "document": {"household_id": "from-the-file"`,
-		"unknown version":  `{"version": 98765, "document": {"household_id": "from-the-file", "connections": []}}`,
-		"undeclared field": `{"version": 1, "document": {"household_id": "from-the-file", "connections": [], "sign_ins": []}}`,
-		"no access token":  `{"version": 1, "document": {"household_id": "from-the-file", "connections": [{"handle": "from-the-file", "item_id": "from-the-file"}]}}`,
+		"not JSON":         `{"version": 1, "document": {"connections": "from-the-file"`,
+		"unknown version":  `{"version": 98765, "document": {"connections": []}}`,
+		"undeclared field": `{"version": 1, "document": {"connections": [], "sign_ins": "from-the-file"}}`,
+		"no access token":  `{"version": 1, "document": {"connections": [{"handle": "from-the-file", "item_id": "from-the-file"}]}}`,
+		"no bank account handle": `{"version": 1, "document": {"connections": [
+			{"handle": "from-the-file", "access_token": "from-the-file", "item_id": "from-the-file", "bank_accounts": [{"account_id": "from-the-file"}]}
+		]}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			client := newSharedClient(t, apptest.WithPlaidKeys(), apptest.WithPlaidConfiguration(content))
@@ -182,18 +185,16 @@ func TestPlaidLeavesUnreadableConfigurationUntouched(t *testing.T) {
 	}
 }
 
-func TestPlaidLeavesOutConnectionsOfOtherKeysAndEnvironments(t *testing.T) {
+func TestPlaidLeavesOutConnectionsOfTheOtherEnvironment(t *testing.T) {
 	production := apptest.PreparedPlaidConnection("production")
 	production.Environment = "production"
-	otherClient := apptest.PreparedPlaidConnection("other-client")
-	otherClient.ClientIDDigest = apptest.PlaidClientIDDigest("another-client-id")
 	client := newSharedClient(t, apptest.WithPlaidKeys(), apptest.WithPlaidConnections(
-		production, otherClient, apptest.PreparedPlaidConnection("running"),
+		production, apptest.PreparedPlaidConnection("running"),
 	))
 
 	provider := getPlaid(t, client)
 	if len(provider.Connections) != 1 || provider.Connections[0].Handle != "running" {
-		t.Fatalf("connections = %+v, want only the one made for the running environment and client id", provider.Connections)
+		t.Fatalf("connections = %+v, want only the one made in the running environment", provider.Connections)
 	}
 }
 

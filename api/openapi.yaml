@@ -267,6 +267,142 @@ paths:
           $ref: "#/components/responses/MethodNotAllowed"
         "409":
           $ref: "#/components/responses/Conflict"
+  /api/providers/{provider_id}/sign-ins:
+    post:
+      operationId: startProviderSignIn
+      tags:
+        - providers
+      summary: Start a sign-in to connect a bank.
+      description: Answers with the address of the provider's sign-in page, which only this answer holds, and with the handle to check the sign-in by. Each finished sign-in uses one connection of the provider's plan. It needs the long-running server and is a conflict in a one-shot local session, in demo, while the provider is not ready, and when provider configuration cannot be written.
+      parameters:
+        - $ref: "#/components/parameters/ProviderID"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: The started sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderStartedSignIn"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/providers/{provider_id}/sign-ins/check:
+    post:
+      operationId: checkProviderSignIn
+      tags:
+        - providers
+      summary: Check a sign-in once.
+      description: Asks the provider's source once and saves the connection of a finished sign-in, whose bank accounts start undecided. A result that looks like an existing connection is not saved until it is accepted. A sign-in that is over answers the same again, and a restart of Mina forgets it.
+      parameters:
+        - $ref: "#/components/parameters/ProviderID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderSignInCheckRequest"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: What became of the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderSignIn"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/providers/{provider_id}/sign-ins/decide:
+    post:
+      operationId: decideProviderSignIn
+      tags:
+        - providers
+      summary: Accept or decline a sign-in that looks like an existing connection.
+      description: Accepting makes a second connection at the bank, which uses one more connection of the provider's plan. Declining makes none.
+      parameters:
+        - $ref: "#/components/parameters/ProviderID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderSignInDecisionRequest"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: What became of the sign-in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderSignIn"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /api/providers/{provider_id}/disconnect:
+    post:
+      operationId: disconnectProvider
+      tags:
+        - providers
+      summary: Disconnect a bank.
+      description: Removes the connection at the provider's source and then in Mina, with its mappings. Imported transactions stay. It does not return a connection to the provider's plan. When the source does not confirm, the connection stays.
+      parameters:
+        - $ref: "#/components/parameters/ProviderID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderDisconnectRequest"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: The provider's status without the connection.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/household-config:
     get:
       operationId: listHouseholdConfig
@@ -10247,6 +10383,110 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ProviderBankAccount"
+    ProviderSignInState:
+      type: string
+      description: "`pending` until the person finishes on the provider's page. `looks_like_existing` waits to be accepted or declined. `connected`, `declined`, `exited`, and `expired` are over; only `connected` made a connection."
+      enum:
+        - pending
+        - looks_like_existing
+        - connected
+        - declined
+        - exited
+        - expired
+      x-enum-varnames:
+        - ProviderSignInStatePending
+        - ProviderSignInStateLooksLikeExisting
+        - ProviderSignInStateConnected
+        - ProviderSignInStateDeclined
+        - ProviderSignInStateExited
+        - ProviderSignInStateExpired
+    ProviderSignInMatch:
+      type: object
+      additionalProperties: false
+      description: A bank account of an existing connection with the same name and last digits as one in the sign-in's result.
+      required:
+        - connection_handle
+        - bank_name
+        - account_name
+        - last_digits
+      properties:
+        connection_handle:
+          type: string
+        bank_name:
+          type: string
+        account_name:
+          type: string
+        last_digits:
+          type: string
+          nullable: true
+    ProviderSignIn:
+      type: object
+      additionalProperties: false
+      required:
+        - handle
+        - state
+        - expires_at
+        - connection_handle
+        - matches
+      properties:
+        handle:
+          type: string
+          description: Mina's name for the sign-in, valid until Mina restarts.
+        state:
+          $ref: "#/components/schemas/ProviderSignInState"
+        expires_at:
+          type: string
+          format: date-time
+          description: When the sign-in page stops working.
+        connection_handle:
+          type: string
+          nullable: true
+          description: The connection the sign-in made; null until it is connected.
+        matches:
+          type: array
+          description: Why the result looks like an existing connection; empty unless it waits to be accepted or declined.
+          items:
+            $ref: "#/components/schemas/ProviderSignInMatch"
+    ProviderStartedSignIn:
+      type: object
+      additionalProperties: false
+      required:
+        - sign_in
+        - address
+      properties:
+        sign_in:
+          $ref: "#/components/schemas/ProviderSignIn"
+        address:
+          type: string
+          description: The provider's own page where the person signs in at the bank. Anyone who has it can use it until it expires, and Mina does not show it again.
+    ProviderSignInCheckRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - handle
+      properties:
+        handle:
+          type: string
+    ProviderSignInDecisionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - handle
+        - accept
+      properties:
+        handle:
+          type: string
+        accept:
+          type: boolean
+          description: True makes the connection; false drops the result.
+    ProviderDisconnectRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - connection_handle
+      properties:
+        connection_handle:
+          type: string
     ProviderResponse:
       type: object
       additionalProperties: false
@@ -10256,6 +10496,7 @@ components:
         - reason
         - keys
         - settings
+        - sign_ins
         - connections
       properties:
         provider_id:
@@ -10276,9 +10517,14 @@ components:
           description: The provider's host settings, as the settings read reports them.
           items:
             $ref: "#/components/schemas/SettingField"
+        sign_ins:
+          type: array
+          description: Sign-ins in progress, without their addresses; a restart forgets them.
+          items:
+            $ref: "#/components/schemas/ProviderSignIn"
         connections:
           type: array
-          description: Connections made for the running environment and keys. Others are kept and not listed.
+          description: Connections made in the running environment. Those of the other environment are kept and not listed.
           items:
             $ref: "#/components/schemas/ProviderConnection"
     SettingsResponse:

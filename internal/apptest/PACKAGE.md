@@ -19,9 +19,9 @@
 - Clients configured with `WithDuckDBTimeZone` own one DuckDB session whose timezone is set before database startup.
 - Complete-replacement helpers send the transaction ETag so scenarios exercise the public concurrency contract; `ReplaceTransactionRetainingRecords` retains identities by position, while `ReplaceTransactionWithNewRecords` intentionally omits them.
 - Every client routes BLS requests to a transport that fails the test unless `WithFakeBLS` installs a fake; `FakeBLS` answers like BLS for the requested years, records each request body, scripts per-request failures in order, and replays recorded answers from `testdata/bls`.
-- Every client routes Plaid requests to a transport that fails the test unless `WithFakePlaid` installs a scripted bank. `FakePlaid` answers each endpoint by access token, keeps an answer until it is replaced, records each request, and fails the test on a request it has no answer for.
+- Every client routes Plaid requests to a transport that fails the test unless `WithFakePlaid` installs a scripted bank. `FakePlaid` answers each endpoint by the access, link, or public token its request carries, keeps an answer until it is replaced, records each request, and fails the test on a request it has no answer for.
 - `WithBLSRegistrationKey`, `WithDatabaseEncryptionKey`, and `WithPlaidKeys` set their environment secrets only while the client is composed; every client first clears all of them.
-- A client's config directory belongs to the test. A prepared Plaid provider configuration is written there before composition; `WithConfigDirectory` lets a later client read the same files, as a restart does.
+- A client's config directory belongs to the test. A prepared Plaid provider configuration is written there before composition; `WithConfigDirectory` lets a later client read the same files, as a restart does, and `WithoutConfigFileLocation` leaves a client without such a directory.
 - Household config fixtures inject feature definitions through runtime composition; `HouseholdConfigFixture` selects the validator generation and section name a reopened database meets.
 
 ## Boundaries

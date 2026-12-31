@@ -8,10 +8,14 @@
 
 - Everything in a `Status` may reach a client: a provider puts no credential, access token, or id its source gave out into it.
 - A provider reports a missing key or unreadable configuration as its state; neither stops Mina from starting.
-- `Refresh` reaches the provider only when it is ready; every other state is refused with a conflict that carries the reason.
+- Everything but a status read reaches the provider only when it is ready; every other state is refused with a conflict that carries the reason.
+- A provider answers those calls with service errors in Mina's words, so the service passes them on unread.
+- The address of a sign-in leaves the service once, from its start; a status and a check never hold it.
+- A one-shot session refuses sign-ins, because a sign-in lives in the memory of the process that started it.
+- Disconnect deletes the connection's reading position after the provider has let the connection go; a position that stays behind is never used.
 - Host settings come from the startup settings snapshot, so a provider's answer and the settings read never disagree.
 
 ## Boundaries
 
-- Owns: provider-neutral status, connection, mapping, and balance types and their reads.
+- Owns: provider-neutral status, sign-in, connection, mapping, and balance types and the use cases over them.
 - Does not own: anything specific to one source (concrete providers), the stored document (`providerconfig`), REST DTOs, or provider selection (runtime).

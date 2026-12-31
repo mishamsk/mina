@@ -1,8 +1,7 @@
 package apptest
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
+	"cmp"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -61,12 +60,12 @@ type PlaidConnection struct {
 	InstitutionID   string             `json:"institution_id"`
 	InstitutionName string             `json:"institution_name"`
 	Environment     string             `json:"environment"`
-	ClientIDDigest  string             `json:"client_id_digest"`
 	BankAccounts    []PlaidBankAccount `json:"bank_accounts"`
 }
 
 // PlaidBankAccount is one bank account of a prepared connection. An empty mapping is undecided.
 type PlaidBankAccount struct {
+	Handle     string         `json:"handle"`
 	AccountID  string         `json:"account_id"`
 	Name       string         `json:"name"`
 	LastDigits string         `json:"last_digits,omitempty"`
@@ -75,30 +74,24 @@ type PlaidBankAccount struct {
 	Mapping    map[string]any `json:"mapping"`
 }
 
-// PlaidClientIDDigest is the form in which provider configuration records the client id a connection was made with.
-func PlaidClientIDDigest(clientID string) string {
-	digest := sha256.Sum256([]byte(clientID))
-	return hex.EncodeToString(digest[:])
-}
-
-// PreparedPlaidConnection returns a Sandbox connection made with the made-up client id.
-// Every id in it starts with name, so that tests can look for any of them in an answer.
+// PreparedPlaidConnection returns a Sandbox connection. Every id in it starts with name, so that tests can look for any of
+// them in an answer, and a bank account without a handle gets one made of its account id.
 func PreparedPlaidConnection(name string, accounts ...PlaidBankAccount) PlaidConnection {
+	for index := range accounts {
+		accounts[index].Handle = cmp.Or(accounts[index].Handle, accounts[index].AccountID+"-handle")
+	}
 	return PlaidConnection{
 		Handle: name, AccessToken: name + "-access-token", ItemID: name + "-item",
 		InstitutionID: name + "-institution", InstitutionName: "Bank of " + name,
-		Environment: "sandbox", ClientIDDigest: PlaidClientIDDigest(PlaidTestClientID), BankAccounts: accounts,
+		Environment: "sandbox", BankAccounts: accounts,
 	}
 }
-
-// PlaidTestHouseholdID is the household id of every prepared Plaid provider configuration.
-const PlaidTestHouseholdID = "made-up-household"
 
 // WithPlaidConnections places a provider configuration that holds connections in the client's config directory.
 func WithPlaidConnections(connections ...PlaidConnection) Option {
 	content, err := json.MarshalIndent(map[string]any{
 		"version":  1,
-		"document": map[string]any{"household_id": PlaidTestHouseholdID, "connections": connections},
+		"document": map[string]any{"connections": connections},
 	}, "", "  ")
 	if err != nil {
 		panic(err)

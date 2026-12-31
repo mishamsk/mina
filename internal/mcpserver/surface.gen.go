@@ -346,6 +346,45 @@ func Operations() []Operation {
 			Invoke: invokeCancelTransaction,
 		},
 		{
+			ID:          "checkProviderSignIn",
+			Method:      "POST",
+			Path:        "/api/providers/{provider_id}/sign-ins/check",
+			Summary:     "Check a sign-in once.",
+			Description: "Ask the provider once whether a person has finished a sign-in, and save the connection when they have. Its state is pending, looks_like_existing with what matched, connected with the new connection's handle, exited, or expired. Mina never checks by itself. The bank accounts of a new connection start undecided and nothing is imported from them.",
+			MCP: MCPOperation{
+				Group: "providers", Name: "check_sign_in",
+				ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: true,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"handle\":{\"type\":\"string\"}},\"required\":[\"handle\"],\"type\":\"object\"},\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"body\",\"provider_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "handle",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"handle"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeCheckProviderSignIn,
+		},
+		{
 			ID:          "classifyTransaction",
 			Method:      "POST",
 			Path:        "/api/transactions/classify",
@@ -1381,6 +1420,51 @@ func Operations() []Operation {
 			Invoke: invokeCreateTransferTransaction,
 		},
 		{
+			ID:          "decideProviderSignIn",
+			Method:      "POST",
+			Path:        "/api/providers/{provider_id}/sign-ins/decide",
+			Summary:     "Accept or decline a sign-in that looks like an existing connection.",
+			Description: "Accept or decline a sign-in whose state is looks_like_existing. Accept only when the person wants a second connection at that bank, because it uses one more connection of the provider's plan.",
+			MCP: MCPOperation{
+				Group: "providers", Name: "decide_sign_in",
+				ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: true,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"accept\":{\"description\":\"True makes the connection; false drops the result.\",\"type\":\"boolean\"},\"handle\":{\"type\":\"string\"}},\"required\":[\"accept\",\"handle\"],\"type\":\"object\"},\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"body\",\"provider_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "accept",
+							Type:        "boolean",
+							Description: "True makes the connection; false drops the result.",
+							Required:    true,
+						},
+						{
+							Name:        "handle",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"accept", "handle"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeDecideProviderSignIn,
+		},
+		{
 			ID:          "deferRecurringDefinition",
 			Method:      "POST",
 			Path:        "/api/recurring-definitions/{recurring_definition_id}/defer",
@@ -1722,6 +1806,45 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeDeleteTransactionTemplate,
+		},
+		{
+			ID:          "disconnectProvider",
+			Method:      "POST",
+			Path:        "/api/providers/{provider_id}/disconnect",
+			Summary:     "Disconnect a bank.",
+			Description: "End one bank connection at the provider and remove it with its mappings from Mina. Imported transactions stay. It does not return a connection to the provider's plan, and connecting the bank again uses another one, so ask the person first.",
+			MCP: MCPOperation{
+				Group: "providers", Name: "disconnect",
+				ReadOnly: false, Destructive: true, Idempotent: false, OpenWorld: true,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"connection_handle\":{\"type\":\"string\"}},\"required\":[\"connection_handle\"],\"type\":\"object\"},\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"body\",\"provider_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "connection_handle",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"connection_handle"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeDisconnectProvider,
 		},
 		{
 			ID:          "dismissExpectedTransaction",
@@ -5362,6 +5485,30 @@ func Operations() []Operation {
 			Invoke: invokeStartInflationIndexLoadingRun,
 		},
 		{
+			ID:          "startProviderSignIn",
+			Method:      "POST",
+			Path:        "/api/providers/{provider_id}/sign-ins",
+			Summary:     "Start a sign-in to connect a bank.",
+			Description: "Start connecting a bank through a provider such as plaid. The answer holds a temporary address; give it to the person, who signs in there in a browser, and then check the sign-in by its handle. The address is a secret and is returned only once. Every finished sign-in uses one connection of the provider's plan, and disconnecting does not return it, so check the existing connections first. It needs the running Mina server.",
+			MCP: MCPOperation{
+				Group: "providers", Name: "start_sign_in",
+				ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: true,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"provider_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+			},
+			Invoke: invokeStartProviderSignIn,
+		},
+		{
 			ID:          "startRecurringCatchUpRun",
 			Method:      "POST",
 			Path:        "/api/background-operations/recurring-catch-up/runs",
@@ -5866,6 +6013,29 @@ func invokeCancelTransaction(ctx context.Context, client httpclient.ClientWithRe
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeCheckProviderSignIn(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.CheckProviderSignInWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeClassifyTransaction(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
 		return InvocationResult{}, err
@@ -6122,6 +6292,29 @@ func invokeCreateTransferTransaction(ctx context.Context, client httpclient.Clie
 		return InvocationResult{}, err
 	}
 	response, err := client.CreateTransferTransactionWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeDecideProviderSignIn(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.DecideProviderSignInWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -6501,6 +6694,29 @@ func invokeDeleteTransactionTemplate(ctx context.Context, client httpclient.Clie
 		}
 	}
 	response, err := client.DeleteTransactionTemplateWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeDisconnectProvider(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.DisconnectProviderWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -13034,6 +13250,29 @@ func invokeStartInflationIndexLoadingRun(ctx context.Context, client httpclient.
 		return InvocationResult{}, err
 	}
 	response, err := client.StartInflationIndexLoadingRunWithResponse(ctx)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeStartProviderSignIn(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.StartProviderSignInWithResponse(ctx, pathValue0)
 	if err != nil {
 		return InvocationResult{}, err
 	}

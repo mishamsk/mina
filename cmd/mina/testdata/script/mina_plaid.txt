@@ -29,7 +29,11 @@ stdout '"name":"Everyday Checking"'
 ! stdout 'made-up-access-token'
 ! stderr .
 
-# A served process answers the same status through MCP, and offers refresh as a tool that reaches outside Mina.
+# That session ends before a person could sign in at a bank, so it refuses to start a sign-in.
+! exec mina --config-file prepared/config.toml client --db $WORK/plaid.db --yes providers start-sign-in plaid
+stderr 'needs the running Mina server'
+
+# A served process answers the same status through MCP, and marks the tools that reach outside Mina.
 freeport
 exec mina --config-file prepared/config.toml serve --db $WORK/plaid.db --yes --host 127.0.0.1 --port $PORT --quiet &server&
 httpwait -timeout 10s '"status":"ok"' http://127.0.0.1:$PORT/api/health
@@ -40,6 +44,8 @@ stdout '"handle":"prepared-bank"'
 mcplist http http://127.0.0.1:$PORT/mcp
 stdout '^transport=http tool=providers_get read_only=true destructive=false idempotent=true open_world=false$'
 stdout '^transport=http tool=providers_refresh read_only=false destructive=false idempotent=true open_world=true$'
+stdout '^transport=http tool=providers_start_sign_in read_only=false destructive=false idempotent=false open_world=true$'
+stdout '^transport=http tool=providers_disconnect read_only=false destructive=true idempotent=false open_world=true$'
 kill -INT server
 wait server
 
@@ -49,7 +55,6 @@ wait server
 {
   "version": 1,
   "document": {
-    "household_id": "made-up-household",
     "connections": [
       {
         "handle": "prepared-bank",
@@ -58,9 +63,9 @@ wait server
         "institution_id": "made-up-institution",
         "institution_name": "Made-up Bank",
         "environment": "sandbox",
-        "client_id_digest": "52280b5e27674fb79c19080523100b192767e0ac481517aa6b75d47b223acfe8",
         "bank_accounts": [
           {
+            "handle": "prepared-account",
             "account_id": "made-up-account",
             "name": "Everyday Checking",
             "last_digits": "0101",

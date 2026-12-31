@@ -8,12 +8,26 @@ import (
 )
 
 // Provider is one source of bank connections. It holds everything specific to that source.
+//
+// Every method but ID and Status is called only when the provider is ready. The errors it returns are service errors
+// whose text a client may see.
 type Provider interface {
+	// ID names the provider in addresses and in stored records.
+	ID() string
 	// Status reports the provider and the connections it can use now, without contacting the source.
 	Status() Status
 	// Refresh asks the source about every connection and keeps the answers in memory for Status to report.
-	// It is called only when the provider is ready. A failure is kept with its connection.
+	// A failure is kept with its connection.
 	Refresh(ctx context.Context)
+	// StartSignIn prepares a sign-in to connect a bank and returns the address where the person completes it.
+	StartSignIn(ctx context.Context) (StartedSignIn, error)
+	// CheckSignIn asks the source once what became of a sign-in, and saves the connection of a finished one.
+	// A sign-in that is over answers the same again without asking.
+	CheckSignIn(ctx context.Context, handle string) (SignIn, error)
+	// DecideSignIn accepts or declines a sign-in that looks like an existing connection. Only accepting makes a connection.
+	DecideSignIn(ctx context.Context, handle string, accept bool) (SignIn, error)
+	// Disconnect ends a connection at the source and then removes it from provider configuration.
+	Disconnect(ctx context.Context, connectionHandle string) error
 }
 
 // State says whether a provider can be used, and why not.
@@ -36,7 +50,9 @@ type Status struct {
 	// Reason explains every state but ready.
 	Reason string
 	// Keys lists the provider's keys; demo lists none because it never looks for them.
-	Keys        []Key
+	Keys []Key
+	// SignIns lists the sign-ins in progress; a restart forgets them.
+	SignIns     []SignIn
 	Connections []Connection
 }
 
@@ -45,6 +61,50 @@ type Key struct {
 	// Name is the environment variable that holds the key.
 	Name  string
 	IsSet bool
+}
+
+// SignInState says how far a sign-in came.
+type SignInState string
+
+const (
+	// SignInPending means that the person has not finished yet.
+	SignInPending SignInState = "pending"
+	// SignInLooksLikeExisting means that the result waits for a person to accept or decline it.
+	SignInLooksLikeExisting SignInState = "looks_like_existing"
+	// SignInConnected means that the sign-in made a connection.
+	SignInConnected SignInState = "connected"
+	// SignInDeclined means that a person said no to a result that looks like an existing connection.
+	SignInDeclined SignInState = "declined"
+	// SignInExited means that the person left the sign-in without finishing it.
+	SignInExited SignInState = "exited"
+	// SignInExpired means that the sign-in was not finished in time.
+	SignInExpired SignInState = "expired"
+)
+
+// SignIn is one attempt to connect a bank.
+type SignIn struct {
+	// Handle is Mina's own name for the sign-in.
+	Handle    string
+	State     SignInState
+	ExpiresAt time.Time
+	// ConnectionHandle names the connection that the sign-in made; empty until it is connected.
+	ConnectionHandle string
+	// Matches lists the bank accounts that make the result look like an existing connection, while it waits for an answer.
+	Matches []SignInMatch
+}
+
+// SignInMatch is a bank account of an existing connection with the same name and last digits as one in the result.
+type SignInMatch struct {
+	ConnectionHandle string
+	BankName         string
+	AccountName      string
+	LastDigits       string
+}
+
+// StartedSignIn is a new sign-in with the address that only its start returns.
+type StartedSignIn struct {
+	SignIn
+	Address string
 }
 
 // Health is what the source last said about a connection.

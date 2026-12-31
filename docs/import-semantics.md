@@ -14,7 +14,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 
 - **Provider:** a bank-feed implementation behind the [provider contract](#provider-contract); `plaid` is the only one.
 - **Connection:** one sign-in at one bank through a provider. Clients name it by a handle Mina mints and saves with it; the handle stays through repairs, and a bank connected again as new gets a new one. Provider ids of connections and accounts never leave Mina.
-- **Bank account:** an account the bank shares through a connection.
+- **Bank account:** an account the bank shares through a connection. Clients name it by a handle Mina mints and saves with it.
 - **Bank line:** a journal record that carries the provider's id of a bank transaction in `external_system` and `external_id` and has an import-detail row, whatever its `source`. A record with an outside id and no import details is not a bank line.
 - **Import details:** what the bank last said about a bank line, written only by the import: description, merchant, the bank's category, pending or posted, the bank's times, its last amount and currency, and the bank-deleted mark. They never hold provider account ids, connection ids, or raw answers.
 - **Plain import:** an active transaction with exactly two active records, one bank line and one `system:suspense` record.

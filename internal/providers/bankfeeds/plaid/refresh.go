@@ -2,7 +2,6 @@ package plaid
 
 import (
 	"context"
-	"errors"
 	"strconv"
 	"time"
 
@@ -53,20 +52,26 @@ func newClient(opts Options) *client.Client {
 // Refresh asks Plaid about each connection in turn. A failure stays with its connection and does not stop the others.
 // Once ctx is done it stops, and the connections it has no answer for keep what they had.
 func (p *Provider) Refresh(ctx context.Context) {
-	for _, stored := range p.connections {
-		p.mu.Lock()
-		seen := p.observed[stored.Handle]
-		p.mu.Unlock()
-
-		p.observe(ctx, stored.AccessToken, &seen)
-		if ctx.Err() != nil {
+	for _, stored := range p.connections() {
+		if p.refresh(ctx, stored); ctx.Err() != nil {
 			return
 		}
-
-		p.mu.Lock()
-		p.observed[stored.Handle] = seen
-		p.mu.Unlock()
 	}
+}
+
+func (p *Provider) refresh(ctx context.Context, stored connection) {
+	p.mu.Lock()
+	seen := p.observed[stored.Handle]
+	p.mu.Unlock()
+
+	p.observe(ctx, stored.AccessToken, &seen)
+	if ctx.Err() != nil {
+		return
+	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.observed[stored.Handle] = seen
 }
 
 func (p *Provider) observe(ctx context.Context, accessToken string, seen *observation) {
@@ -105,30 +110,15 @@ func (p *Provider) readAccounts(ctx context.Context, accessToken string) ([]*sdk
 	return response.GetAccounts(), err
 }
 
-// plaidAnswer returns the error body Plaid answered with, or nil when no such answer came.
-func plaidAnswer(err error) *sdk.PlaidError {
-	var answered interface{ GetBody() *sdk.PlaidError }
-	if errors.As(err, &answered) {
-		return answered.GetBody()
-	}
-	return nil
-}
-
 // fail keeps only the meaning of Plaid's error; answer is nil when Plaid gave none.
 func (o *observation) fail(answer *sdk.PlaidError, now time.Time) {
-	switch answer.GetErrorCode() {
-	case "ITEM_LOGIN_REQUIRED", "ITEM_LOCKED", "PASSWORD_RESET_REQUIRED", "USER_SETUP_REQUIRED", "ACCESS_NOT_GRANTED", "USER_PERMISSION_REVOKED":
-		o.needsRepair(bankfeeds.RepairSignInRequired)
-	case "ITEM_NOT_FOUND", "ITEM_CONCURRENTLY_DELETED", "INVALID_ACCESS_TOKEN":
+	switch {
+	case itemGone(answer):
 		o.needsRepair(bankfeeds.RepairConnectionGone)
-	case "INVALID_API_KEYS", "UNAUTHORIZED_ENVIRONMENT":
-		o.lastError = &bankfeeds.ConnectionError{Kind: bankfeeds.ErrorNotConfigured, OccurredAt: now}
+	case signInRequired(answer):
+		o.needsRepair(bankfeeds.RepairSignInRequired)
 	default:
-		kind := bankfeeds.ErrorTryLater
-		if answer.GetErrorType() == sdk.PlaidErrorTypeInstitutionError {
-			kind = bankfeeds.ErrorBankUnavailable
-		}
-		o.lastError = &bankfeeds.ConnectionError{Kind: kind, OccurredAt: now}
+		o.lastError = &bankfeeds.ConnectionError{Kind: errorKind(answer), OccurredAt: now}
 	}
 }
 

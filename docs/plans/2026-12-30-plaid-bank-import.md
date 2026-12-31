@@ -188,14 +188,14 @@ Makes true: `docs/import-semantics.md#connections` apart from repair, `docs/plai
   - `docs/import-semantics.md#terms`: a bank account is named by a handle Mina mints.
   - `docs/PLAID-TESTING.md`, Sign-in group: remove "two checks at once" and "a token that cannot be saved".
 
-- [ ] App-tests for the **Sign-in** group of `docs/PLAID-TESTING.md` as edited: every scenario it lists.
-- [ ] In that group: on a client without a config-file location, provider configuration that cannot be written is found before any exchange request; after the reads that follow an exchange fail, the connection is listed with its accounts, and a refresh then gives its health.
-- [ ] App-tests for save: the file's mode is owner-only, and a connection made for the other environment is still in the file after a save.
-- [ ] App-tests for disconnect: Plaid confirms; Plaid answers that the Item does not exist; Plaid gives another error, and the connection stays in the file and in the status.
-- [ ] An app-test reads the audit log after a finished sign-in and a disconnect and finds no token, sign-in address, handle, or Plaid id in it.
-- [ ] The launched-process script also shows a one-shot session answering that a sign-in needs the running server.
-- [ ] `just pre-commit`, `just test`, `just test-integration`, `just test-frontend-e2e`, and `just test-docker` pass; the frontend run because the status read the Plaid tab renders gains fields, and the Docker run because its prepared file changes.
-- [ ] Commit as `feat(plaid): connect and disconnect a bank`.
+- [x] App-tests for the **Sign-in** group of `docs/PLAID-TESTING.md` as edited: every scenario it lists.
+- [x] In that group: on a client without a config-file location, provider configuration that cannot be written is found before any exchange request; after the reads that follow an exchange fail, the connection is listed with its accounts, and a refresh then gives its health.
+- [x] App-tests for save: the file's mode is owner-only, and a connection made for the other environment is still in the file after a save.
+- [x] App-tests for disconnect: Plaid confirms; Plaid answers that the Item does not exist; Plaid gives another error, and the connection stays in the file and in the status.
+- [x] An app-test reads the audit log after a finished sign-in and a disconnect and finds no token, sign-in address, handle, or Plaid id in it.
+- [x] The launched-process script also shows a one-shot session answering that a sign-in needs the running server.
+- [x] `just pre-commit`, `just test`, `just test-integration`, `just test-frontend-e2e`, and `just test-docker` pass; the frontend run because the status read the Plaid tab renders gains fields, and the Docker run because its prepared file changes.
+- [x] Commit as `feat(plaid): connect and disconnect a bank`.
 
 ### Task 3: Bank accounts are mapped to Mina accounts, unlinked, and mapped again
 

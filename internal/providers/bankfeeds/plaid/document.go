@@ -1,8 +1,6 @@
 package plaid
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"time"
 
@@ -15,15 +13,19 @@ import (
 var Configuration = providerconfig.Declaration{ProviderID: "plaid", Version: 1}
 
 type document struct {
-	HouseholdID string       `json:"household_id"`
 	Connections []connection `json:"connections"`
 }
 
-// check refuses a document that holds a connection Mina could neither name nor use.
+// check refuses a document that holds a connection or a bank account Mina could neither name nor use.
 func (d document) check() error {
 	for _, stored := range d.Connections {
 		if stored.Handle == "" || stored.AccessToken == "" || stored.ItemID == "" {
 			return errors.New("provider configuration holds a connection without its handle, access token, or Item id")
+		}
+		for _, account := range stored.BankAccounts {
+			if account.Handle == "" {
+				return errors.New("provider configuration holds a bank account without its handle")
+			}
 		}
 	}
 	return nil
@@ -36,11 +38,11 @@ type connection struct {
 	InstitutionID   string        `json:"institution_id"`
 	InstitutionName string        `json:"institution_name"`
 	Environment     string        `json:"environment"`
-	ClientIDDigest  string        `json:"client_id_digest"`
 	BankAccounts    []bankAccount `json:"bank_accounts"`
 }
 
 type bankAccount struct {
+	Handle     string  `json:"handle"`
 	AccountID  string  `json:"account_id"`
 	Name       string  `json:"name"`
 	LastDigits string  `json:"last_digits,omitempty"`
@@ -84,10 +86,4 @@ func (m mapping) view() bankfeeds.Mapping {
 	default:
 		return bankfeeds.Mapping{State: bankfeeds.MappingUndecided}
 	}
-}
-
-// clientIDDigest tells whether a connection was made with the running client id without storing that id.
-func clientIDDigest(clientID string) string {
-	digest := sha256.Sum256([]byte(clientID))
-	return hex.EncodeToString(digest[:])
 }

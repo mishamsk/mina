@@ -6,11 +6,13 @@
 
 ## Implicit Contracts
 
-- Provider configuration is read once, at construction, and only with both keys present.
-- `client_id_digest` is the lowercase hexadecimal SHA-256 of the client id. Prepared and saved files depend on this form, and changing it hides every saved connection.
-- One connection without its handle, access token, or Item id makes the whole document unreadable, so a file is never taken for a shorter one.
+- Provider configuration is read once, at construction, and only with both keys present. After that memory is the source and each save writes all of it, so a file edited under a running Mina is overwritten.
+- One connection without its handle, access token, or Item id, or one bank account without its handle, makes the whole document unreadable, so a file is never taken for a shorter one.
 - A stored mapping without `account` and `do_not_import` is undecided.
-- Connections made for another environment or client id are left out of status; the file keeps them.
+- Connections of the other environment are left out of status and of every request; each save keeps them.
+- Sign-ins are checked and decided one at a time, so a public token is exchanged once. The exchange outlives the request that asked for it, because a lost answer is a connection only Plaid knows.
+- A sign-in that failed after its exchange was sent stays over and repeats its error, because trying again could make a second connection.
+- Removal at Plaid comes before removal from the file, so a connection that Plaid bills never disappears from Mina.
 - Refresh takes connections one after another and never retries. Health, consent expiry, balances, and last errors live in the provider's memory and are lost with it; a failure leaves what an earlier refresh read in place, and a refresh cut short by its caller records nothing for the connections it has no answer for.
 - Only the meaning of a Plaid error is kept. An error's text holds Plaid's raw body, so it is neither returned nor logged.
 - The SDK falls back to `PLAID_*` environment variables and Production when a value is missing, so the client is always built with every value.

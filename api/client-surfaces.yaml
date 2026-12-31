@@ -69,6 +69,34 @@ operations:
       name: refresh
       description: Ask a bank-feed provider such as plaid about every bank connection now and read the result, which is each connection's health, consent expiry, last error, and the bank's balances. It calls the provider over the internet, imports no transactions, and changes nothing in the books. It is refused while the provider is not configured and in demo.
       annotations: {read_only: false, destructive: false, idempotent: true, open_world: true}
+  startProviderSignIn:
+    cli: {state: exposed, name: start-sign-in}
+    mcp:
+      state: exposed
+      name: start_sign_in
+      description: Start connecting a bank through a provider such as plaid. The answer holds a temporary address; give it to the person, who signs in there in a browser, and then check the sign-in by its handle. The address is a secret and is returned only once. Every finished sign-in uses one connection of the provider's plan, and disconnecting does not return it, so check the existing connections first. It needs the running Mina server.
+      annotations: {read_only: false, destructive: false, idempotent: false, open_world: true}
+  checkProviderSignIn:
+    cli: {state: exposed, name: check-sign-in}
+    mcp:
+      state: exposed
+      name: check_sign_in
+      description: Ask the provider once whether a person has finished a sign-in, and save the connection when they have. Its state is pending, looks_like_existing with what matched, connected with the new connection's handle, exited, or expired. Mina never checks by itself. The bank accounts of a new connection start undecided and nothing is imported from them.
+      annotations: {read_only: false, destructive: false, idempotent: true, open_world: true}
+  decideProviderSignIn:
+    cli: {state: exposed, name: decide-sign-in}
+    mcp:
+      state: exposed
+      name: decide_sign_in
+      description: Accept or decline a sign-in whose state is looks_like_existing. Accept only when the person wants a second connection at that bank, because it uses one more connection of the provider's plan.
+      annotations: {read_only: false, destructive: false, idempotent: false, open_world: true}
+  disconnectProvider:
+    cli: {state: exposed, name: disconnect}
+    mcp:
+      state: exposed
+      name: disconnect
+      description: End one bank connection at the provider and remove it with its mappings from Mina. Imported transactions stay. It does not return a connection to the provider's plan, and connecting the bank again uses another one, so ask the person first.
+      annotations: {read_only: false, destructive: true, idempotent: false, open_world: true}
   listHouseholdConfig:
     cli: {state: exposed, name: list}
     mcp:

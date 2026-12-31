@@ -20,22 +20,22 @@ This document is the ground truth for Mina's Plaid provider: what it asks of Pla
 
 ## Provider Configuration
 
-- Plaid's [provider configuration](settings-architecture.md#provider-configuration) holds one random household id, minted once and sent to Plaid as `client_user_id`, and the connections.
-- A connection holds the handle Mina minted for it, kept through repairs, the access token, Plaid's Item id, the institution's id and name, the environment it was made in, a digest of the client id it was made with, and its bank accounts.
-- A bank account holds Plaid's account id, the bank's name for it, its last digits, type, and subtype, and its mapping: the Mina account's id, creation time, and display name with the first day, or do not import, or undecided.
-- A connection made in another environment or with another client id is kept and ignored.
+- Plaid's [provider configuration](settings-architecture.md#provider-configuration) holds the connections and nothing else. Every sign-in sends Plaid one fixed `client_user_id`, because one set of keys serves one household.
+- A connection holds the handle Mina minted for it, kept through repairs, the access token, Plaid's Item id, the institution's id and name, the environment it was made in, and its bank accounts.
+- A bank account holds the handle Mina minted for it, kept while Plaid's id for it stays the same, Plaid's account id, the bank's name for it, its last digits, type, and subtype, and its mapping: the Mina account's id, creation time, and display name with the first day, or do not import, or undecided.
+- A connection made in another environment is kept and ignored.
 - It is written only on connect, repair, mapping change, and disconnect.
 - Losing it means connecting each bank again and mapping by hand; imported transactions stay. An older copy still works for the connections it holds unless they were removed since, and connections made after that copy stay at Plaid unknown to Mina. It also brings back the mappings and first days of its day, so they are checked before the next load.
 
 ## Connecting a Bank
 
 - Mina uses [Hosted Link](https://plaid.com/docs/link/hosted-link/): the person signs in on Plaid's own page, and Mina learns the result by asking.
-- Start creates a link token with `hosted_link`, the `transactions` product, country `US`, `transactions.days_requested` of 730, and the household id, with no webhook, no `redirect_uri`, and no completion redirect. It answers with the sign-in handle, Plaid's hosted address, and its expiry; the address is valid for 30 minutes.
+- Start creates a link token with `hosted_link`, the `transactions` product, country `US`, `transactions.days_requested` of 730, and the fixed `client_user_id`, with no webhook, no `redirect_uri`, and no completion redirect. It answers with the sign-in handle, Plaid's hosted address, and its expiry; the address is valid for 30 minutes.
 - Two years of history are always requested, because the amount of history is fixed once a connection exists.
 - A check calls `/link/token/get` once. A finished session carries a public token, the institution, and the accounts; the public token is valid for 30 minutes.
 - Before exchanging, Mina compares the result with the saved connections. Same institution with any account of the same name and last digits looks like an existing connection, and the check answers so with what matched.
-- Accepting first verifies that provider configuration can be written, then exchanges the public token, saves the connection at once, and only then reads `/item/get` and `/accounts/get`. Completion is serialized for each sign-in, so two checks cannot both exchange.
-- When the save fails, Mina retries it from memory, then removes the new Item at Plaid and reports what actually happened. When the exchange gets no answer, Mina reports that it cannot know whether a connection was made and that Plaid's dashboard shows it.
+- Accepting first verifies that provider configuration can be written, then exchanges the public token, saves the connection at once with the bank and the accounts the finished sign-in carried, and only then reads `/item/get` and `/accounts/get`, which add health, consent, and balances. Completion is serialized for each sign-in, so two checks cannot both exchange.
+- Mina asks whether provider configuration can be written before anything is created at Plaid. A save that still fails is reported as it is: Plaid holds a connection that Mina does not, and Plaid's dashboard shows it. Nothing is retried and nothing is removed at Plaid. When the exchange gets no answer, Mina reports that it cannot know whether a connection was made and that Plaid's dashboard shows it.
 - An abandoned or expired sign-in leaves nothing in Mina.
 - After any second sign-in at an institution, accepted or not, Mina re-reads the health of its other connections there, because some banks cancel the older sign-in.
 

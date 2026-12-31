@@ -658,12 +658,10 @@ prepare_plaid_configuration() {
     local cid="$1"
 
     read_plaid "$cid" | jq -e '.state == "ready" and .connections == []' >/dev/null
-    # The digest is the SHA-256 of the made-up client id.
     cat > "$CONFIG_DIR/provider-plaid.json" <<'JSON'
 {
   "version": 1,
   "document": {
-    "household_id": "made-up-household",
     "connections": [
       {
         "handle": "prepared-bank",
@@ -672,7 +670,6 @@ prepare_plaid_configuration() {
         "institution_id": "made-up-institution",
         "institution_name": "Made-up Bank",
         "environment": "sandbox",
-        "client_id_digest": "52280b5e27674fb79c19080523100b192767e0ac481517aa6b75d47b223acfe8",
         "bank_accounts": []
       }
     ]

@@ -19,6 +19,38 @@ func (s *strictServer) RefreshProvider(ctx context.Context, request openapi.Refr
 	return openapi.RefreshProvider200JSONResponse(providerResponse(request.ProviderId, view)), nil
 }
 
+func (s *strictServer) StartProviderSignIn(ctx context.Context, _ openapi.StartProviderSignInRequestObject) (openapi.StartProviderSignInResponseObject, error) {
+	started, err := s.deps.BankFeeds.StartSignIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.StartProviderSignIn200JSONResponse{SignIn: providerSignInResponse(started.SignIn), Address: started.Address}, nil
+}
+
+func (s *strictServer) CheckProviderSignIn(ctx context.Context, request openapi.CheckProviderSignInRequestObject) (openapi.CheckProviderSignInResponseObject, error) {
+	signIn, err := s.deps.BankFeeds.CheckSignIn(ctx, request.Body.Handle)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.CheckProviderSignIn200JSONResponse(providerSignInResponse(signIn)), nil
+}
+
+func (s *strictServer) DecideProviderSignIn(ctx context.Context, request openapi.DecideProviderSignInRequestObject) (openapi.DecideProviderSignInResponseObject, error) {
+	signIn, err := s.deps.BankFeeds.DecideSignIn(ctx, request.Body.Handle, request.Body.Accept)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.DecideProviderSignIn200JSONResponse(providerSignInResponse(signIn)), nil
+}
+
+func (s *strictServer) DisconnectProvider(ctx context.Context, request openapi.DisconnectProviderRequestObject) (openapi.DisconnectProviderResponseObject, error) {
+	view, err := s.deps.BankFeeds.Disconnect(ctx, request.Body.ConnectionHandle)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.DisconnectProvider200JSONResponse(providerResponse(request.ProviderId, view)), nil
+}
+
 func providerResponse(providerID openapi.ProviderId, view bankfeeds.View) openapi.ProviderResponse {
 	response := openapi.ProviderResponse{
 		ProviderId:  providerID,
@@ -26,13 +58,35 @@ func providerResponse(providerID openapi.ProviderId, view bankfeeds.View) openap
 		Reason:      nullableText(view.Reason),
 		Keys:        make([]openapi.ProviderKey, 0, len(view.Keys)),
 		Settings:    settingFieldsResponse(view.Settings),
+		SignIns:     make([]openapi.ProviderSignIn, 0, len(view.SignIns)),
 		Connections: make([]openapi.ProviderConnection, 0, len(view.Connections)),
 	}
 	for _, key := range view.Keys {
 		response.Keys = append(response.Keys, openapi.ProviderKey{Name: key.Name, IsSet: key.IsSet})
 	}
+	for _, signIn := range view.SignIns {
+		response.SignIns = append(response.SignIns, providerSignInResponse(signIn))
+	}
 	for _, connection := range view.Connections {
 		response.Connections = append(response.Connections, providerConnectionResponse(connection))
+	}
+
+	return response
+}
+
+func providerSignInResponse(signIn bankfeeds.SignIn) openapi.ProviderSignIn {
+	response := openapi.ProviderSignIn{
+		Handle:           signIn.Handle,
+		State:            openapi.ProviderSignInState(signIn.State),
+		ExpiresAt:        signIn.ExpiresAt.UTC(),
+		ConnectionHandle: nullableText(signIn.ConnectionHandle),
+		Matches:          make([]openapi.ProviderSignInMatch, 0, len(signIn.Matches)),
+	}
+	for _, match := range signIn.Matches {
+		response.Matches = append(response.Matches, openapi.ProviderSignInMatch{
+			ConnectionHandle: match.ConnectionHandle, BankName: match.BankName,
+			AccountName: match.AccountName, LastDigits: nullableText(match.LastDigits),
+		})
 	}
 
 	return response
