@@ -6,8 +6,13 @@ import {
   quotedFilterName,
 } from "@/models/transaction-filters";
 import type { LedgerLookupsSnapshot } from "@/store";
+import { currencyDisplayMarker } from "@/utils/currency";
 
-import { buildLookupMaps } from "./format";
+import { buildLookupMaps, formatDecimalAmount } from "./format";
+import {
+  transactionListRequest,
+  useTransactionListResource,
+} from "./use-transaction-list-resource";
 import { recurringDefinitionMutationEvent } from "./use-transactions-resource";
 
 const entityIDFromLiteral = (value: string): number | undefined => {
@@ -72,6 +77,33 @@ const useDefinitionNames = (
   return names;
 };
 
+/** One list read finds every transaction and record the filter names by ID. */
+const useNamedTransactions = (
+  literals: ReturnType<typeof filterEntityLiterals>,
+) => {
+  const terms = [
+    ...new Set(
+      literals.flatMap(({ field, rawValue }) =>
+        (field === "transaction" || field === "record") &&
+        entityIDFromLiteral(rawValue)
+          ? [`${field}:${rawValue}`]
+          : [],
+      ),
+    ),
+  ];
+  const { snapshot } = useTransactionListResource(
+    terms.length
+      ? transactionListRequest(
+          { classes: [], filterText: terms.join(" or ") },
+          undefined,
+          { limit: terms.length },
+        )
+      : undefined,
+    terms.length > 0,
+  );
+  return snapshot?.transactions ?? [];
+};
+
 /** Chips and read-only source share the same names without changing the filter used for edits or requests. */
 export const useFilterPresentation = (
   source = "",
@@ -80,6 +112,7 @@ export const useFilterPresentation = (
   const maps = useMemo(() => buildLookupMaps(lookups), [lookups]);
   const literals = useMemo(() => filterEntityLiterals(source), [source]);
   const definitions = useDefinitionNames(literals);
+  const transactions = useNamedTransactions(literals);
   const byField = {
     account: maps.accountsById,
     category: maps.categoriesById,
@@ -93,6 +126,33 @@ export const useFilterPresentation = (
     if (field === "recurring_definition") {
       const name = definitions.get(id);
       return name ? { name } : undefined;
+    }
+    if (field === "transaction" || field === "record") {
+      for (const transaction of transactions) {
+        const name = `${transaction.initiated_date} ${transaction.display_title}`;
+        if (field === "transaction") {
+          if (transaction.transaction_id === id) return { name };
+          continue;
+        }
+        const record = transaction.records.find(
+          ({ record_id }) => record_id === id,
+        );
+        if (!record) continue;
+        const account = maps.accountsById.get(record.account_id);
+        const amount = formatDecimalAmount(record.amount, record.currency, {
+          positiveSign: false,
+        });
+        return {
+          name: [
+            name,
+            account?.display_label,
+            `${amount} ${currencyDisplayMarker(record.currency)}`,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        };
+      }
+      return;
     }
     const entity = byField[field as keyof typeof byField]?.get(id);
     if (!entity) return;

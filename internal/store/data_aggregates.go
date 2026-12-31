@@ -275,6 +275,10 @@ func flowCategoryPredicate(ids []int64) string {
 	return "jr.category_id IN (" + placeholders(len(ids)) + ")"
 }
 
+// contributionUSD is what a flow record jr contributes to net spend, and in reverse to net income: the record's own
+// amount gives the sign and its absolute stored USD amount the size, so an unconverted record contributes NULL.
+const contributionUSD = "CASE WHEN jr.amount < 0 THEN -ABS(jr.amount_usd) ELSE ABS(jr.amount_usd) END"
+
 func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, matchedTransactions string) (string, []any) {
 	recordTable := s.db.accountingName("journal_record")
 	categoryTable := s.db.accountingName("category")
@@ -304,18 +308,17 @@ func (s *DataAggregateStore) flowEconomicComponents(query dataaggregates.Query, 
 		args = append(args, int64Args(ids)...)
 	}
 
-	signedAmountUSD := "CASE WHEN jr.amount < 0 THEN -ABS(jr.amount_usd) ELSE ABS(jr.amount_usd) END"
 	barGroup := "CASE WHEN jr.amount < 0 THEN 'inflow' ELSE 'outflow' END"
-	barAmount := "-(" + signedAmountUSD + ")"
+	barAmount := "-(" + contributionUSD + ")"
 	coreAmount := barAmount
 	switch query.Configuration.CoreMetric {
 	case dataaggregates.CoreMetricNetSpend:
 		barGroup = "'net'"
-		barAmount = signedAmountUSD
-		coreAmount = signedAmountUSD
+		barAmount = contributionUSD
+		coreAmount = contributionUSD
 	case dataaggregates.CoreMetricNetIncome:
 		barGroup = "'net'"
-		barAmount = "-(" + signedAmountUSD + ")"
+		barAmount = "-(" + contributionUSD + ")"
 		coreAmount = barAmount
 	}
 	return `SELECT

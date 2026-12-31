@@ -28,6 +28,10 @@ interface MemberFixture {
 
 interface TransactionFixture {
   readonly display_title: string;
+  readonly records: readonly {
+    readonly category_id: number | null;
+    readonly record_id: number;
+  }[];
   readonly transaction_id: number;
 }
 

@@ -2303,6 +2303,16 @@ func Operations() []Operation {
 						Required:    true,
 					},
 				},
+				Query: []ParameterDescriptor{
+					{
+						Name:        "input",
+						Type:        "array",
+						Description: "One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.",
+						Required:    false,
+						Array:       true,
+						ItemType:    "string",
+					},
+				},
 			},
 			Invoke: invokeGetSQLWidgetData,
 		},
@@ -3335,7 +3345,7 @@ func Operations() []Operation {
 					{
 						Name:        "filter",
 						Type:        "string",
-						Description: "Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, and `shape`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:\"Food:*\"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:\"Food:*\" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.",
+						Description: "Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:\"%lisbon%\"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:\"Food:*\"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:\"Food:*\" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.",
 						Required:    false,
 					},
 					{
@@ -3381,7 +3391,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/pages/sql/preview",
 			Summary:     "Preview a read-only SQL widget before saving.",
-			Description: "Inspect the schema with mina db schema. It includes tables unavailable to SQL widgets.\nPreview the widget with mina client pages preview-sql --json @config.json.\nRun mina client pages get <page_id> and edit the returned definition object.\nSave that complete object as page.json and replace the page with mina client pages put <page_id> --json @page.json.",
+			Description: "Inspect the schema with mina db schema. It leaves out records and cpi, which only page SQL has.\nPreview the widget with mina client pages preview-sql --json @config.json. Its variables take the page's variables array and its inputs replace values for this read.\nRun mina client pages get <page_id> and edit the returned definition object.\nSave that complete object as page.json and replace the page with mina client pages put <page_id> --json @page.json.",
 			CLI:         CLIOperation{Area: "pages", Name: "preview-sql"},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -3397,14 +3407,30 @@ func Operations() []Operation {
 							Enum:        []string{"table", "trend"},
 						},
 						{
+							Name:        "inputs",
+							Type:        "array",
+							Description: "Session inputs, each `<id>=<value>`, that replace `value` variables for this read.",
+							Required:    false,
+							Array:       true,
+							ItemType:    "string",
+						},
+						{
 							Name:        "query",
 							Type:        "string",
-							Description: "Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, \"transaction\", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, list_contains, generate_series, range and unnest. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.",
+							Description: "Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).",
 							Required:    true,
+						},
+						{
+							Name:        "variables",
+							Type:        "array",
+							Description: "Named values, lists, filters and queries the page's SQL reads, in any order. A variable may read the others but not itself, directly or through them. The built-in `$today`, the server's date, needs no variable.",
+							Required:    false,
+							Array:       true,
+							ItemType:    "",
 						},
 					},
 					RequiredProperties: []string{"display", "query"},
-					Simple:             true,
+					Simple:             false,
 				},
 			},
 			Invoke: invokePreviewSQLWidget,
@@ -3459,6 +3485,14 @@ func Operations() []Operation {
 							Type:        "string",
 							Description: "Nonblank plain-text heading.",
 							Required:    true,
+						},
+						{
+							Name:        "variables",
+							Type:        "array",
+							Description: "Named values, lists, filters and queries the page's SQL reads, in any order. A variable may read the others but not itself, directly or through them. The built-in `$today`, the server's date, needs no variable.",
+							Required:    false,
+							Array:       true,
+							ItemType:    "",
 						},
 						{
 							Name:        "widgets",
@@ -7336,7 +7370,7 @@ func invokeGetRecurringDefinition(ctx context.Context, client httpclient.ClientW
 }
 
 func invokeGetSQLWidgetData(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, []string{"page_id", "widget_id"}, nil, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, []string{"page_id", "widget_id"}, []string{"input"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	var pathValue0 httpclient.PageID
@@ -7357,7 +7391,30 @@ func invokeGetSQLWidgetData(ctx context.Context, client httpclient.ClientWithRes
 			Err:      err,
 		}
 	}
-	response, err := client.GetSQLWidgetDataWithResponse(ctx, pathValue0, pathValue1)
+	params := &httpclient.GetSQLWidgetDataParams{}
+	queryValues0, querySupplied0 := input.Query["input"]
+	if querySupplied0 {
+		if len(queryValues0) == 0 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "input",
+				Err:      errors.New("value is required"),
+			}
+		}
+		queryValue0 := make([]string, len(queryValues0))
+		for valueIndex, raw := range queryValues0 {
+			if err := parseInvocationValue(raw, true, &queryValue0[valueIndex]); err != nil {
+				return InvocationResult{}, &InvocationInputError{
+					Location: "query",
+					Name:     "input",
+					Value:    raw,
+					Err:      err,
+				}
+			}
+		}
+		params.Input = &queryValue0
+	}
+	response, err := client.GetSQLWidgetDataWithResponse(ctx, pathValue0, pathValue1, params)
 	if err != nil {
 		return InvocationResult{}, err
 	}

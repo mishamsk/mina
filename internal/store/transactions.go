@@ -451,18 +451,18 @@ func (s *TransactionStore) transactionListPredicate(opts transactions.ListOption
 	from := `FROM ` + s.db.accountingName("transaction") + ` tx`
 	where := `
 WHERE tx.tombstoned_at IS NULL`
-	args := []any{}
+	args := &filterArgs{}
 	if opts.Filter == nil {
 		where += " AND tx.lifecycle_status <> CAST('EXPECTED' AS " + s.db.accountingName("transaction_lifecycle_status") + ")"
 	}
 	if len(opts.TransactionClasses) > 0 {
-		where += " AND " + s.transactionListClassExpression() + " IN (" + placeholders(len(opts.TransactionClasses)) + ")"
+		where += " AND " + transactionClassExpression(s.db) + " IN (" + placeholders(len(opts.TransactionClasses)) + ")"
 		for _, class := range opts.TransactionClasses {
-			args = append(args, string(class))
+			args.values = append(args.values, string(class))
 		}
 	}
 	if opts.Filter != nil {
-		where += " AND " + s.transactionFilterExpressionSQL(opts.Filter.Expression, &args)
+		where += " AND " + filterCompiler{db: s.db, args: args}.condition(opts.Filter.Expression)
 	}
 	if opts.Search != nil {
 		searchTerm := strings.ToLower(*opts.Search)
@@ -490,7 +490,7 @@ WHERE tx.tombstoned_at IS NULL`
 		  )
 	  )
 )`
-		args = append(args,
+		args.values = append(args.values,
 			searchPattern,
 			searchPattern,
 			searchPattern,
@@ -501,243 +501,13 @@ WHERE tx.tombstoned_at IS NULL`
 		)
 	}
 
-	return transactionListPredicate{from: from, where: where, args: args}
+	return transactionListPredicate{from: from, where: where, args: args.values}
 }
 
-func (s *TransactionStore) transactionSettlementExpression() string {
-	accountType := s.db.accountingName("account_type")
-	return `(SELECT CASE
-	WHEN COUNT(*) FILTER (WHERE a.account_type IN (CAST('OWNED' AS ` + accountType + `), CAST('PARTY' AS ` + accountType + `))) = 0 THEN 'not_applicable'
-	WHEN COUNT(*) FILTER (WHERE a.account_type IN (CAST('OWNED' AS ` + accountType + `), CAST('PARTY' AS ` + accountType + `)) AND (jr.pending_date IS NOT NULL OR jr.posted_date IS NOT NULL)) = 0 THEN 'not_applicable'
-	WHEN BOOL_AND(jr.posted_date IS NULL) FILTER (WHERE a.account_type IN (CAST('OWNED' AS ` + accountType + `), CAST('PARTY' AS ` + accountType + `))) THEN 'pending'
-	WHEN BOOL_AND(jr.posted_date IS NOT NULL) FILTER (WHERE a.account_type IN (CAST('OWNED' AS ` + accountType + `), CAST('PARTY' AS ` + accountType + `))) THEN 'posted'
-	ELSE 'mixed'
-END
-FROM ` + s.db.accountingName("journal_record") + ` jr
-JOIN ` + s.db.accountingName("account") + ` a ON a.account_id = jr.account_id
-WHERE jr.transaction_id = tx.transaction_id AND jr.tombstoned_at IS NULL)`
-}
-
-func (s *TransactionStore) transactionListRecordExists(condition string) string {
-	return `EXISTS (
-	SELECT 1
-	FROM ` + s.db.accountingName("journal_record") + ` jr
-	WHERE jr.transaction_id = tx.transaction_id
-	  AND jr.tombstoned_at IS NULL
-	  AND ` + condition + `
-)`
-}
-
-// transactionFilterExpressionSQL translates one resolved filter expression
-// into a SQL condition; parsed values bind only through args.
-func (s *TransactionStore) transactionFilterExpressionSQL(expression transactions.FilterExpression, args *[]any) string {
-	switch node := expression.(type) {
-	case *transactions.FilterAnd:
-		conditions := make([]string, 0, len(node.Terms))
-		for _, term := range node.Terms {
-			conditions = append(conditions, s.transactionFilterExpressionSQL(term, args))
-		}
-		return "(" + strings.Join(conditions, " AND ") + ")"
-	case *transactions.FilterOr:
-		conditions := make([]string, 0, len(node.Terms))
-		for _, term := range node.Terms {
-			conditions = append(conditions, s.transactionFilterExpressionSQL(term, args))
-		}
-		return "(" + strings.Join(conditions, " OR ") + ")"
-	case *transactions.FilterNot:
-		return "(NOT " + s.transactionFilterExpressionSQL(node.Term, args) + ")"
-	case *transactions.FilterEntityTerm:
-		return s.transactionFilterEntityCondition(node, args)
-	case *transactions.FilterMemberTerm:
-		*args = append(*args, node.MemberID)
-		return s.transactionListRecordExists("jr.member_id = ?")
-	case *transactions.FilterCurrencyTerm:
-		*args = append(*args, node.Currency)
-		return s.transactionListRecordExists("jr.currency = ?")
-	case *transactions.FilterEnumTerm:
-		return s.transactionFilterEnumCondition(node, args)
-	case *transactions.FilterDecimalTerm:
-		return s.transactionFilterAmountCondition(node, args)
-	case *transactions.FilterDateTerm:
-		*args = append(*args, civilDateArg(node.Date))
-		return "tx.initiated_date " + filterComparisonSQL(node.Op) + " ?"
-	case *transactions.FilterTimestampTerm:
-		column := "jr.pending_date"
-		if node.Field == transactions.FilterFieldPosted {
-			column = "jr.posted_date"
-		}
-		*args = append(*args, timestampArg(node.Time))
-		return s.transactionListRecordExists(column + " " + filterComparisonSQL(node.Op) + " ?")
-	default:
-		return "FALSE"
-	}
-}
-
-// Shape contributions mirror accounting classification, independently of other
-// transaction predicates. Group before comparing, retaining native currencies.
-func (s *TransactionStore) transactionFilterAmountCondition(term *transactions.FilterDecimalTerm, args *[]any) string {
-	column := "candidate.amount"
-	if term.Field == transactions.FilterFieldAmountUSD {
-		column = "candidate.amount_usd"
-	}
-	condition := "abs(" + column + ") " + filterComparisonSQL(term.Op) + " ?"
-	*args = append(*args, term.Value.LibraryDecimal())
-	if term.Upper != nil {
-		condition = "abs(" + column + ") BETWEEN ? AND ?"
-		*args = append(*args, term.Upper.LibraryDecimal())
-	}
-	if term.Currency != "" {
-		condition += " AND candidate.currency = ?"
-		*args = append(*args, term.Currency)
-	}
-	return `EXISTS (
-		WITH classified AS (
-			SELECT jr.transaction_id, jr.currency, jr.amount, jr.amount_usd, a.account_type,
-				` + s.recordRoleExpression() + ` AS role
-			FROM ` + s.db.accountingName("journal_record") + ` jr
-			JOIN ` + s.db.accountingName("account") + ` a ON a.account_id = jr.account_id
-			LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.category_id
-			WHERE jr.transaction_id = tx.transaction_id AND jr.tombstoned_at IS NULL
-		), flags AS (
-			SELECT transaction_id, bool_or(role = 'exchange') AS has_exchange,
-				bool_or(role = 'balance' AND amount > 0) AS has_positive,
-				bool_or(role = 'balance' AND amount < 0) AS has_negative,
-				bool_or(role = 'balance' AND account_type = 'PARTY') AS has_party
-			FROM classified GROUP BY transaction_id
-		), flagged AS (
-			SELECT * FROM classified JOIN flags USING (transaction_id)
-		), contributions AS (
-			SELECT *, CASE
-				WHEN role IN ('expense', 'refund', 'income', 'clawback', 'adjustment') THEN role
-				WHEN role = 'balance' AND has_exchange THEN 'exchange'
-				WHEN role = 'balance' AND NOT has_exchange AND has_positive AND has_negative
-					AND ((has_party AND account_type = 'PARTY') OR (NOT has_party AND amount > 0)) THEN 'transfer'
-			END AS shape
-			FROM flagged
-		)
-		SELECT 1 FROM (
-			SELECT shape, currency, CAST(sum(amount) AS DECIMAL(18,8)) AS amount,
-				CASE WHEN count(amount_usd) = count(*) THEN TRY_CAST(sum(amount_usd) AS DECIMAL(18,8)) END AS amount_usd
-			FROM contributions WHERE shape IS NOT NULL GROUP BY shape, currency
-		) candidate WHERE ` + condition + `
-	)`
-}
-
-func filterComparisonSQL(operator transactions.FilterCompareOp) string {
-	switch operator {
-	case transactions.FilterCompareEqual:
-		return "="
-	case transactions.FilterCompareGreater:
-		return ">"
-	case transactions.FilterCompareAtLeast:
-		return ">="
-	case transactions.FilterCompareLess:
-		return "<"
-	case transactions.FilterCompareAtMost:
-		return "<="
-	default:
-		panic("unsupported transaction filter comparison operator")
-	}
-}
-
-// transactionFilterEntityCondition matches entity IDs or active FQN scopes.
-func (s *TransactionStore) transactionFilterEntityCondition(term *transactions.FilterEntityTerm, args *[]any) string {
-	if !term.Scoped {
-		*args = append(*args, term.EntityID)
-		switch term.Field {
-		case transactions.FilterFieldRecurringDefinition:
-			return "COALESCE(tx.recurring_definition_id = ?, FALSE)"
-		case transactions.FilterFieldAccount:
-			return s.transactionListRecordExists("jr.account_id = ?")
-		case transactions.FilterFieldCategory:
-			return s.transactionListRecordExists("jr.category_id = ?")
-		default:
-			return s.transactionListRecordExists("list_contains(jr.tag_ids, ?)")
-		}
-	}
-	fqnCondition := func(column string) string {
-		if term.FQN == "" {
-			return "TRUE"
-		}
-		*args = append(*args, term.FQN, term.FQN)
-		return "(" + column + " = ? OR starts_with(" + column + ", ? || ':'))"
-	}
-	switch term.Field {
-	case transactions.FilterFieldRecurringDefinition:
-		return `EXISTS (
-	SELECT 1 FROM ` + s.db.accountingName("recurring_definition") + ` rd
-	WHERE rd.recurring_definition_id = tx.recurring_definition_id
-	  AND rd.tombstoned_at IS NULL
-	  AND ` + fqnCondition("rd.fqn") + `
-)`
-	case transactions.FilterFieldAccount:
-		return `EXISTS (
-	SELECT 1
-	FROM ` + s.db.accountingName("journal_record") + ` jr
-	JOIN ` + s.db.accountingName("account") + ` a ON a.account_id = jr.account_id
-	WHERE jr.transaction_id = tx.transaction_id
-	  AND jr.tombstoned_at IS NULL
-	  AND a.tombstoned_at IS NULL
-	  AND ` + fqnCondition("a.fqn") + `
-)`
-	case transactions.FilterFieldCategory:
-		return `EXISTS (
-	SELECT 1
-	FROM ` + s.db.accountingName("journal_record") + ` jr
-	JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.category_id
-	WHERE jr.transaction_id = tx.transaction_id
-	  AND jr.tombstoned_at IS NULL
-	  AND c.tombstoned_at IS NULL
-	  AND ` + fqnCondition("c.fqn") + `
-)`
-	default:
-		return `EXISTS (
-	SELECT 1
-	FROM ` + s.db.accountingName("journal_record") + ` jr
-	CROSS JOIN unnest(jr.tag_ids) AS matched_tag(tag_id)
-	JOIN ` + s.db.accountingName("tag") + ` tg ON tg.tag_id = matched_tag.tag_id
-	WHERE jr.transaction_id = tx.transaction_id
-	  AND jr.tombstoned_at IS NULL
-	  AND tg.tombstoned_at IS NULL
-	  AND ` + fqnCondition("tg.fqn") + `
-)`
-	}
-}
-
-func (s *TransactionStore) transactionFilterEnumCondition(term *transactions.FilterEnumTerm, args *[]any) string {
-	switch term.Field {
-	case transactions.FilterFieldLifecycle:
-		*args = append(*args, enumValue(transactions.LifecycleStatus(term.Value)))
-		return "tx.lifecycle_status = CAST(? AS " + s.db.accountingName("transaction_lifecycle_status") + ")"
-	case transactions.FilterFieldSettlement:
-		*args = append(*args, term.Value)
-		return s.transactionSettlementExpression() + " = ?"
-	case transactions.FilterFieldClass:
-		*args = append(*args, term.Value)
-		return s.transactionListClassExpression() + " = ?"
-	case transactions.FilterFieldShape:
-		return s.transactionListShapeCondition(transactions.TransactionShapeType(term.Value))
-	default:
-		*args = append(*args, term.Value)
-		return s.transactionListSemanticRecordExists(s.recordRoleExpression() + " = ?")
-	}
-}
-
-func (s *TransactionStore) transactionListSemanticRecordExists(condition string) string {
-	return `EXISTS (
-	SELECT 1
-	FROM ` + s.db.accountingName("journal_record") + ` jr
-	JOIN ` + s.db.accountingName("account") + ` a ON a.account_id = jr.account_id
-	LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.category_id
-	WHERE jr.transaction_id = tx.transaction_id
-	  AND jr.tombstoned_at IS NULL
-	  AND ` + condition + `
-)`
-}
-
-func (s *TransactionStore) recordRoleExpression() string {
-	accountType := s.db.accountingName("account_type")
-	intentType := s.db.accountingName("category_economic_intent")
+// recordRoleExpression is the one record-role definition, over a record jr with its account a and optional category c.
+func recordRoleExpression(db *AppDB) string {
+	accountType := db.accountingName("account_type")
+	intentType := db.accountingName("category_economic_intent")
 
 	return `CASE
 	WHEN a.account_type = CAST('FLOW' AS ` + accountType + `)
@@ -761,71 +531,6 @@ func (s *TransactionStore) recordRoleExpression() string {
 	) THEN 'balance'
 	ELSE NULL
 END`
-}
-
-func (s *TransactionStore) transactionListShapeCondition(shape transactions.TransactionShapeType) string {
-	switch shape {
-	case transactions.TransactionShapeSpend:
-		return s.transactionListSemanticRecordExists(s.recordRoleExpression() + " = 'expense'")
-	case transactions.TransactionShapeRefund:
-		return s.transactionListSemanticRecordExists(s.recordRoleExpression() + " = 'refund'")
-	case transactions.TransactionShapeIncome:
-		return s.transactionListSemanticRecordExists(s.recordRoleExpression() + " = 'income'")
-	case transactions.TransactionShapeClawback:
-		return s.transactionListSemanticRecordExists(s.recordRoleExpression() + " = 'clawback'")
-	case transactions.TransactionShapeAdjustment:
-		return s.transactionListSemanticRecordExists(s.recordRoleExpression() + " = 'adjustment'")
-	case transactions.TransactionShapeExchange:
-		return s.transactionListSemanticRecordExists(s.recordRoleExpression() + " = 'exchange'")
-	case transactions.TransactionShapeTransfer:
-		return "(" + s.transactionListSemanticRecordExists(s.recordRoleExpression()+" = 'balance' AND jr.amount > 0") +
-			" AND " + s.transactionListSemanticRecordExists(s.recordRoleExpression()+" = 'balance' AND jr.amount < 0") +
-			" AND NOT " + s.transactionListSemanticRecordExists(s.recordRoleExpression()+" = 'exchange'") + ")"
-	default:
-		return "FALSE"
-	}
-}
-
-func (s *TransactionStore) transactionListClassExpression() string {
-	return `(SELECT CASE
-	WHEN economic_count > 1 THEN 'mixed'
-	WHEN has_expense THEN 'spend'
-	WHEN has_refund THEN 'refund'
-	WHEN has_income THEN 'income'
-	WHEN has_clawback THEN 'clawback'
-	WHEN has_adjustment THEN 'adjustment'
-	WHEN has_exchange THEN 'currency_exchange'
-	ELSE 'transfer'
-END
-FROM (
-	SELECT
-		CAST(has_expense AS INTEGER) + CAST(has_refund AS INTEGER) +
-		CAST(has_income AS INTEGER) + CAST(has_clawback AS INTEGER) +
-		CAST(has_adjustment AS INTEGER) + CAST(has_exchange AS INTEGER) AS economic_count,
-		has_expense,
-		has_refund,
-		has_income,
-		has_clawback,
-		has_adjustment,
-		has_exchange
-	FROM (
-		SELECT
-			COALESCE(bool_or(role = 'expense'), false) AS has_expense,
-			COALESCE(bool_or(role = 'refund'), false) AS has_refund,
-			COALESCE(bool_or(role = 'income'), false) AS has_income,
-			COALESCE(bool_or(role = 'clawback'), false) AS has_clawback,
-			COALESCE(bool_or(role = 'adjustment'), false) AS has_adjustment,
-			COALESCE(bool_or(role = 'exchange'), false) AS has_exchange
-		FROM (
-			SELECT ` + s.recordRoleExpression() + ` AS role
-			FROM ` + s.db.accountingName("journal_record") + ` jr
-			JOIN ` + s.db.accountingName("account") + ` a ON a.account_id = jr.account_id
-			LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.category_id
-			WHERE jr.transaction_id = tx.transaction_id
-			  AND jr.tombstoned_at IS NULL
-		) classified_records
-	) economic_presence
-) classification)`
 }
 
 func (s *TransactionStore) transactionAnchorOffset(ctx context.Context, anchor values.CivilDate, limit *int, predicate transactionListPredicate) (int, error) {
@@ -1133,7 +838,7 @@ LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.catego
 		args = append(args, enumValue(*opts.ReconciliationStatus))
 	}
 	if opts.RecordRole != nil {
-		whereQuery += " AND " + s.recordRoleExpression() + " = ?"
+		whereQuery += " AND " + recordRoleExpression(s.db) + " = ?"
 		args = append(args, string(*opts.RecordRole))
 	}
 	if opts.AmountMin != nil {

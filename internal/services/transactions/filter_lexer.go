@@ -37,7 +37,7 @@ func countedFilterLength(text string, tokens []filterToken) int {
 			continue
 		}
 		field, _, rawValue, _, err := splitFilterTerm(token.text)
-		if err != nil || (FilterField(field) != FilterFieldAccount && FilterField(field) != FilterFieldCategory && FilterField(field) != FilterFieldTag && FilterField(field) != FilterFieldMember && FilterField(field) != FilterFieldRecurringDefinition) || !filterValueIsQuoted(rawValue) {
+		if err != nil || !namedFilterFields[FilterField(field)] || !filterValueIsQuoted(rawValue) {
 			continue
 		}
 		count -= utf8.RuneCountInString(rawValue[1 : len(rawValue)-1])
@@ -98,6 +98,13 @@ func scanFilterWord(text string, start int) (filterToken, int, error) {
 	}
 	for position < len(text) && filterWhitespace(text[position]) {
 		position++
+	}
+	if strings.HasPrefix(text[position:], "$(") {
+		length := strings.IndexByte(text[position:], ')')
+		if length < 0 {
+			return filterToken{}, 0, filterErrorf(position, "has an unclosed $( name")
+		}
+		position += length + 1
 	}
 	if position < len(text) && text[position] == '"' {
 		end, err := scanFilterQuoted(text, position)

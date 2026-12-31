@@ -100,6 +100,10 @@ func open(ctx context.Context, path string, maxOpenConns int) (*sql.DB, error) {
 		}
 		return nil, fmt.Errorf("ping database: %w", err)
 	}
+	// SQL that names an unknown function or type must not make DuckDB download and load an extension.
+	if _, err := db.ExecContext(ctx, "SET autoinstall_known_extensions = false; SET autoload_known_extensions = false"); err != nil {
+		return nil, errors.Join(fmt.Errorf("turn off automatic extensions: %w", err), db.Close())
+	}
 
 	return db, nil
 }

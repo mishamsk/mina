@@ -267,7 +267,7 @@ export const listPages = <ThrowOnError extends boolean = false>(options?: Option
 /**
  * Preview a read-only SQL widget before saving.
  *
- * Inspect mina db schema, GET /api/accounting-schema or schema_get (includes unsupported tables). Preview, edit the latest pages_get definition and replace the whole page with pages_put.
+ * Inspect mina db schema, GET /api/accounting-schema or schema_get. Preview, edit the latest pages_get definition and replace the whole page with pages_put.
  */
 export const previewSqlWidget = <ThrowOnError extends boolean = false>(options: Options<PreviewSqlWidgetData, ThrowOnError>): RequestResult<PreviewSqlWidgetResponses, PreviewSqlWidgetErrors, ThrowOnError> => (options.client ?? client).post<PreviewSqlWidgetResponses, PreviewSqlWidgetErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

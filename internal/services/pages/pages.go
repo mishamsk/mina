@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/mishamsk/mina/internal/services"
@@ -15,14 +16,16 @@ import (
 )
 
 // Definition is one page document: an identity, a plain-text title, an optional header, an optional shell scope, an
-// optional primary widget and ordered widgets. Header and Scope are nil on pages without one.
+// optional primary widget, optional variables and ordered widgets. Header and Scope are nil on pages without one.
+// Variables is the stored array text, kept as written and nil when omitted.
 type Definition struct {
-	ID            string   `json:"id"`
-	Title         string   `json:"title"`
-	Header        *Header  `json:"header,omitempty"`
-	Scope         *Scope   `json:"scope,omitempty"`
-	PrimaryWidget *string  `json:"primary_widget,omitempty"`
-	Widgets       []Widget `json:"widgets"`
+	ID            string          `json:"id"`
+	Title         string          `json:"title"`
+	Header        *Header         `json:"header,omitempty"`
+	Scope         *Scope          `json:"scope,omitempty"`
+	PrimaryWidget *string         `json:"primary_widget,omitempty"`
+	Variables     json.RawMessage `json:"variables,omitempty"`
+	Widgets       []Widget        `json:"widgets"`
 }
 
 // Header is the page header's configuration beside its title: plain-text eyebrow and help, whether the title shows the
@@ -134,7 +137,8 @@ type Repository interface {
 	Put(context.Context, string, json.RawMessage) error
 	// Delete removes the document for id or returns services.ErrNotFound.
 	Delete(context.Context, string) error
-	References(context.Context) (References, error)
+	// References reads the entities a configuration may name and looks up only the given transactions and records.
+	References(context.Context, LedgerIDs) (References, error)
 }
 
 // ReferenceCoordinator holds the shared reference lease around reference validation and commit.
@@ -180,7 +184,7 @@ func (s *Service) Get(ctx context.Context, id string, defaultView bool) (Record,
 	var page *decodedPage
 	if !defaultView {
 		var err error
-		page, err = s.loadStored(ctx, id)
+		page, err = s.loadStored(ctx, id, s.clock.Now())
 		if err != nil {
 			return Record{}, err
 		}
@@ -196,11 +200,18 @@ func (s *Service) Get(ctx context.Context, id string, defaultView bool) (Record,
 	if err != nil {
 		return Record{}, err
 	}
-	return Record{Definition: page.Definition, Source: source(id), Notices: page.notices(problems)}, nil
+	var needs [][]int
+	if slices.ContainsFunc(problems, func(issue problem) bool { return issue.array == inVariables }) {
+		if needs, err = s.widgetNeeds(ctx, *page); err != nil {
+			return Record{}, err
+		}
+	}
+	return Record{Definition: page.Definition, Source: source(id), Notices: page.notices(problems, needs)}, nil
 }
 
-// loadStored returns nil without an error only for a built-in page without an override.
-func (s *Service) loadStored(ctx context.Context, id string) (*decodedPage, error) {
+// loadStored returns nil without an error only for a built-in page without an override. Relative filter dates resolve
+// against now.
+func (s *Service) loadStored(ctx context.Context, id string, now time.Time) (*decodedPage, error) {
 	isBuiltin := catalogued(id)
 	if !isBuiltin && !customPageIDPattern.MatchString(id) {
 		return nil, services.NotFound("page not found")
@@ -215,7 +226,7 @@ func (s *Service) loadStored(ctx context.Context, id string) (*decodedPage, erro
 	if err != nil {
 		return nil, err
 	}
-	page, err := (StoredPage{ID: id, Definition: document}).decode(s.clock.Now())
+	page, err := (StoredPage{ID: id, Definition: document}).decode(now)
 	if err != nil {
 		return nil, services.Internal("Cannot read stored page definition: " + err.Error())
 	}
@@ -227,11 +238,20 @@ func (s *Service) referenceProblems(ctx context.Context, page decodedPage) ([]pr
 	if len(named) == 0 {
 		return nil, nil
 	}
-	refs, err := s.repo.References(ctx)
+	refs, err := s.repo.References(ctx, ledgerIDs(named))
 	if err != nil {
 		return nil, err
 	}
 	return refs.problems(named), nil
+}
+
+// checkReferences rejects the first reference that does not resolve by its field.
+func (s *Service) checkReferences(ctx context.Context, page decodedPage) error {
+	problems, err := s.referenceProblems(ctx, page)
+	if err == nil && len(problems) > 0 {
+		err = invalid(problems[0].path(), problems[0].message)
+	}
+	return err
 }
 
 // Candidate is a complete definition that passed every check but its references, ready to store.
@@ -251,10 +271,14 @@ func (s *Service) Prepare(ctx context.Context, id string, document json.RawMessa
 	if page.ID != id {
 		return Candidate{}, invalid("id", "must match the page ID in the path")
 	}
+	if err := s.checkVariables(ctx, page.variables, now); err != nil {
+		return Candidate{}, err
+	}
 	today := values.LocalCivilDateFromTime(now)
+	names := sqlNames(page.variables, today)
 	for index, config := range page.configs {
 		if sql, ok := config.(SQLConfig); ok {
-			if err := s.repo.CheckSQL(ctx, sql.Query); err != nil {
+			if _, err := s.repo.CheckSQL(ctx, sql.Query, names); err != nil {
 				return Candidate{}, sqlError(fmt.Sprintf("widgets[%d].config.query", index), err)
 			}
 		}
@@ -276,12 +300,8 @@ func (s *Service) Prepare(ctx context.Context, id string, document json.RawMessa
 func (s *Service) Store(ctx context.Context, candidate Candidate) (Record, error) {
 	page := candidate.page
 	err := s.refs.WithSharedLease(ctx, func(ctx context.Context) error {
-		problems, err := s.referenceProblems(ctx, page)
-		if err != nil {
+		if err := s.checkReferences(ctx, page); err != nil {
 			return err
-		}
-		if len(problems) > 0 {
-			return invalid(problems[0].path(), problems[0].message)
 		}
 		return s.repo.Put(ctx, page.ID, candidate.stored)
 	})
@@ -307,7 +327,8 @@ func (s *Service) ValidationFindings(ctx context.Context) ([]dbvalidation.Findin
 	if err != nil {
 		return nil, err
 	}
-	var refs *References
+	pages := make([]decodedPage, 0, len(stored))
+	var named []reference
 	findings := []dbvalidation.Finding{}
 	for _, row := range stored {
 		page, err := row.decode(s.clock.Now())
@@ -315,22 +336,22 @@ func (s *Service) ValidationFindings(ctx context.Context) ([]dbvalidation.Findin
 			findings = append(findings, dbvalidation.Finding{Severity: dbvalidation.SeverityError, Layer: "invariant", Message: fmt.Sprintf("page %q: %s", row.ID, err)})
 			continue
 		}
-		named := page.references()
-		if len(named) == 0 {
-			continue
-		}
-		if refs == nil {
-			snapshot, err := s.repo.References(ctx)
-			if err != nil {
-				return nil, err
-			}
-			refs = &snapshot
-		}
-		for _, problem := range refs.problems(named) {
+		pages = append(pages, page)
+		named = append(named, page.references()...)
+	}
+	if len(named) == 0 {
+		return findings, nil
+	}
+	refs, err := s.repo.References(ctx, ledgerIDs(named))
+	if err != nil {
+		return nil, err
+	}
+	for _, page := range pages {
+		for _, problem := range refs.problems(page.references()) {
 			findings = append(findings, dbvalidation.Finding{
 				Severity: dbvalidation.SeverityWarning,
 				Layer:    "referential",
-				Message:  fmt.Sprintf("page %q %s: %s", row.ID, page.findingField(problem), problem.message),
+				Message:  fmt.Sprintf("page %q %s: %s", page.ID, page.findingField(problem), problem.message),
 			})
 		}
 	}

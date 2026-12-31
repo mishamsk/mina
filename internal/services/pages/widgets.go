@@ -230,21 +230,21 @@ func decodeFlowReportConfig(config object, scope *Scope, _ time.Time) (widgetCon
 		field := fmt.Sprintf("excluded_contributor_id[%d]", index)
 		text, ok := strings.CutPrefix(identity, string(kind)+":")
 		if parent := input.Selection.CategoryParent(); ok && kind == referenceCategory && parent != "" && services.SearchFQNInScope(text, &parent) && services.ValidateFQN(text) == nil {
-			decoded.refs = append(decoded.refs, reference{field: field, kind: kind, name: text, scoped: true})
+			decoded.refs = append(decoded.refs, reference{place: place{field: field}, kind: kind, name: text, scoped: true})
 			continue
 		}
 		if childPaths {
 			if !ok || !strings.Contains(text, ":") || slices.Contains(strings.Split(text, ":"), "") {
 				return nil, invalid(config.field(field), "must be other or a category:<group path>:<child> contributor identity")
 			}
-			decoded.refs = append(decoded.refs, reference{field: field, kind: kind, name: text, scoped: true})
+			decoded.refs = append(decoded.refs, reference{place: place{field: field}, kind: kind, name: text, scoped: true})
 			continue
 		}
 		id, err := strconv.ParseInt(text, 10, 64)
 		if !ok || err != nil || id < 1 || strconv.FormatInt(id, 10) != text {
 			return nil, invalid(config.field(field), fmt.Sprintf("must be other or a %s contributor identity", kind))
 		}
-		decoded.refs = append(decoded.refs, reference{field: field, kind: kind, id: id})
+		decoded.refs = append(decoded.refs, reference{place: place{field: field}, kind: kind, id: id})
 	}
 	return decoded, nil
 }
@@ -284,7 +284,7 @@ func (c *flowReportConfig) decodeSelection(config object, input *dataaggregates.
 			}
 			for i, item := range items {
 				field := fmt.Sprintf("%s[%d]", key, i)
-				ref := reference{field: field, kind: group.kind}
+				ref := reference{place: place{field: field}, kind: group.kind}
 				if suffix == "_id" {
 					number, ok := item.(json.Number)
 					id, err := number.Int64()
@@ -356,7 +356,7 @@ func decodeTransactionFilter(config object, now time.Time) (widgetConfig, error)
 	if err != nil || filter == nil {
 		return transactionFilterConfig{}, err
 	}
-	expression, err := transactions.ParseFilter(*filter, now)
+	expression, err := transactions.ParseFilter(*filter, now, nil)
 	if err != nil {
 		return nil, invalid(config.field("filter"), err.Error())
 	}
@@ -364,10 +364,7 @@ func decodeTransactionFilter(config object, now time.Time) (widgetConfig, error)
 }
 
 func (c transactionFilterConfig) references() []reference {
-	if c.expression == nil {
-		return nil
-	}
-	return filterReferences("filter", c.expression, false)
+	return filterReferences(place{field: "filter"}, c.expression, SQLFilter{}.picks(), nil)
 }
 
 func decodeAccountListConfig(config object, _ *Scope, _ time.Time) (widgetConfig, error) {

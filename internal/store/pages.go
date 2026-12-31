@@ -85,8 +85,8 @@ func (s *PageStore) Delete(ctx context.Context, id string) error {
 }
 
 // References reads the active accounts, categories, tags, members and recurring definitions, hidden rows included, and
-// every stored recurring definition ID, from one snapshot.
-func (s *PageStore) References(ctx context.Context) (pages.References, error) {
+// every stored recurring definition ID, from one snapshot, with those of the given ledger IDs that are not deleted.
+func (s *PageStore) References(ctx context.Context, ledger pages.LedgerIDs) (pages.References, error) {
 	var refs pages.References
 	err := s.db.WithTx(ctx, nil, func(tx *AppDB) error {
 		reads := []struct {
@@ -106,21 +106,43 @@ func (s *PageStore) References(ctx context.Context) (pages.References, error) {
 			}
 			*read.target = entities
 		}
-		rows, err := tx.query().QueryContext(ctx, `SELECT recurring_definition_id FROM `+tx.accountingName("recurring_definition"))
-		if err != nil {
+		var err error
+		if refs.RecurringDefinitionIDs, err = readIDs(ctx, tx, `SELECT recurring_definition_id FROM `+tx.accountingName("recurring_definition")); err != nil {
 			return fmt.Errorf("read recurring definition IDs: %w", err)
 		}
-		defer func() { _ = rows.Close() }()
-		for rows.Next() {
-			var id int64
-			if err := rows.Scan(&id); err != nil {
-				return fmt.Errorf("scan recurring definition ID: %w", err)
+		if len(ledger.Transactions) > 0 {
+			query := `SELECT transaction_id FROM ` + tx.accountingName("transaction") + ` WHERE tombstoned_at IS NULL AND transaction_id IN (` + placeholders(len(ledger.Transactions)) + `)`
+			if refs.Transactions, err = readIDs(ctx, tx, query, int64Args(ledger.Transactions)...); err != nil {
+				return fmt.Errorf("read named transactions: %w", err)
 			}
-			refs.RecurringDefinitionIDs = append(refs.RecurringDefinitionIDs, id)
 		}
-		return rows.Err()
+		if len(ledger.Records) > 0 {
+			query := `SELECT jr.record_id FROM ` + tx.accountingName("journal_record") + ` jr JOIN ` + tx.accountingName("transaction") + ` tx ON tx.transaction_id = jr.transaction_id
+WHERE jr.tombstoned_at IS NULL AND tx.tombstoned_at IS NULL AND jr.record_id IN (` + placeholders(len(ledger.Records)) + `)`
+			if refs.Records, err = readIDs(ctx, tx, query, int64Args(ledger.Records)...); err != nil {
+				return fmt.Errorf("read named records: %w", err)
+			}
+		}
+		return nil
 	})
 	return refs, err
+}
+
+func readIDs(ctx context.Context, db *AppDB, query string, args ...any) ([]int64, error) {
+	rows, err := db.query().QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 func readPageReferenceEntities(ctx context.Context, db *AppDB, table string, idColumn string, nameColumn string) ([]pages.Entity, error) {

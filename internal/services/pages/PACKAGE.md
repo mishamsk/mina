@@ -6,8 +6,11 @@
 
 ## Implicit Contracts
 
-- Page reads and full validation check SQL configuration only. Saves check syntax and permissions before the reference lease. Preview and stored reads share one slot through cleanup, with a two-second cancellation timer starting at admission.
-- One decoder checks a whole document for writes, reads, and full database validation; widget configuration stays the written JSON text so omitted fields, `false`, empty arrays, and filter text survive unchanged.
+- Full validation checks SQL configuration only, and a page read parses SQL only to tell which widgets read a variable with a missing reference. Saves check syntax and permissions before the reference lease. Preview and stored reads share one slot through cleanup. One read holds it once for all its queries, and each query has its own two-second cancellation timer.
+- [Report pages](../../../docs/report-pages.md) owns variables and names in SQL. One clock reading per block read supplies `today`, relative filter dates and the date fields of the answer.
+- A filter variable is parsed after every variable is decoded, with a resolver over the page's names, so declaration order does not matter, and again by each read that reaches it, so the filter parser alone applies the rules for literals to whatever a name holds by then. Where a filter term reads a value or list as entity paths or names, or as transaction or record IDs, what it holds is a saved reference placed at `variables[i].value` or `variables[i].values[j]`. It keeps the filters it comes from, because one value can be missing under `not` in one filter and not in another, and only widgets that need a filter show its notice. Whether a term under `not` then matches everything is a fact about all its references together, so `problems` decides it after checking them.
+- `dependencies` is the one order of variables: saves and previews run it over all of them, which checks every query variable and refuses a cycle, and a read runs it over what its block needs. A read fills in what each query returned before the next one runs, so later queries and filters read it. A figure left nil is missing.
+- One decoder checks a whole document for writes, reads, and full database validation; widget configuration and variables stay the written JSON text so omitted fields, `false`, empty arrays, and filter text survive unchanged.
 - Every built-in page has a default in `builtinDefinitions`, detail templates included. A stored row replaces the default whole and stays until deleted, even when identical.
 - `widgetKinds` owns each kind's configuration, binding, envelope fields and editor capabilities. The decoder resolves `config.form` before checking scope and resolves capabilities from `config.read_only` for placement, header actions and profiles.
 - Every controls widget is named by exactly one table's `controls`, checked before placement, which admits it wherever its table sits; a table's query never reads its controls widget. A period control serves one or more widgets through `reads.period`. Multiple period controls require distinct titles.
@@ -16,7 +19,8 @@
 - The header is checked after placement. `entity_title` and `{id}` links need a page scope, with a leaf or member for `{id}`. A link is an `https` URL or an in-app path whose `/` is followed by neither `/` nor `\` and holds no control character, so no browser reads it as another host.
 - Markdown text is checked only for being nonblank and is never parsed or sanitized here; the browser's Markdown widget owns safe rendering.
 - The shell shares the fixed scope reference check with page configuration: a leaf or member by ID, a group by path at or under. A page scope problem is reported at `scope.*` on save and as a `scope` notice on every widget that inherits it.
-- Page reads, writes and full validation load stored entities only when a document names one. SQL widget data reads never load the reference snapshot. Writes hold the shared lease through upsert and reject the first unresolved reference by indexed field. A notice's message is the same diagnostic writes and validation give, IDs included; its reference describes the missing entity without an ID for the browser to prefix with its subject. Reads and validation report distinct problems per widget and field as notices and warnings.
+- Page reads, writes, SQL previews and full validation load stored entities only when a document names one. SQL widget data reads never load the reference snapshot. Writes hold the shared lease through upsert and reject the first unresolved reference by indexed field. A notice's message is the same diagnostic writes and validation give, IDs included; its reference describes the missing entity without an ID for the browser to prefix with its subject. A page read repeats a problem as a notice on every widget it affects, while validation warns once, by the field that holds the reference.
+- Transactions and records are referenced by ID only, and the reference read looks up just those the documents name.
 - References use IDs, exact names, or at-or-under paths per [hierarchy semantics](../../../docs/hierarchy-semantics.md). Filter terms come from the transaction DSL parser and flow-report checks from `dataaggregates`. Saved previews take 1–8 rows. Saved chart exclusions match the breakdown independently of rank or membership. A single included Category path accepts both IDs and immediate child paths.
 - A future anchor date is rejected only on save; the omitted CPI base is never written, so it keeps following the latest published month.
 
@@ -45,5 +49,5 @@
 
 ## Boundaries
 
-- Owns: built-in page defaults, page document validation, widget placement rules, and reference notices.
+- Owns: built-in page defaults, page document and variable validation, widget placement rules, and reference notices.
 - Does not own: report or filter semantics (`dataaggregates`, `transactions`), persistence (`internal/store`), or browser rendering.

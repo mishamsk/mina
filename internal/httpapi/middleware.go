@@ -109,7 +109,7 @@ func openAPIBindingValidationMiddleware(spec *openapi3.T) func(http.Handler) htt
 			}
 
 			if route.Operation.OperationID == "getSQLWidgetData" && r.ContentLength != 0 {
-				WriteAPIError(w, http.StatusBadRequest, openapi.APIErrorCodeInvalidRequest, "expected page and widget IDs only")
+				WriteAPIError(w, http.StatusBadRequest, openapi.APIErrorCodeInvalidRequest, "a SQL widget read takes no body")
 				return
 			}
 			// Both kin-openapi and the generated binder decode only the first JSON value.
@@ -272,15 +272,28 @@ func bodySchemaErrorMessage(r *http.Request, schemaErr *openapi3.SchemaError, op
 		return "invalid JSON request body"
 	}
 	field := "page definition"
+	// Only the pages decoder can identify a field inside a rejected variable or widget union.
+	decode := func() error {
+		_, err := pages.Decode(data, clock.Now())
+		return err
+	}
 	switch operation {
 	case "previewSQLWidget":
 		field = "SQL widget config"
+		decode = func() error {
+			var preview struct {
+				Variables json.RawMessage `json:"variables"`
+			}
+			if err := json.Unmarshal(data, &preview); err != nil {
+				return err
+			}
+			return pages.CheckVariables(preview.Variables, clock.Now())
+		}
 	case "replaceNavigation", "replaceDefaultPage", "replacePageRoles":
 		return schemaFieldError(schemaErr, "body")
 	}
-	// Only the pages decoder can identify a field inside a rejected widget union.
 	if schemaErr.SchemaField == "oneOf" {
-		if _, err := pages.Decode(data, clock.Now()); err != nil {
+		if err := decode(); err != nil {
 			return err.Error()
 		}
 	}

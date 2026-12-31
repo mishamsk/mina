@@ -4,6 +4,7 @@ import {
   type CategoryFixture,
   createSearchSpend,
   createTag,
+  deleteTransaction,
   expect,
   findByFqn,
   listFixtures,
@@ -160,4 +161,34 @@ test("advanced filters preserve their exact source and clear visibly", async ({
   await expect(advanced).toBeHidden();
   await expect(matchingRow).toBeVisible();
   await expect(excludedRow).toBeVisible();
+});
+
+test("memo and ID terms read by name in the Advanced filter", async ({
+  page,
+}, testInfo) => {
+  const unique = `${testInfo.project.name.replace(/[^A-Za-z0-9]+/g, "")}${Date.now()}`;
+  const memo = `E2E memo term ${unique}`;
+  const [picked, gone] = await Promise.all([
+    createSearchSpend(page, `${memo} picked`, "75.00"),
+    createSearchSpend(page, `${memo} gone`),
+  ]);
+  await deleteTransaction(page, gone);
+  const spend = picked.records.find(({ category_id }) => category_id !== null)!;
+  const source = `memo:"${memo}%" and (transaction:#${picked.transaction_id} or record:#${spend.record_id} or transaction:#${gone.transaction_id} or record:#99999999)`;
+  await page.goto(`/transactions?filter=${encodeURIComponent(source)}`);
+
+  const advanced = page.getByTestId("transaction-filter-advanced");
+  const row = page.getByRole("row").filter({ hasText: `${memo} picked` });
+  await expect(row).toBeVisible();
+  const title = `2026-05-31 ${picked.display_title}`;
+  await expect(advanced.locator("code")).toHaveText(
+    `memo:"${memo}%" and (transaction:"${title}" or record:"${title} · merchant:PowellsBooks · 75.00 $" or transaction:Missing transaction or record:Missing record)`,
+  );
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("filter") === source,
+  );
+
+  await advanced.getByRole("button", { name: "Clear" }).click();
+  await expect(advanced).toBeHidden();
+  await expect(page).toHaveURL((url) => !url.searchParams.get("filter"));
 });

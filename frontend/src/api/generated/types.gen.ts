@@ -1592,7 +1592,87 @@ export type PageDefinition = {
      * ID of the one widget on the page that keeps its controls in the page address, under unprefixed keys. Every other widget keeps its controls for the session only.
      */
     primary_widget?: string;
+    variables?: PageVariables;
     widgets: Array<PageWidget>;
+};
+
+/**
+ * Named values, lists, filters and queries the page's SQL reads, in any order. A variable may read the others but not itself, directly or through them. The built-in `$today`, the server's date, needs no variable.
+ */
+export type PageVariables = Array<PageVariable>;
+
+export type PageVariable = PageValueVariable | PageListVariable | PageFilterVariable | PageQueryVariable;
+
+/**
+ * Unique among the page's variables. Not `today`, `records` or `cpi`.
+ */
+export type PageVariableId = string;
+
+/**
+ * Nonblank plain-text name for a person.
+ */
+export type PageVariableLabel = string;
+
+/**
+ * One value, read in SQL as `$id`. Example: `{"id":"as_of","kind":"value","label":"As of","type":"date","value":"2026-06-30"}`.
+ */
+export type PageValueVariable = {
+    id: PageVariableId;
+    kind: 'value';
+    label: PageVariableLabel;
+    type: 'date' | 'integer' | 'decimal' | 'text';
+    /**
+     * A `YYYY-MM-DD` date, a decimal within DECIMAL(18,8) or a text as a string, or an integer as a number.
+     */
+    value: string | number;
+};
+
+/**
+ * One list, read in SQL as `list_contains($id, x)` or `unnest($id)` in FROM. It may be empty. Example: `{"id":"housing","kind":"list","label":"Housing","type":"text","values":["Home:Rent","Home:Power"]}`.
+ */
+export type PageListVariable = {
+    id: PageVariableId;
+    kind: 'list';
+    label: PageVariableLabel;
+    type: 'text' | 'integer';
+    values: Array<string | number>;
+};
+
+/**
+ * One SELECT whose result other SQL and filters read. Give either columns or list. With columns it returns at most one row with exactly those columns: SQL reads them from the one-row table named by the ID and a filter as `$(id.column)`. With list it returns one column, read like a list variable without its NULLs. Each query may run for two seconds. When it fails, everything that reads it fails. Example: `{"id":"dates","kind":"query","label":"Report dates","columns":{"as_of":"date","year_start":"date"},"sql":"SELECT $today AS as_of, date_trunc('year', $today) AS year_start"}`.
+ */
+export type PageQueryVariable = {
+    id: PageVariableId;
+    kind: 'query';
+    label: PageVariableLabel;
+    sql: SqlWidgetQuery;
+    /**
+     * The type of each figure by column name, which matches `^[a-z][a-z0-9_]*$`. Every figure is NULL when the query returns no row.
+     */
+    columns?: {
+        [key: string]: 'date' | 'integer' | 'decimal' | 'text';
+    };
+    /**
+     * The type of the list's elements. No row is an empty list.
+     */
+    list?: 'text' | 'integer';
+};
+
+/**
+ * One filter over transactions or records. SQL reads it as the table named by its ID, with transaction_id, and record_id too over records. Example: `{"id":"travel","kind":"filter","label":"Travel","over":"records","expression":"category:$(trips) and initiated<=$(today)"}`.
+ */
+export type PageFilterVariable = {
+    id: PageVariableId;
+    kind: 'filter';
+    label: PageVariableLabel;
+    /**
+     * The transaction filter language. `$(name)` reads a value or list of the page, `$(query.column)` a query's figure and `$(today)` the server's date, as a term's whole value: after `:` on account, category, tag, recurring_definition and member a text or text list, on transaction and record an integer or integer list; on memo a text; in a comparison on initiated, pending and posted a date, and on amount and amount_usd a decimal or an integer. A named text on account, category, tag and recurring_definition is a path that also matches everything under it; on member it is one exact name, which must exist. An empty list or a missing figure matches nothing and its negation everything. A filter names no other filter.
+     */
+    expression: string;
+    /**
+     * What the filter picks, transactions when omitted. Over records every term tests one record, so `account:Checking and category:Groceries` needs both on the same record.
+     */
+    over?: 'transactions' | 'records';
 };
 
 export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget | ControlsPageWidget | PeriodControlPageWidget;
@@ -1879,20 +1959,45 @@ export type DividerPageWidget = {
 };
 
 export type SqlWidgetConfig = {
+    query: SqlWidgetQuery;
+    display: SqlWidgetDisplay;
+};
+
+/**
+ * Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
+ */
+export type SqlWidgetQuery = string;
+
+/**
+ * Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
+ */
+export type SqlWidgetDisplay = 'table' | 'trend';
+
+/**
+ * An unsaved SQL widget configuration with the unsaved page's variables and the inputs of one read.
+ */
+export type SqlWidgetPreview = {
+    query: SqlWidgetQuery;
+    display: SqlWidgetDisplay;
+    variables?: PageVariables;
     /**
-     * Nonblank SQL without NUL. One read-only DuckDB SELECT on bare account, category, tag, member, "transaction", journal_record, record_link, budget, credit_limit_history, exchange_rate, inflation_index_observation, transaction_template, transaction_template_record, recurring_definition or recurring_definition_record. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Supports nonrecursive WITH, joins, subqueries, set operations, DISTINCT, grouping, FILTER, windows, ORDER BY, LIMIT, OFFSET, CASE, casts, comparisons, arithmetic, string and date operations, list_contains, generate_series, range and unnest. Return text or enum, boolean, signed integer fitting int64, decimal, date or TIMESTAMPTZ. Decimal results must fit Mina’s DECIMAL(18,8) range and have at most eight fractional places. Use CAST(x AS DECIMAL(18,8)) for averages and division and CAST(x AS DATE) for period starts.
+     * Session inputs, each `<id>=<value>`, that replace `value` variables for this read.
      */
-    query: string;
-    /**
-     * Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
-     */
-    display: 'table' | 'trend';
+    inputs?: Array<string>;
 };
 
 export type SqlWidgetResult = {
     display: string;
     columns: Array<SqlWidgetColumn>;
     rows: Array<Array<string | null>>;
+    /**
+     * The server's date this read used as `$today`.
+     */
+    today: string;
+    /**
+     * The instant the server's date next changes, when a new read may differ.
+     */
+    today_ends_at: string;
 };
 
 export type SqlWidgetColumn = {
@@ -2490,7 +2595,7 @@ export type PageListResponse = {
 export type PageNotice = {
     widget_id: string;
     /**
-     * Configuration field, such as `filter`; `scope.id` or `scope.path` for the widget's own fixed scope; or `scope` when the page scope it inherits no longer resolves.
+     * Configuration field, such as `filter`; `scope.id` or `scope.path` for the widget's own fixed scope; `scope` when the page scope it inherits no longer resolves; or a page variable the widget reads, such as `variables[0].expression`.
      */
     field: string;
     /**
@@ -3905,7 +4010,7 @@ export type ListPagesResponses = {
 export type ListPagesResponse = ListPagesResponses[keyof ListPagesResponses];
 
 export type PreviewSqlWidgetData = {
-    body: SqlWidgetConfig;
+    body: SqlWidgetPreview;
     path?: never;
     query?: never;
     url: '/api/pages/sql/preview';
@@ -3950,7 +4055,12 @@ export type GetSqlWidgetDataData = {
         page_id: string;
         widget_id: PageWidgetId;
     };
-    query?: never;
+    query?: {
+        /**
+         * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+         */
+        input?: Array<string>;
+    };
     url: '/api/pages/{page_id}/widgets/{widget_id}/data';
 };
 
@@ -8054,7 +8164,7 @@ export type ListTransactionsData = {
          */
         anchor_date?: string;
         /**
-         * Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, and `shape`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
+         * Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:"%lisbon%"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
          */
         filter?: string;
         /**

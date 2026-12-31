@@ -719,7 +719,7 @@ func TestTransactionFilterDSLErrorMessagesBoundary(t *testing.T) {
 		{name: "comparison field with membership operator", rawQuery: "filter=amount:10", wantSubstring: "field amount requires =, >, >=, <, or <= comparisons"},
 		{name: "hierarchy scope without base", rawQuery: "filter=category:%22:%2A%22", wantSubstring: "is missing a base FQN at byte 0"},
 		{name: "invalid entity FQN", rawQuery: "filter=category:%22A::B%22", wantSubstring: `entity value "A::B" must be a valid FQN at byte 0`},
-		{name: "malformed UTF-8 entity scope", rawQuery: "filter=account:%22%FF:%2A%22", wantSubstring: "must be a valid FQN at byte 0"},
+		{name: "malformed UTF-8", rawQuery: "filter=memo:%22caf%E9%22", wantSubstring: "filter must be valid UTF-8 at byte 9"},
 		{name: "unknown enum value", rawQuery: "filter=" + "lifecycle:someday", wantSubstring: `field lifecycle has unknown value "someday"`},
 		{name: "unknown enum preserves percent signs", rawQuery: "filter=lifecycle:%25d", wantSubstring: `field lifecycle has unknown value "%d" at byte 0`},
 		{name: "invalid decimal", rawQuery: "filter=" + "amount>=abc", wantSubstring: "field amount needs nonnegative decimals"},

@@ -10,11 +10,11 @@ const (
 )
 
 func (s *Service) resolveTransactionFilter(ctx context.Context, text string) (*ResolvedFilter, error) {
-	expression, err := ParseFilter(text, s.clock.Now())
+	expression, err := ParseFilter(text, s.clock.Now(), nil)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.resolveFilterReferences(ctx, expression); err != nil {
+	if err := ResolveFilterEntities(expression, s.activeFilterEntity(ctx)); err != nil {
 		return nil, err
 	}
 	return &ResolvedFilter{Expression: expression}, nil

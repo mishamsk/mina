@@ -109,7 +109,7 @@ SELECT month, index_value, kind FROM inflation_index WHERE 1 = 1`
 	return result, rows.Err()
 }
 
-// inflationIndexCTE is the one dense-index definition shared by index reads and flow reports.
+// inflationIndexCTE is the one dense-index definition shared by index reads, flow reports and page SQL.
 // It binds two parameters, source then series, and defines inflation_coverage(first_month, last_month)
 // and inflation_index(month, index_value, kind).
 func inflationIndexCTE(db *AppDB) string {

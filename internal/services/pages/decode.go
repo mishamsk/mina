@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -21,11 +22,13 @@ var (
 	widgetWidths        = []string{"full", "narrow", "wide"}
 )
 
-// decodedPage is a definition plus each widget's resolved kind and typed configuration, in widget order.
+// decodedPage is a definition plus its typed variables and each widget's resolved kind and typed configuration, in
+// written order.
 type decodedPage struct {
 	Definition
-	kinds   []resolvedKind
-	configs []widgetConfig
+	variables []variable
+	kinds     []resolvedKind
+	configs   []widgetConfig
 }
 
 // resolvedKind keeps the registry row and the capabilities of this particular widget.
@@ -68,7 +71,7 @@ func (row *widgetKind) resolve(kind string, config object) (resolvedKind, error)
 }
 
 // Decode checks one complete page definition document — JSON shape, nulls, unknown properties, IDs, title, header,
-// widget kinds, switches, configurations and composition — without consulting stored entities. Relative filter dates resolve against now.
+// variables, widget kinds, switches, configurations and composition — without consulting stored entities. Relative filter dates resolve against now.
 // A rejection is an invalid request whose message starts with the indexed field, such as widgets[0].config.period_count.
 func Decode(data []byte, now time.Time) (Definition, error) {
 	page, err := decode(data, now)
@@ -84,18 +87,13 @@ func (row StoredPage) decode(now time.Time) (decodedPage, error) {
 }
 
 func decode(data []byte, now time.Time) (decodedPage, error) {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
-	var document any
-	if err := decoder.Decode(&document); err != nil || decoder.More() {
-		return decodedPage{}, services.InvalidRequest("page definition must be one JSON object")
-	}
+	document, err := parseJSON(data)
 	values, ok := document.(map[string]any)
-	if !ok {
+	if err != nil || !ok {
 		return decodedPage{}, services.InvalidRequest("page definition must be one JSON object")
 	}
 	root := object{values: values}
-	if err := root.only("id", "title", "header", "scope", "primary_widget", "widgets"); err != nil {
+	if err := root.only("id", "title", "header", "scope", "primary_widget", "variables", "widgets"); err != nil {
 		return decodedPage{}, err
 	}
 	id, err := root.text("id", true)
@@ -117,6 +115,10 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 	if err != nil {
 		return decodedPage{}, err
 	}
+	variables, err := decodeVariables(root, now)
+	if err != nil {
+		return decodedPage{}, err
+	}
 	items, err := root.array("widgets")
 	if err != nil {
 		return decodedPage{}, err
@@ -125,11 +127,12 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 		return decodedPage{}, invalid("widgets", "must hold at least one widget")
 	}
 	var raw struct {
-		Widgets []struct {
+		Variables json.RawMessage `json:"variables"`
+		Widgets   []struct {
 			Config json.RawMessage `json:"config"`
 		} `json:"widgets"`
 	}
-	page := decodedPage{Definition: Definition{ID: *id, Title: title, Scope: scope, PrimaryWidget: primary, Widgets: make([]Widget, 0, len(items))}}
+	page := decodedPage{Definition: Definition{ID: *id, Title: title, Scope: scope, PrimaryWidget: primary, Widgets: make([]Widget, 0, len(items))}, variables: variables}
 	for index, item := range items {
 		if err := page.decodeWidget(fmt.Sprintf("widgets[%d]", index), item, now); err != nil {
 			return decodedPage{}, err
@@ -156,25 +159,56 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return decodedPage{}, services.InvalidRequest("page definition must be one JSON object")
 	}
-	for index := range page.Widgets {
-		compacted := &bytes.Buffer{}
-		if err := json.Compact(compacted, raw.Widgets[index].Config); err != nil {
+	if variables != nil {
+		if page.Variables, err = compact(raw.Variables); err != nil {
 			return decodedPage{}, err
 		}
-		page.Widgets[index].Config = compacted.Bytes()
+	}
+	for index := range page.Widgets {
+		if page.Widgets[index].Config, err = compact(raw.Widgets[index].Config); err != nil {
+			return decodedPage{}, err
+		}
 	}
 	return page, nil
 }
 
-func (page *decodedPage) decodeWidget(path string, item any, now time.Time) error {
-	values, ok := item.(map[string]any)
+// parseJSON reads exactly one JSON value, keeping numbers as written.
+func parseJSON(data []byte) (any, error) {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, err
+	}
+	if decoder.More() {
+		return nil, errors.New("more than one JSON value")
+	}
+	return value, nil
+}
+
+func compact(written json.RawMessage) (json.RawMessage, error) {
+	compacted := &bytes.Buffer{}
+	err := json.Compact(compacted, written)
+	return compacted.Bytes(), err
+}
+
+// asObject reads one element of a document array as an object at path.
+func asObject(path string, item any) (object, error) {
 	if item == nil {
-		return invalid(path, "must not be null")
+		return object{}, invalid(path, "must not be null")
 	}
+	values, ok := item.(map[string]any)
 	if !ok {
-		return invalid(path, "must be an object")
+		return object{}, invalid(path, "must be an object")
 	}
-	widget := object{path: path, values: values}
+	return object{path: path, values: values}, nil
+}
+
+func (page *decodedPage) decodeWidget(path string, item any, now time.Time) error {
+	widget, err := asObject(path, item)
+	if err != nil {
+		return err
+	}
 	if err := widget.only("id", "kind", "width", "area", "title", "show_header", "show_add", "fill", "controls", "reads", "scope", "config"); err != nil {
 		return err
 	}

@@ -284,6 +284,72 @@ test("a saved report shows exact cells and labeled series", async ({
   await deletePage(page, id);
 });
 
+test("a saved report reads its page's variables and follows a change to one", async ({
+  page,
+}) => {
+  const id = "custom_e2e_variables";
+  const reportOf = (group: string) => ({
+    id,
+    title: "Report",
+    variables: [
+      {
+        id: "spend",
+        kind: "query",
+        label: "Spend",
+        columns: { total: "decimal", since: "date" },
+        sql: "SELECT sum(net_spend) AS total, $since AS since FROM records JOIN picked USING (record_id)",
+      },
+      {
+        id: "picked",
+        kind: "filter",
+        label: "Picked",
+        over: "records",
+        expression: "category:$(groups) and initiated>=$(since)",
+      },
+      {
+        id: "groups",
+        kind: "list",
+        label: "Groups",
+        type: "text",
+        values: [group],
+      },
+      {
+        id: "since",
+        kind: "value",
+        label: "Since",
+        type: "date",
+        value: "2020-05-01",
+      },
+    ],
+    widgets: [
+      {
+        id: "report",
+        kind: "sql",
+        config: {
+          display: "table",
+          query:
+            'SELECT (SELECT name FROM unnest($groups) AS t(name)) AS "Group", since AS "Since", total > 0 AS "Spent" FROM spend',
+        },
+      },
+    ],
+  });
+  await putPage(page, reportOf("Food"));
+  await page.goto("/pages/" + id);
+  const report = page.locator('[data-widget-id="report"]');
+  await expect(report.getByRole("cell", { name: "Food" })).toBeVisible();
+  await expect(report.getByRole("cell", { name: "May 1, 2020" })).toBeVisible();
+  await expect(report.getByRole("cell", { name: "true" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Overview", level: 1 }),
+  ).toBeVisible();
+  await putPage(page, reportOf("Housing"));
+  await page.goBack();
+  await expect(report.getByRole("cell", { name: "Housing" })).toBeVisible();
+  await deletePage(page, id);
+});
+
 test("Enter from palette search focuses the chosen page heading", async ({
   page,
 }) => {
@@ -430,6 +496,57 @@ test("a custom page fixes its scope for one preview while another fixes its own"
       url.pathname === "/transactions" &&
       url.searchParams.get("filter") === 'category:"Food:*"',
   );
+});
+
+test("links out of a bound table keep its memo search quoted", async ({
+  page,
+}, testInfo) => {
+  const memo = `#7 ticket ${testInfo.project.name}${Date.now()}`;
+  await createSearchSpend(page, memo);
+  await putPage(page, {
+    id: "custom_e2e_ticket",
+    title: "E2E Ticket",
+    widgets: [
+      {
+        id: "ticket",
+        kind: "transactions",
+        scope: {
+          source: "fixed",
+          entity_kind: "category",
+          scope_kind: "group",
+          path: "Entertainment",
+        },
+        config: {
+          form: "preview",
+          limit: 3,
+          style: "table",
+          filter: `memo:"${memo}"`,
+        },
+      },
+    ],
+  });
+  await page.goto("/pages/custom_e2e_ticket");
+  const preview = page.getByRole("region", { name: "Recent activity" });
+  const row = page.getByRole("row").filter({ hasText: memo });
+  await expect(row).toBeVisible();
+
+  await preview.getByRole("link", { name: "View all" }).click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === "/transactions" &&
+      url.searchParams.get("filter") ===
+        `(memo:"${memo}" and category:"Entertainment:*")`,
+  );
+  await expect(row).toBeVisible();
+
+  await page.goBack();
+  await preview.getByRole("button", { name: "Filter by Books" }).click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === "/transactions" &&
+      (url.searchParams.get("filter") ?? "").includes(`memo:"${memo}"`),
+  );
+  await expect(row).toBeVisible();
 });
 
 test("a custom page reads its scope from the page address", async ({
