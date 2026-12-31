@@ -135,6 +135,7 @@ func TestPageSQLScopesCTEs(t *testing.T) {
 		{"SELECT fqn, (WITH category AS (SELECT 7 AS x) SELECT x FROM category) FROM category", "Food:Groceries 7"},
 		{"WITH Records AS (SELECT 1 AS n) SELECT n, (WITH records AS (SELECT 2 AS n) SELECT n FROM records) FROM records", "1 2"},
 		{"WITH cpi AS (SELECT count(*) AS n FROM cpi) SELECT n FROM cpi", "0"},
+		{`WITH "U.S. spending" AS (SELECT 7 AS n) SELECT n FROM "u.s. spending"`, "7"},
 	} {
 		requireSQLRows(t, client, tc.query, tc.want)
 	}
@@ -150,6 +151,7 @@ func TestPageSQLRefusals(t *testing.T) {
 		{"SELECT 1e400", "overflow"},
 		{"SELECT * FROM 'file.csv'", "never files"},
 		{"SELECT * FROM (SUMMARIZE file.csv)", "never files"},
+		{`WITH RECURSIVE "file.csv" AS (SELECT a FROM "file.csv" UNION ALL SELECT a FROM "file.csv") SELECT 1`, "never files"},
 		{"SELECT * FROM other.main.account", "never files"},
 		{"SELECT * FROM pg_settings", "never files, settings"},
 		{"WITH a AS (SELECT * FROM read_csv('file.csv')) SELECT 1", "function read_csv is not available"},

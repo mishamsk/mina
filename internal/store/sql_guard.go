@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/mishamsk/mina/internal/services/pages"
@@ -61,7 +62,7 @@ type reportCheck struct {
 }
 
 // walk checks every node, gives each $name its declared type and points the printed schema at the real one. ctes are the
-// names WITH hides here.
+// WITH names in scope, which must be the ones DuckDB sees: it opens a dotted name it does not know as a file.
 func (c reportCheck) walk(value any, ctes []string) error {
 	switch n := value.(type) {
 	case []any:
@@ -79,7 +80,7 @@ func (c reportCheck) walk(value any, ctes []string) error {
 				if err := c.walk(entry["value"], ctes); err != nil {
 					return err
 				}
-				ctes = append(ctes[:len(ctes):len(ctes)], entry["key"].(string))
+				ctes = append(ctes[:len(ctes):len(ctes)], foldName(entry["key"].(string)))
 			}
 		}
 		if err := c.node(n, ctes); err != nil {
@@ -89,7 +90,12 @@ func (c reportCheck) walk(value any, ctes []string) error {
 			if key == "cte_map" {
 				continue
 			}
-			if err := c.walk(child, ctes); err != nil {
+			scope := ctes
+			if key == "right" && n["type"] == "RECURSIVE_CTE_NODE" {
+				// Only the recursive half reads its own name.
+				scope = append(ctes[:len(ctes):len(ctes)], foldName(n["cte_name"].(string)))
+			}
+			if err := c.walk(child, scope); err != nil {
 				return err
 			}
 			n[key] = c.typed(child)
@@ -109,15 +115,18 @@ func (c reportCheck) node(n sqlNode, ctes []string) error {
 	}
 	switch n["type"] {
 	case "BASE_TABLE":
-		table := n["table_name"].(string)
+		// A bare name is a WITH name, else one of the page's tables, else a table of the schema.
+		table := foldName(n["table_name"].(string))
+		bare := n["schema_name"] == "" && n["catalog_name"] == ""
+		name, declared := c.names[table]
 		switch {
+		case bare && slices.Contains(ctes, table):
 		case strings.EqualFold(n["schema_name"].(string), printedSchema) && n["catalog_name"] == "":
 			n["catalog_name"], n["schema_name"] = c.location.database, c.location.schema
-		case n["schema_name"] != "" || n["catalog_name"] != "" || strings.Contains(table, ".") || strings.EqualFold(table, "pg_settings"):
-			// DuckDB opens a dotted name it does not know as a file.
+		case !bare || strings.Contains(table, ".") || table == "pg_settings":
 			return pages.QueryError("page SQL reads the tables of the accounting schema and the page, never files, settings or other databases")
-		case !containsFold(ctes, table):
-			c.used[strings.ToLower(table)] = true
+		case !declared || name.Table():
+			c.used[table] = true
 		}
 	case "UNBOUND_TYPE_INFO":
 		if schema, _ := n["schema"].(string); strings.EqualFold(schema, printedSchema) {
@@ -155,11 +164,12 @@ func (c reportCheck) typed(value any) any {
 	return sqlNode{"class": "CAST", "type": "OPERATOR_CAST", "alias": n["alias"], "child": n, "cast_type": target, "try_cast": false}
 }
 
-func containsFold(names []string, name string) bool {
-	for _, candidate := range names {
-		if strings.EqualFold(candidate, name) {
-			return true
+// foldName gives names that DuckDB takes for the same one the same text. It ignores the case of ASCII letters only.
+func foldName(name string) string {
+	return strings.Map(func(r rune) rune {
+		if 'A' <= r && r <= 'Z' {
+			return r + 'a' - 'A'
 		}
-	}
-	return false
+		return r
+	}, name)
 }

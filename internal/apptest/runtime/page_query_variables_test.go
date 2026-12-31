@@ -66,6 +66,10 @@ func TestPageQueryVariablesHandRowsFromFilterToFilter(t *testing.T) {
 		"SELECT sum(amount), count(*) FROM records JOIN deposits USING (record_id)", "1000.00000000 1")
 	// Records without a member leave no NULL in the list.
 	requireVariableRows(t, l.client, "["+queryVariable("who", `"list":"text"`, "SELECT DISTINCT member FROM records ORDER BY member")+"]", "SELECT $who", "[Avery, Blake]")
+	// FROM category reads the accounting table beside the list $category, and payoff reads the rows of its own WITH.
+	requireVariableRows(t, l.client, "["+queryVariable("category", `"list":"text"`, "SELECT fqn FROM category WHERE starts_with(fqn, 'Food')")+","+
+		queryVariable("payoff", `"columns":{"months":"integer"}`, "WITH RECURSIVE payoff AS (SELECT 0 AS n, 1200 AS owed UNION ALL SELECT n + 1, owed - 100 FROM payoff WHERE owed > 0) SELECT max(n) AS months FROM payoff")+"]",
+		"SELECT string_agg(fqn, ' ' ORDER BY fqn), max(months) FROM category, payoff WHERE list_contains($category, fqn)", "Food:Groceries Food:Restaurants 12")
 
 	split := `[` + queryVariable("split", `"list":"integer"`, "SELECT transaction_id FROM records WHERE category_id IS NOT NULL GROUP BY transaction_id HAVING count(DISTINCT category_id) > 1") + `,
 		{"id":"whole","kind":"filter","label":"Whole","expression":"category:\"*\" and lifecycle:active and not transaction:$(split)"}]`

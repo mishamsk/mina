@@ -46,7 +46,7 @@ Page SQL is one read-only `SELECT` over the whole accounting schema, `page` and 
 | a filter over transactions | `FROM trips` | a table of `transaction_id` |
 | a filter over records | `FROM home` | a table of `record_id` and `transaction_id` |
 
-- A page name hides an accounting table of the same name, and a `WITH` name hides both. `mina.account` always reads the accounting table.
+- A bare name in `FROM` is first a `WITH` name in scope, then a filter or a query with figures of the page, then an accounting table. `mina.account` always reads the accounting table.
 - `$name` is case-sensitive. A table whose id is an SQL keyword is read in quotes: `FROM "any"`.
 - `$today` is the page's date. `current_date` is the database's own clock.
 - DuckDB fails a product of two stored amounts or rates once it reaches 100. Widen one: `amount * CAST(rate AS DECIMAL(38,8))`. Values, figures and `cpi.index_value` are wide already, so a record's spending in the prices of another month is `net_spend * base.index_value / cpi.index_value`, with `base` a second join of `cpi`.
