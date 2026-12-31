@@ -4268,7 +4268,7 @@ type FlowPaths = []string
 
 // FlowReportPageWidget Flow report for the household, a selection or the bound entity.
 type FlowReportPageWidget struct {
-	// Config The flow report request, field for field; omitted fields take the report defaults, and a report following a Category leaf requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
+	// Config The flow report request, field for field, without its `page_id` and `input`, which the page supplies. Omitted fields take the report defaults, and a report following a Category leaf requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
 	Config FlowReportWidgetConfig `json:"config"`
 
 	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
@@ -4294,7 +4294,7 @@ type FlowReportPageWidget struct {
 // FlowReportPageWidgetKind defines model for FlowReportPageWidget.Kind.
 type FlowReportPageWidgetKind string
 
-// FlowReportWidgetConfig The flow report request, field for field; omitted fields take the report defaults, and a report following a Category leaf requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
+// FlowReportWidgetConfig The flow report request, field for field, without its `page_id` and `input`, which the page supplies. Omitted fields take the report defaults, and a report following a Category leaf requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
 type FlowReportWidgetConfig struct {
 	// AnchorDate Date whose month or year is the final visible period; cannot be in the future when saved.
 	AnchorDate *openapi_types.Date              `json:"anchor_date,omitempty"`
@@ -5193,11 +5193,23 @@ type PageQueryVariableKind string
 // PageQueryVariableList The type of the list's elements. No row is an empty list.
 type PageQueryVariableList string
 
+// PageReads The variables that each variable and each widget of the page reads, directly or through other variables, by ID and in the page's order. Worked out from the definition and never part of it. What reads no variable is left out.
+type PageReads struct {
+	// Variables By the reading variable's ID.
+	Variables map[string][]string `json:"variables"`
+
+	// Widgets By the reading widget's ID.
+	Widgets map[string][]string `json:"widgets"`
+}
+
 // PageRecord defines model for PageRecord.
 type PageRecord struct {
 	// Definition A page holds one or more widgets in display order. An editable management list or full `transactions` browser is an editor. Any page may hold one editor, which must be its `primary_widget`, among any other widgets. A page that serves a role must also hold what the role needs. See `PageRoles`. A page may declare a `scope`. See `PageWidgetScope` for widget bindings. Omitted configuration fields and widget switches use Mina's defaults.
 	Definition PageDefinition `json:"definition"`
 	Notices    []PageNotice   `json:"notices"`
+
+	// Reads The variables that each variable and each widget of the page reads, directly or through other variables, by ID and in the page's order. Worked out from the definition and never part of it. What reads no variable is left out.
+	Reads PageReads `json:"reads"`
 
 	// Source `default` is Mina's built-in definition, `override` a stored replacement of a built-in page, `custom` a stored custom page.
 	Source PageSource `json:"source"`
@@ -6597,7 +6609,7 @@ type WidgetFigures struct {
 	// Figures One entry for each different `{{…}}` of the widget, in order of first appearance.
 	Figures []WidgetFigure `json:"figures"`
 
-	// Measure The measure of a `stat` widget that has one. In the states `missing` and `failed` its `value` and `change_percent` are null and its window, counts and baseline are absent.
+	// Measure The measure of a `stat` widget that has one. In the states `missing` and `failed` its `value` and `change_percent` are null and its window, `matched`, `unconverted` and baseline are absent.
 	Measure *WidgetMeasure `json:"measure,omitempty"`
 
 	// Today The server's date this read used as `today`.
@@ -6607,12 +6619,12 @@ type WidgetFigures struct {
 	TodayEndsAt ReadTodayEndsAt `json:"today_ends_at"`
 }
 
-// WidgetMeasure The measure of a `stat` widget that has one. In the states `missing` and `failed` its `value` and `change_percent` are null and its window, counts and baseline are absent.
+// WidgetMeasure The measure of a `stat` widget that has one. In the states `missing` and `failed` its `value` and `change_percent` are null and its window, `matched`, `unconverted` and baseline are absent.
 type WidgetMeasure struct {
 	// Baseline The same window a year earlier. Only with `compare`.
 	Baseline *WidgetMeasureBaseline `json:"baseline,omitempty"`
 
-	// ChangePercent The signed change from the baseline in percent. Null without `compare`, when either side has no value and when the baseline is zero.
+	// ChangePercent The signed change from the baseline in percent, of `matched` for `count` and of `value` for a sum. Null without `compare`, when a sum has no value on either side and when the baseline is zero.
 	ChangePercent *string `json:"change_percent"`
 
 	// Counts What its filter picks.
@@ -7612,7 +7624,7 @@ type ListTransactionsParams struct {
 	// AnchorDate Date-only anchor that returns the page containing the first transaction at or before this initiated date. If the anchor is older than every transaction, the page clamps to the oldest transaction page. Valid only with initiated_date descending ordering. For a future anchor, omit offset to land at the anchor after recurring projections are merged; an explicit offset then addresses the absolute merged sequence. For a non-future anchor, the anchor determines the persisted page regardless of offset.
 	AnchorDate *openapi_types.Date `form:"anchor_date,omitempty" json:"anchor_date,omitempty"`
 
-	// Filter Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:"%lisbon%"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
+	// Filter Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:"%lisbon%"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
 	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
 
 	// PageId The page whose names `filter` may read, each written `$(name)` as the whole value of a term: a `value` or `list` variable, one figure of a `query` variable, or `today`. Without it a filter reads no names.

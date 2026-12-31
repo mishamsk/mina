@@ -3,6 +3,7 @@ package pages
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -20,29 +21,90 @@ type need struct {
 	refused error
 }
 
-// checkVariables checks every query variable's SQL and that no variable needs itself, whether or not a block reads it.
-func (s *Service) checkVariables(ctx context.Context, variables []variable, now time.Time) error {
+// VariableReads is which variables of a page each of its variables and widgets reads, directly or through others, by ID
+// and in the page's order. What reads none is left out.
+type VariableReads struct {
+	Variables map[string][]string
+	Widgets   map[string][]string
+}
+
+func noReads() VariableReads {
+	return VariableReads{Variables: map[string][]string{}, Widgets: map[string][]string{}}
+}
+
+// pageReads works out what the page's variables and widgets read, whether or not a block reads a variable. A problem
+// its author can mend, such as a query the check does not admit, comes back beside the rest; a refused query reads none.
+func (s *Service) pageReads(ctx context.Context, page decodedPage, now time.Time) (VariableReads, error) {
+	names := sqlNames(page.variables, values.LocalCivilDateFromTime(now))
+	needs, problem := s.checkVariables(ctx, page.variables, names)
+	if problem != nil && !isRefusal(problem) {
+		return VariableReads{}, problem
+	}
+	reads := noReads()
+	add := func(to map[string][]string, reader string, used map[string]bool) {
+		all := map[string]bool{}
+		for id := range used {
+			all[id] = true
+			for _, further := range reads.Variables[id] {
+				all[further] = true
+			}
+		}
+		for _, declared := range page.variables {
+			if all[declared.id] {
+				to[reader] = append(to[reader], declared.id)
+			}
+		}
+	}
+	for _, needed := range needs {
+		add(reads.Variables, page.variables[needed.index].id, needed.reads)
+	}
+	for index, config := range page.configs {
+		used, err := s.used(ctx, fmt.Sprintf("widgets[%d].config.query", index), config, names)
+		if err != nil && !isRefusal(err) {
+			return VariableReads{}, err
+		}
+		if problem == nil {
+			problem = err
+		}
+		add(reads.Widgets, page.Widgets[index].ID, used)
+	}
+	return reads, problem
+}
+
+// checkVariables lists what every variable reads, each after what it reads, and checks each query variable's SQL and
+// that no variable needs itself.
+func (s *Service) checkVariables(ctx context.Context, variables []variable, names SQLNames) ([]need, error) {
 	all := make(map[string]bool, len(variables))
 	for _, declared := range variables {
 		all[declared.id] = true
 	}
-	needs, err := s.dependencies(ctx, variables, sqlNames(variables, values.LocalCivilDateFromTime(now)), all)
+	needs, err := s.dependencies(ctx, variables, names, all)
 	for _, needed := range needs {
 		if needed.refused != nil {
-			return needed.refused
+			return needs, needed.refused
 		}
 	}
-	return err
+	return needs, err
+}
+
+// used lists the names a widget's configuration reads itself. Problems of a SQL widget's own query are reported at field.
+func (s *Service) used(ctx context.Context, field string, config widgetConfig, names SQLNames) (map[string]bool, error) {
+	report, ok := config.(SQLConfig)
+	if !ok {
+		return config.variables(), nil
+	}
+	used, err := s.repo.CheckSQL(ctx, report.Query, names)
+	if err != nil {
+		return nil, sqlError(field, err)
+	}
+	return used, nil
 }
 
 // needs lists the variables a widget's configuration needs. Problems of a SQL widget's own query are reported at field.
 func (s *Service) needs(ctx context.Context, field string, config widgetConfig, variables []variable, names SQLNames) ([]need, error) {
-	used := config.variables()
-	if report, ok := config.(SQLConfig); ok {
-		var err error
-		if used, err = s.repo.CheckSQL(ctx, report.Query, names); err != nil {
-			return nil, sqlError(field, err)
-		}
+	used, err := s.used(ctx, field, config, names)
+	if err != nil {
+		return nil, err
 	}
 	return s.dependencies(ctx, variables, names, used)
 }

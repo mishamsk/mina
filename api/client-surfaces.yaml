@@ -208,7 +208,7 @@ operations:
     mcp:
       state: exposed
       name: flow
-      description: Read household net flow or select a report by economic intent and included or excluded Category and Tag IDs or paths. Categories filter records. Any included Tag qualifies a transaction and any excluded Tag vetoes it. With page_id, filter is the ID of that page's filter variable over transactions, which narrows the matched transactions. Returns net spend, net income or net flow with ranked contributors, period totals and trend. Selection affects the whole report. Contributor exclusions affect only the chart. Transfer movement is excluded.
+      description: Read household net flow or select a report by economic intent and included or excluded Category and Tag IDs or paths. Categories filter records. Any included Tag qualifies a transaction and any excluded Tag vetoes it. With page_id, filter is the ID of that page's filter variable, which narrows the matched transactions, or the summed records when it picks records. Returns net spend, net income or net flow with ranked contributors, period totals and trend. Selection affects the whole report. Contributor exclusions affect only the chart. Transfer movement is excluded.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   listBackgroundOperations:
     cli: {state: exposed, name: list}

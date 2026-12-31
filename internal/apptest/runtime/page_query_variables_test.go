@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -215,5 +216,31 @@ func TestPageQueryVariablesOutlastOneDeadlineOnOneDate(t *testing.T) {
 	}
 	if now := clock.Now(); !now.After(midnight) {
 		t.Fatalf("the read ended at %s, want one of more than two seconds that crosses midnight", now)
+	}
+}
+
+func TestPageRecordSaysWhatItsVariablesAndWidgetsRead(t *testing.T) {
+	l := newFilterLedger(t)
+	definition := `{"id":"custom_reads","title":"Reads","variables":[
+		{"id":"meals","kind":"filter","label":"Meals","expression":"category:$(food) and initiated<=$(bounds.cutoff)"},` +
+		queryVariable("bounds", `"columns":{"cutoff":"date"}`, "SELECT cutoff FROM DATES") + `,` +
+		queryVariable("dates", `"columns":{"cutoff":"date"}`, "SELECT $as_of AS cutoff, 'food' AS food") + `,` +
+		queryVariable("cutoff", `"columns":{"day":"date"}`, "SELECT $today AS day") + `,
+		{"id":"as_of","kind":"value","label":"As of","type":"date","value":"2026-08-15"},
+		{"id":"food","kind":"value","label":"Food","type":"text","value":"Food"}],
+		"widgets":[
+		{"id":"note","kind":"markdown","config":{"text":"Costs $food"}},
+		{"id":"spent","kind":"stat","config":{"label":"Through {{as_of}}","measure":"net_spend","filter":"meals","from":"2026-01-01","to":"$(dates.cutoff)"}},
+		{"id":"shops","kind":"sql","config":{"query":"SELECT count(*) AS cutoff FROM records JOIN Meals USING (transaction_id)","display":"table"}},
+		{"id":"list","kind":"transactions","config":{"form":"preview","limit":3,"style":"table","filter":"initiated<=$(cutoff.day)"}}]}`
+	want := httpclient.PageReads{
+		Variables: map[string][]string{"meals": {"bounds", "dates", "as_of", "food"}, "bounds": {"dates", "as_of"}, "dates": {"as_of"}},
+		Widgets:   map[string][]string{"spent": {"meals", "bounds", "dates", "as_of", "food"}, "shops": {"meals", "bounds", "dates", "as_of", "food"}, "list": {"cutoff"}},
+	}
+	if got := putPage(t, l.client, "custom_reads", definition).Reads; !reflect.DeepEqual(got, want) {
+		t.Errorf("saved reads = %v, want %v", got, want)
+	}
+	if got := getPage(t, l.client, "custom_reads", nil).Reads; !reflect.DeepEqual(got, want) {
+		t.Errorf("stored reads = %v, want %v", got, want)
 	}
 }

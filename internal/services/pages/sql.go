@@ -146,7 +146,7 @@ func (s *Service) PreviewSQL(ctx context.Context, preview SQLPreview) (SQLResult
 	if err != nil {
 		return SQLResult{}, err
 	}
-	if err := s.checkVariables(ctx, variables, now); err != nil {
+	if _, err := s.checkVariables(ctx, variables, sqlNames(variables, values.LocalCivilDateFromTime(now))); err != nil {
 		return SQLResult{}, err
 	}
 	if err := s.checkReferences(ctx, decodedPage{variables: variables}); err != nil {

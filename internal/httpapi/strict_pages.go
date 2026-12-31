@@ -65,7 +65,12 @@ func pageRecordResponse(record pages.Record) (openapi.PageRecord, error) {
 	for _, notice := range record.Notices {
 		notices = append(notices, openapi.PageNotice{WidgetId: notice.WidgetID, Field: notice.Field, Message: notice.Message, Reference: notice.Reference})
 	}
-	return openapi.PageRecord{Definition: definition, Source: openapi.PageSource(record.Source), Notices: notices}, nil
+	return openapi.PageRecord{
+		Definition: definition,
+		Source:     openapi.PageSource(record.Source),
+		Notices:    notices,
+		Reads:      openapi.PageReads(record.Reads),
+	}, nil
 }
 
 func (s *strictServer) PreviewSQLWidget(ctx context.Context, r openapi.PreviewSQLWidgetRequestObject) (openapi.PreviewSQLWidgetResponseObject, error) {

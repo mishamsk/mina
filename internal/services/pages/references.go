@@ -8,7 +8,6 @@ import (
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/transactions"
-	"github.com/mishamsk/mina/internal/services/values"
 )
 
 // Entity is one stored row a page configuration may name: a stable ID and its FQN or member name.
@@ -271,8 +270,8 @@ func (r References) problems(named []reference) []problem {
 
 // notices reports each problem on the widgets it affects: a widget's own problem on that widget, a page scope problem on
 // every widget that inherits the shell, and a variable's problem on every widget whose own filter it comes from or that
-// needs, as needs lists by widget, a filter variable it comes from. Configuration fields drop their config prefix.
-func (p decodedPage) notices(problems []problem, needs [][]int) []Notice {
+// reads a filter variable it comes from. Configuration fields drop their config prefix.
+func (p decodedPage) notices(problems []problem, reads VariableReads) []Notice {
 	notices := []Notice{}
 	for _, issue := range problems {
 		for index, widget := range p.Widgets {
@@ -285,7 +284,7 @@ func (p decodedPage) notices(problems []problem, needs [][]int) []Notice {
 				field = strings.TrimPrefix(issue.field, "config.")
 			case inVariables:
 				if !slices.ContainsFunc(issue.filters, func(filter place) bool {
-					return filter.array == inWidgets && filter.index == index || filter.array == inVariables && slices.Contains(needs[index], filter.index)
+					return filter.array == inWidgets && filter.index == index || filter.array == inVariables && slices.Contains(reads.Widgets[widget.ID], p.variables[filter.index].id)
 				}) {
 					continue
 				}
@@ -311,23 +310,6 @@ func (p decodedPage) findingField(issue problem) string {
 	default:
 		return issue.field
 	}
-}
-
-// widgetNeeds lists the variables each widget needs by index. A widget whose SQL the check now refuses needs none; it
-// already fails.
-func (s *Service) widgetNeeds(ctx context.Context, page decodedPage) ([][]int, error) {
-	names := sqlNames(page.variables, values.LocalCivilDateFromTime(s.clock.Now()))
-	result := make([][]int, len(page.configs))
-	for index, config := range page.configs {
-		needs, err := s.needs(ctx, "config.query", config, page.variables, names)
-		if err != nil && !isRefusal(err) {
-			return nil, err
-		}
-		for _, needed := range needs {
-			result[index] = append(result[index], needed.index)
-		}
-	}
-	return result, nil
 }
 
 func (r References) entities(kind referenceKind) []Entity {
