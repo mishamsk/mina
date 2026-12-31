@@ -97,7 +97,11 @@ export const Donut = ({
       </ChartContainer>
       <ul className="w-full min-w-0 divide-y divide-[var(--hairline)]">
         {slices.map(({ amount, exact, name, share, slot }, index) => (
-          <Tooltip key={index} asChild label={`${name} · ${exact} · ${share}`}>
+          <Tooltip
+            key={index}
+            asChild
+            label={`${name} · ${title}: ${exact} · ${share}`}
+          >
             <li
               className="grid grid-cols-[12px_minmax(0,1fr)_auto_3.2em] items-center gap-2 py-1.25 leading-[1.4]"
               tabIndex={0}

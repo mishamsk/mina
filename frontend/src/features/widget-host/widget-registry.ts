@@ -115,11 +115,11 @@ export const addressOwner = (definition: PageDefinition): AddressOwner => {
 
 /**
  * What a kind changes about its place in a row, the header band or a sheet: a table's controls move to the compact
- * Controls sheet, no control takes room on paper, and a divider ends its sheet.
+ * Controls sheet, no control takes room on paper, and a divider ends its row and its sheet.
  */
 export const widgetPlacement: { readonly [TKind in WidgetKind]?: string } = {
   controls: "compact-shell:hidden paper:hidden",
   // It takes back the margin of the row above, or a full sheet would leave it a blank one of its own.
-  divider: "paper:-mt-2.5 paper:mb-0 paper:break-after-page",
+  divider: "paper:-mt-2.5 paper:mb-0 paper:basis-full paper:break-after-page",
   period_control: "paper:hidden",
 };

@@ -480,6 +480,7 @@ const BarPlot = ({
       />
       <ChartTooltip
         cursor={<HoverBand count={categories.length} sideways={sideways} />}
+        filterNull={false}
         isAnimationActive={false}
         content={({ active, label }) => {
           const category = categories[Number(label)];
@@ -509,7 +510,7 @@ const BarPlot = ({
               if (!stacked) {
                 if (mark.drawn === null) return null;
                 // Beside lines a label stands in its bar's foot, or past the end of a bar too short to hold it. There is
-                // room above zero only for a chart that reaches above it.
+                // room above zero only for an axis that reaches above it.
                 if (lines.length) {
                   const inFoot =
                     Math.abs(height) >= layout.footNeeds(mark.label);
@@ -518,7 +519,7 @@ const BarPlot = ({
                     layout.place(inFoot ? 0 : mark.drawn),
                     mark.label,
                     inFoot && !light ? valueLabelOnInk : valueLabel,
-                    mark.drawn < 0 || model.high === 0,
+                    mark.drawn < 0 || layout.ticks.at(-1) === 0,
                   );
                 }
                 return layout.drawValue(

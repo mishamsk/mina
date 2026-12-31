@@ -36,10 +36,11 @@ export const ShareStrip = ({
 }) => {
   const holder = useRef<HTMLUListElement>(null);
   const width = useElementSize(holder)?.width ?? 0;
+  const drawn = entries.filter(({ percent }) => percent > 0);
   return (
     <div className="font-mono text-xs">
       <div className="paper:h-6.5 flex h-8" aria-hidden="true">
-        {entries.map(({ exact, key, light, name, percent, share, slot }) => (
+        {drawn.map(({ exact, key, light, name, percent, share, slot }) => (
           <Tooltip key={key} asChild label={`${name} · ${exact}`}>
             <span
               className="@container flex h-full items-center justify-center font-semibold"

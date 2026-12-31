@@ -236,57 +236,57 @@ const TransactionsPreview = ({
           onRetry={preview.retry}
         />
       ) : null}
-      {!transactions || !lookups ? (
-        notice ||
-        preview.errorMessage ||
-        preview.filterError ? null : config.style === "table" ? (
+      {!transactions &&
+      !notice &&
+      !preview.errorMessage &&
+      !preview.filterError ? (
+        config.style === "table" ? (
           <TransactionTableSkeleton rows={limit} />
         ) : (
           <RecentSkeleton limit={limit} />
         )
-      ) : (
-        <>
-          {!transactions.length ? (
-            <Card>
-              <CardContent>
-                <p className="text-muted-foreground">
-                  {filter !== undefined
-                    ? "No transactions match this filter."
-                    : resolved
-                      ? "No activity in this scope yet."
-                      : "No activity yet."}
-                </p>
-              </CardContent>
-            </Card>
-          ) : null}
-          {config.style === "table" ? (
-            <ReportPreview
-              filters={filters}
-              widgetId={widgetId}
-              lookups={lookups}
-              transactions={transactions}
-            />
-          ) : transactions.length ? (
-            <Card>
-              <CardContent>
-                <ul>
-                  {transactions.map((transaction) => (
-                    <RecentActivityLine
-                      key={transaction.transaction_id}
-                      accountFqnContext={transactionAccountFqnContext(
-                        transaction,
-                        maps,
-                        { includeDisplayTitle: false },
-                      )}
-                      transaction={transaction}
-                    />
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          ) : null}
-        </>
-      )}
+      ) : null}
+      {transactions?.length === 0 ? (
+        <Card>
+          <CardContent>
+            <p className="text-muted-foreground">
+              {filter !== undefined
+                ? "No transactions match this filter."
+                : resolved
+                  ? "No activity in this scope yet."
+                  : "No activity yet."}
+            </p>
+          </CardContent>
+        </Card>
+      ) : null}
+      {config.style === "table" ? (
+        ready && lookups ? (
+          <ReportPreview
+            filters={filters}
+            widgetId={widgetId}
+            lookups={lookups}
+            transactions={transactions}
+          />
+        ) : null
+      ) : transactions?.length ? (
+        <Card>
+          <CardContent>
+            <ul>
+              {transactions.map((transaction) => (
+                <RecentActivityLine
+                  key={transaction.transaction_id}
+                  accountFqnContext={transactionAccountFqnContext(
+                    transaction,
+                    maps,
+                    { includeDisplayTitle: false },
+                  )}
+                  transaction={transaction}
+                />
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
     </WidgetFrame>
   );
 };

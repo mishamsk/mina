@@ -545,6 +545,7 @@ export const useReadOnlyTable = (
   };
 };
 
+/** A preview's table and the panel of its open transaction, which stays while the rows are read again. */
 export const ReportPreview = ({
   filters,
   lookups,
@@ -553,7 +554,7 @@ export const ReportPreview = ({
 }: {
   readonly filters: TransactionFilters;
   readonly lookups: LedgerLookupsSnapshot;
-  readonly transactions: readonly Transaction[];
+  readonly transactions: readonly Transaction[] | undefined;
   readonly widgetId: string;
 }) => {
   const { panel, table } = useReadOnlyTable(
@@ -564,7 +565,7 @@ export const ReportPreview = ({
   );
   return (
     <>
-      {transactions.length > 0 ? (
+      {transactions?.length ? (
         <TransactionBrowser amountDisplayMode="native" {...table} />
       ) : null}
       {panel}
