@@ -1,6 +1,6 @@
 import { useRef } from "react";
 
-import type { SqlWidgetConfig } from "@/api";
+import type { SqlWidgetConfig, SqlWidgetResult } from "@/api";
 import { ErrorState } from "@/components/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePageBlock } from "@/features/page-reads";
@@ -13,6 +13,21 @@ import { Donut } from "./donut";
 import { Scatter } from "./scatter";
 import { ReportTable } from "./table";
 import { Trend } from "./trend";
+
+/** Whether some row gives a chart a mark: in a scatter one with both places, in any other one with a value or a share. */
+const drawsMarks = (
+  { chart: settings }: SqlWidgetConfig,
+  { chart, columns, display, rows }: SqlWidgetResult,
+): boolean => {
+  const places = [settings?.x, settings?.y].map((name) =>
+    columns.findIndex((column) => column.name === name),
+  );
+  return rows.some((row, index) =>
+    display === "scatter"
+      ? places.every((place) => row[place] != null)
+      : (chart?.shares?.[index] ?? row.slice(1)).some((cell) => cell !== null),
+  );
+};
 
 type Props = WidgetProps<SqlWidgetConfig>;
 export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
@@ -65,6 +80,8 @@ export const SqlWidget = ({ pageRead, widgetId, config }: Props) => {
                 <ReportTable result={result} formats={config.formats} />
               ) : result.rows.length === 0 ? (
                 <p>No rows returned.</p>
+              ) : !drawsMarks(config, result) ? (
+                <p>No values to draw.</p>
               ) : result.display === "trend" ? (
                 <Trend result={result} formats={config.formats} />
               ) : result.display === "scatter" ? (

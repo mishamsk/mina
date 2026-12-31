@@ -51,6 +51,7 @@ import {
   periodLabel,
   useHistoryRange,
 } from "@/features/period-control";
+import { axisTicks } from "@/utils/chart-layout";
 
 import { FlowReportDetails } from "./flow-report-details";
 import {
@@ -223,6 +224,27 @@ const chartPresentation = (dataset: HouseholdFlowDataset) => {
     return row as ChartDatum;
   });
   return data;
+};
+
+const formatTick = seriesFormat("usd").axis;
+
+/** The ticks of the value axis, which hold every bar, each group of a period stacked by itself, and the line. */
+const chartTicks = ({
+  configuration,
+  periods,
+}: HouseholdFlowDataset): number[] => {
+  const ends = periods.flatMap(({ stacks, trend }) => [
+    Number(trend.amount_usd),
+    ...configuration.bar_groups.flatMap((group) => {
+      const amounts = stacks
+        .filter((stack) => stack.bar_group === group)
+        .map((stack) => Number(stack.amount_usd));
+      return [Math.min, Math.max].map((end) =>
+        amounts.reduce((total, amount) => total + end(0, amount), 0),
+      );
+    }),
+  ]);
+  return axisTicks(Math.min(...ends), Math.max(...ends), formatTick);
 };
 
 const orderedSeriesIndexes = (
@@ -620,6 +642,7 @@ const FlowChart = ({
   const chartTitleId = useId();
   const trendId = useId();
   const data = useMemo(() => chartPresentation(dataset), [dataset]);
+  const ticks = chartTicks(dataset);
   const signedValues = dataset.configuration.core_metric === "net_flow";
   const trendLabel =
     dataset.configuration.trend === "rolling_average"
@@ -726,7 +749,10 @@ const FlowChart = ({
           <YAxis
             tickLine={false}
             axisLine={false}
-            tickFormatter={seriesFormat("usd").axis}
+            domain={[ticks[0] ?? 0, ticks.at(-1) ?? 1]}
+            interval={0}
+            tickFormatter={formatTick}
+            ticks={ticks}
             width="auto"
           />
           <ChartTooltip

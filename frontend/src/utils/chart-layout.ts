@@ -43,7 +43,10 @@ interface TickOptions {
   readonly zero?: boolean;
 }
 
-/** Round axis values around `low` and `high`, as many as leave each label its room and unlike the others. */
+/**
+ * Round axis values around `low` and `high`, as many as leave each label its room. `format` gives an empty text for a
+ * value that it cannot write without rounding, and no such value is a tick.
+ */
 export const axisTicks = (
   low: number,
   high: number,
@@ -56,7 +59,7 @@ export const axisTicks = (
   const top = zero ? Math.max(0, high) : high + around;
   if (!(top > bottom)) return [0, 1];
   const least = ((top - bottom) / steps) * (1 - 1e-9);
-  // A quarter step reads as such only from zero: 249.75k would be written 249.8k.
+  // A quarter step reads as round only from zero.
   const multiples = zero && !whole ? [1, 2, 2.5, 5] : [1, 2, 5];
   for (let size = 10 ** Math.floor(Math.log10(least)); ; size *= 10) {
     for (const multiple of multiples) {
@@ -71,7 +74,7 @@ export const axisTicks = (
         Number(((first + index) * step).toPrecision(10)),
       );
       const labels = ticks.map(format);
-      if (new Set(labels).size < labels.length) continue;
+      if (labels.includes("")) continue;
       const fits =
         ticks.length === 2 ||
         longestTextWidth(labels) + 10 <= width / (ticks.length - 1);

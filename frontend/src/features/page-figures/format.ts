@@ -56,15 +56,18 @@ const compactDigits = (
 ): {
   readonly decimals: 0 | 1;
   readonly rounded: number;
+  readonly size: number;
   readonly suffix: string;
 } => {
   for (const { size, suffix } of units) {
     const tenth = Math.round(absolute / (size / 10)) / 10;
     const decimals = size > 1 && !(tight && tenth >= 10) ? 1 : 0;
     const rounded = decimals ? tenth : Math.round(absolute / size);
-    if (rounded < 1000 || suffix === "M") return { decimals, rounded, suffix };
+    if (rounded < 1000 || suffix === "M") {
+      return { decimals, rounded, size, suffix };
+    }
   }
-  return { decimals: 0, rounded: absolute, suffix: "" };
+  return { decimals: 0, rounded: absolute, size: 1, suffix: "" };
 };
 
 const compact = (absolute: number, tight = false): string => {
@@ -122,7 +125,7 @@ export const formatFigure = (
 
 /** How one numeric series reads in a chart. */
 export interface SeriesFormat {
-  /** A round value beside the plot. */
+  /** A round value beside the plot, empty for one that its few digits would have to round. */
   readonly axis: (value: number) => string;
   /** The compact figure of a legend. */
   readonly compact: (value: number) => string;
@@ -143,12 +146,21 @@ const compactNumber = (value: number, tight = false): string => {
   );
 };
 
-/** Trims the decimal of a round value: `7.5k`, `20k`. */
-const tick = (value: number): string => {
-  const { rounded, suffix } = compactDigits(Math.abs(value));
-  return suffix
-    ? `${numbers.format(rounded)}${suffix}`
-    : smallNumbers.format(Math.abs(value));
+/** Trims the decimal of a round value: `7.5k`, `20k`. One it cannot write without rounding gets an empty text. */
+const tick = (
+  value: number,
+  write: (digits: string) => string = String,
+): string => {
+  const absolute = Math.abs(value);
+  const { rounded, size, suffix } = compactDigits(absolute);
+  const written = suffix
+    ? Math.round(rounded * size)
+    : Number(absolute.toPrecision(3));
+  if (written !== absolute) return "";
+  const digits = suffix
+    ? numbers.format(rounded)
+    : smallNumbers.format(absolute);
+  return signed(value, write(`${digits}${suffix}`));
 };
 
 /**
@@ -162,7 +174,7 @@ export const seriesFormat = (format?: FigureFormat): SeriesFormat => {
     case "usd_compact_signed": {
       const plus = format === "usd_compact_signed";
       return {
-        axis: (value) => signed(value, `$${tick(value)}`),
+        axis: (value) => tick(value, (digits) => `$${digits}`),
         compact: (value) => compactAmount(value, plus),
         exact: (value) => exactAmount(value, plus),
         label: (value) =>
@@ -173,7 +185,7 @@ export const seriesFormat = (format?: FigureFormat): SeriesFormat => {
     case "pct_signed": {
       const exact = (value: string) => formatFigure(value, "decimal", format);
       return {
-        axis: (value) => signed(value, `${tick(value)}%`),
+        axis: (value) => tick(value, (digits) => `${digits}%`),
         compact: (value) => exact(String(value)),
         exact,
         label: (value) => exact(String(value)),
@@ -181,7 +193,7 @@ export const seriesFormat = (format?: FigureFormat): SeriesFormat => {
     }
     default:
       return {
-        axis: (value) => signed(value, tick(value)),
+        axis: (value) => tick(value),
         compact: (value) => compactNumber(value),
         exact: numberText,
         label: (value) => compactNumber(value, true),
