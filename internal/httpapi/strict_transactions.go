@@ -36,6 +36,7 @@ func (s *strictServer) ListTransactions(ctx context.Context, request openapi.Lis
 		Page:               pageRead(request.Params.PageId, request.Params.Input),
 		TransactionClasses: transactionAPIClassSlice(request.Params.TransactionClass),
 		Search:             request.Params.Search,
+		SuggestCategories:  boolParam(request.Params.SuggestCategories),
 	})
 	if err != nil {
 		return nil, err
@@ -427,6 +428,7 @@ func (s *strictServer) BulkReplaceTransactionAccount(ctx context.Context, reques
 		request.Body.TransactionIds,
 		request.Body.SourceAccountId,
 		request.Body.ReplacementAccountId,
+		request.Body.CategoryId,
 	)
 	if err != nil {
 		return nil, err
@@ -672,7 +674,7 @@ func updateJournalRecordAPIInputs(records []openapi.UpdateTransactionRequest_Rec
 }
 
 func transactionAPIResponse(transaction transactions.Transaction) openapi.Transaction {
-	return openapi.Transaction{
+	response := openapi.Transaction{
 		TransactionId:             transaction.ID,
 		Etag:                      services.ETag(transaction.UpdatedAt),
 		InitiatedDate:             openAPIDate(transaction.InitiatedDate),
@@ -691,6 +693,13 @@ func transactionAPIResponse(transaction transactions.Transaction) openapi.Transa
 		TombstonedAt:              nullableTimestampTime(transaction.TombstonedAt),
 		Records:                   journalRecordAPIResponses(transaction.Records),
 	}
+	if suggested := transaction.CategorySuggestion; suggested != nil {
+		response.CategorySuggestion = &openapi.TransactionCategorySuggestion{
+			AccountId: suggested.AccountID, CategoryId: suggested.CategoryID, TransactionId: suggested.TransactionID,
+		}
+	}
+
+	return response
 }
 
 func transactionAPIResponses(transactions []transactions.Transaction) []openapi.Transaction {

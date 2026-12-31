@@ -187,6 +187,14 @@ func providerBankAccountResponse(account bankfeeds.BankAccount) openapi.Provider
 			Amount: account.Balance.Amount.String(), Currency: account.Balance.Currency, ReadAt: account.Balance.ReadAt.UTC(),
 		}
 	}
+	if account.Comparison != nil {
+		response.BalanceComparison = &openapi.ProviderBalanceComparison{State: openapi.ProviderBalanceComparisonState(account.Comparison.State)}
+		if mina := account.Comparison.Mina; mina != nil {
+			posted, withPending, difference := mina.Posted.String(), mina.WithPending.String(), mina.Difference.String()
+			response.BalanceComparison.PostedBalance, response.BalanceComparison.BalanceWithPending = &posted, &withPending
+			response.BalanceComparison.Difference = &difference
+		}
+	}
 
 	return response
 }

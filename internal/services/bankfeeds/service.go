@@ -26,6 +26,7 @@ type Repository interface {
 // Accounts reads Mina's accounts.
 type Accounts interface {
 	Get(ctx context.Context, id int64, includeTombstoned bool) (accounts.Account, error)
+	ListBalances(ctx context.Context, opts accounts.BalanceListOptions) ([]accounts.AccountBalance, error)
 }
 
 // BankLines writes bank lines through the transaction service. Every method but BankLines changes the books.
@@ -102,8 +103,8 @@ func NewService(opts Options) *Service {
 	}
 }
 
-// Get returns the provider's current status with the last loads, and with each mapping measured against Mina's accounts as
-// they are now.
+// Get returns the provider's current status with the last loads, and with each mapping and each balance measured against Mina's
+// accounts as they are now.
 func (s *Service) Get(ctx context.Context) (View, error) {
 	status := s.provider.Status()
 	for index := range status.Connections {
@@ -117,6 +118,9 @@ func (s *Service) Get(ctx context.Context) (View, error) {
 		last := s.loads[connection.Handle]
 		s.mu.Unlock()
 		connection.LastLoad, connection.Period = last.load, last.period
+	}
+	if err := s.compareBalances(ctx, status.Connections); err != nil {
+		return View{}, err
 	}
 	return View{Status: status, Settings: s.settings}, nil
 }

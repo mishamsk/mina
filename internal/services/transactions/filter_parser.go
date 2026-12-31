@@ -520,6 +520,8 @@ func validFilterEnumValue(field FilterField, value string) bool {
 		return validSettlementSummary(SettlementSummary(value))
 	case FilterFieldShape:
 		return validTransactionShape(TransactionShapeType(value))
+	case FilterFieldBankLine:
+		return validateReconciliationStatus(0, ReconciliationStatus(value)) == nil
 	default:
 		return false
 	}

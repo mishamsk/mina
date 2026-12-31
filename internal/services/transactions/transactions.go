@@ -101,6 +101,8 @@ type Transaction struct {
 	UpdatedAt                 time.Time
 	TombstonedAt              *time.Time
 	Records                   []JournalRecord
+	// CategorySuggestion is set only by a list that asked for it.
+	CategorySuggestion *CategorySuggestion
 }
 
 // JournalRecord is one debit or credit entry inside a transaction.
@@ -257,6 +259,8 @@ type ListOptions struct {
 	Filter             *ResolvedFilter
 	TransactionClasses []TransactionClass
 	Search             *string
+	// SuggestCategories adds a CategorySuggestion to each plain import of the page.
+	SuggestCategories bool
 }
 
 // PagePosition contains a transaction page's effective offset and matching total without its rows.
@@ -311,6 +315,15 @@ type BulkAccountReplaceResponse struct {
 type BulkAccountReplaceTarget struct {
 	TransactionID int64
 	UpdatedAt     time.Time
+	// PendingDate and PostedDate are the settlement that a replaced system:suspense record takes; nil leaves a record's own.
+	PendingDate *time.Time
+	PostedDate  *time.Time
+}
+
+// BulkAccountReplacement is what every replaced record gets. A nil CategoryID leaves each record's own.
+type BulkAccountReplacement struct {
+	AccountID  int64
+	CategoryID *int64
 }
 
 // TransactionClass is the derived user-facing transaction class.
@@ -413,7 +426,7 @@ type Repository interface {
 	BulkUpdateTags(context.Context, []int64, []int64, []int64) (int, error)
 	BulkSetMember(context.Context, []int64, *int64) (int, error)
 	BulkReassignAccount(context.Context, []int64, int64, []*time.Time, []*time.Time) (int, error)
-	BulkReplaceAccount(context.Context, []BulkAccountReplaceTarget, int64, int64) (int, error)
+	BulkReplaceAccount(context.Context, []BulkAccountReplaceTarget, int64, BulkAccountReplacement) (int, error)
 	BulkSetSettlement(context.Context, []int64, []*time.Time, []*time.Time) (int, error)
 	BulkSetReconciliation(context.Context, []int64, ReconciliationStatus) (int, error)
 	BackfillMissingAmountUSD(context.Context) error
@@ -426,6 +439,9 @@ type Repository interface {
 	MarkBankDeleted(ctx context.Context, recordID int64) error
 	// RestoreBankDeleted reactivates a transaction with the records deleted together with it, and clears the mark of its bank line.
 	RestoreBankDeleted(ctx context.Context, transactionID int64, recordID int64) error
+	// LatestReconciledAlike returns, for each transaction that has one, the active transaction with the latest initiated date that
+	// holds a reconciled bank line of the same merchant, or of the same description when its own bank line has no merchant.
+	LatestReconciledAlike(ctx context.Context, transactionIDs []int64) (map[int64]int64, error)
 }
 
 // AccountReferenceValidator resolves active account references for transaction validation.
@@ -980,6 +996,15 @@ func (s *Service) Restore(ctx context.Context, id int64) (Transaction, error) {
 
 // List returns transactions with nested journal records.
 func (s *Service) List(ctx context.Context, opts ListOptions) (ListResult, error) {
+	result, err := s.listTransactions(ctx, opts)
+	if err != nil || !opts.SuggestCategories {
+		return result, err
+	}
+
+	return result, s.suggestCategories(ctx, result.Items)
+}
+
+func (s *Service) listTransactions(ctx context.Context, opts ListOptions) (ListResult, error) {
 	validatedOpts, err := validateTransactionListOptions(opts)
 	if err != nil {
 		return ListResult{}, err
@@ -1495,8 +1520,9 @@ func (s *Service) BulkReassignAccount(ctx context.Context, recordIDs []int64, ac
 	return bulkRecordOperationResponse(recordIDs, count), nil
 }
 
-// BulkReplaceAccount replaces one common non-system account across selected active transactions.
-func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64, sourceAccountID int64, replacementAccountID int64) (BulkAccountReplaceResponse, error) {
+// BulkReplaceAccount replaces one common account across selected active transactions. The only system account it replaces is
+// system:suspense, and only on plain imports; such a record takes replacementCategoryID, or the bank record's settlement.
+func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64, sourceAccountID int64, replacementAccountID int64, replacementCategoryID *int64) (BulkAccountReplaceResponse, error) {
 	if err := validatePositiveUniqueIDs("transaction_ids", transactionIDs); err != nil {
 		return BulkAccountReplaceResponse{}, err
 	}
@@ -1533,11 +1559,25 @@ func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64
 		if err != nil {
 			return err
 		}
-		if source.AccountType == accounts.AccountTypeSystem || replacement.AccountType == accounts.AccountTypeSystem {
-			return services.InvalidRequest("source and replacement accounts must be non-system accounts")
+		isSuspense := source.FQN == suspenseFQN
+		if source.AccountType == accounts.AccountTypeSystem && !isSuspense || replacement.AccountType == accounts.AccountTypeSystem {
+			return services.InvalidRequest("source and replacement accounts must be non-system accounts, except system:suspense as the source")
 		}
-		if !accountReplaceTypesCompatible(source.AccountType, replacement.AccountType) {
+		if !isSuspense && !accountReplaceTypesCompatible(source.AccountType, replacement.AccountType) {
 			return services.InvalidRequest("source and replacement accounts must both be balance accounts or both be flow accounts")
+		}
+		var category categories.Reference
+		if replacementCategoryID != nil {
+			if !isSuspense {
+				return services.InvalidRequest("category_id belongs to a replacement of system:suspense only")
+			}
+			category, err = s.categories.ValidateActiveReference(ctx, *replacementCategoryID, categories.ReferenceOptions{AllowHidden: true})
+			if errors.Is(err, services.ErrInvalidReference) {
+				return services.InvalidRequest("category missing or inactive resource")
+			}
+			if err != nil {
+				return err
+			}
 		}
 
 		recordReferences := make([]accounts.RecordReference, 0)
@@ -1557,10 +1597,18 @@ func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64
 			if transaction.LifecycleStatus != LifecycleStatusActive {
 				return services.InvalidRequest("accounts can only change on active transactions")
 			}
-			targets = append(targets, BulkAccountReplaceTarget{
-				TransactionID: transaction.ID,
-				UpdatedAt:     transaction.UpdatedAt,
-			})
+			target := BulkAccountReplaceTarget{TransactionID: transaction.ID, UpdatedAt: transaction.UpdatedAt}
+			if isSuspense {
+				bank, suspense, isPlain := plainImport(transaction)
+				if !isPlain {
+					return services.InvalidRequest("system:suspense can only be replaced on plain imports, which hold one bank line and nothing else")
+				}
+				suspense.CategoryID, suspense.EconomicIntent = replacementCategoryID, category.EconomicIntent
+				if replacement.AccountType != accounts.AccountTypeFlow {
+					target.PendingDate, target.PostedDate = bank.PendingDate, bank.PostedDate
+				}
+			}
+			targets = append(targets, target)
 
 			matched := false
 			for recordIndex := range transaction.Records {
@@ -1595,7 +1643,7 @@ func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64
 			return err
 		}
 
-		updatedRecords, err := s.repo.BulkReplaceAccount(ctx, targets, sourceAccountID, replacementAccountID)
+		updatedRecords, err := s.repo.BulkReplaceAccount(ctx, targets, sourceAccountID, BulkAccountReplacement{AccountID: replacementAccountID, CategoryID: replacementCategoryID})
 		switch {
 		case errors.Is(err, ErrExpectedRecurringMutation),
 			errors.Is(err, ErrInactiveTransactionMutation),

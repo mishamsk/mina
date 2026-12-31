@@ -1029,7 +1029,7 @@ FROM (`+valuesSQL+`) AS changes(record_id, pending_date, posted_date)
 }
 
 // BulkReplaceAccount substitutes one common account across selected active transactions atomically.
-func (s *TransactionStore) BulkReplaceAccount(ctx context.Context, targets []transactions.BulkAccountReplaceTarget, sourceAccountID int64, replacementAccountID int64) (int, error) {
+func (s *TransactionStore) BulkReplaceAccount(ctx context.Context, targets []transactions.BulkAccountReplaceTarget, sourceAccountID int64, replacement transactions.BulkAccountReplacement) (int, error) {
 	updatedRecordCount := 0
 	err := s.db.withTx(ctx, nil, func(tx *sql.Tx) error {
 		if err := validateBulkAccountReplaceRevisions(ctx, tx, s.db, targets); err != nil {
@@ -1037,16 +1037,21 @@ func (s *TransactionStore) BulkReplaceAccount(ctx context.Context, targets []tra
 		}
 
 		transactionIDs := make([]int64, 0, len(targets))
+		pendingDates, postedDates := make([]*time.Time, 0, len(targets)), make([]*time.Time, 0, len(targets))
 		for _, target := range targets {
 			transactionIDs = append(transactionIDs, target.TransactionID)
+			pendingDates, postedDates = append(pendingDates, target.PendingDate), append(postedDates, target.PostedDate)
 		}
-		inputSQL, args := int64InputValues(transactionIDs)
-		args = append(args, replacementAccountID, sourceAccountID)
+		inputSQL, args := explicitRecordDateValues(transactionIDs, pendingDates, postedDates)
+		args = append(args, replacement.AccountID, replacement.CategoryID, sourceAccountID)
 		changedRecordIDs, err := queryChangedRecordIDs(ctx, tx,
 			`UPDATE `+s.db.accountingName("journal_record")+` AS jr
 SET account_id = ?,
+    category_id = COALESCE(?, jr.category_id),
+    pending_date = COALESCE(input.pending_date, jr.pending_date),
+    posted_date = COALESCE(input.posted_date, jr.posted_date),
     updated_at = CURRENT_TIMESTAMP
-FROM (`+inputSQL+`) AS input(transaction_id)
+FROM (`+inputSQL+`) AS input(transaction_id, pending_date, posted_date)
 WHERE jr.transaction_id = input.transaction_id
   AND jr.account_id = ?
   AND jr.tombstoned_at IS NULL

@@ -21,10 +21,11 @@
 - A read from the start asks for the changes since the stored position before it asks for the history. What the bank changes between the two calls is settled by the next load, because the position kept is the one the changes ended at.
 - The mapping digest covers a mapping that waits for confirmation too, although no new line has a place under it.
 - Last loads and the period the bank returned live in the service's memory and join the provider's status on each read.
+- A balance is compared on each status read. A refresh alone never lifts the mark of a skipped load, because the bank's figure is then newer than Mina's lines.
 - Disconnect deletes the connection's reading position after the provider has let the connection go; a position that stays behind is never used.
 - Host settings come from the startup settings snapshot, so a provider's answer and the settings read never disagree.
 
 ## Boundaries
 
-- Owns: provider-neutral status, sign-in, connection, mapping, and balance types and the use cases over them.
+- Owns: provider-neutral status, sign-in, connection, mapping, balance, and comparison types and the use cases over them.
 - Does not own: anything specific to one source (concrete providers), the stored document (`providerconfig`), REST DTOs, or provider selection (runtime).

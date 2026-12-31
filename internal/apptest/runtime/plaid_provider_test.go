@@ -139,6 +139,7 @@ func TestPlaidListsPreparedConnections(t *testing.T) {
 						State: httpclient.ProviderBankAccountMappingStateMapped, AccountId: apptest.Int64Ptr(41), AccountName: apptest.StringPtr("checking:First"),
 						FirstDay: apptest.DatePtr("2026-06-01"), WaitingReason: &accountGone,
 					},
+					BalanceComparison: &httpclient.ProviderBalanceComparison{State: httpclient.ProviderBalanceComparisonStateNotCompared},
 				},
 				{
 					Handle: "first-card-handle", Name: "Travel Card", LastDigits: apptest.StringPtr("0202"), Type: "credit", Subtype: apptest.StringPtr("credit card"),

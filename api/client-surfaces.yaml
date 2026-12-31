@@ -941,7 +941,7 @@ operations:
     mcp:
       state: exposed
       name: list
-      description: Use for transaction-level results with nested balanced journal records, including free-text, currency, class, entity, status, and date filters. Listing never mutates recurring state. Future expected projections remain read-only and identify the next non-materialized occurrence for each definition. Supply limit (1-500); defaults sort by initiated date descending. Use records_search for individual record matches or register queries.
+      description: Use for transaction-level results with nested balanced journal records, including free-text, currency, class, entity, status, and date filters. Listing never mutates recurring state. Future expected projections remain read-only and identify the next non-materialized occurrence for each definition. Supply limit (1-500); defaults sort by initiated date descending. Use records_search for individual record matches or register queries. The filter bank_line:unreconciled and lifecycle:active lists the imported bank lines that wait for review; suggest_categories adds where earlier lines of the same merchant went.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   createTransaction:
     cli: {state: exposed, name: create}
@@ -1096,7 +1096,7 @@ operations:
     mcp:
       state: exposed
       name: account_replace
-      description: Replace one non-system account on every matching active record across selected active transactions. Inspect all selected transactions first and require explicit user confirmation; the source must be common to all selections, balance/flow compatibility is enforced, and a single-currency replacement must match every affected source-record currency.
+      description: Replace one non-system account on every matching active record across selected active transactions. To categorize imported bank lines, replace system:suspense by an expense or income counterparty with category_id, or by the owned or party account on the other side of a transfer, and then reconcile the records. Inspect all selected transactions first and require explicit user confirmation; the source must be common to all selections, balance/flow compatibility is enforced, and a single-currency replacement must match every affected source-record currency.
       annotations: {read_only: false, destructive: true, idempotent: true, open_world: false}
   bulkSetJournalRecordSettlement:
     cli: {state: exposed, name: bulk-set-settlement}

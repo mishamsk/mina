@@ -171,6 +171,9 @@ func (c filterCompiler) enum(term *transactions.FilterEnumTerm) string {
 			return c.record(role)
 		}
 		return classifiedRecordExists(c.db, role)
+	case transactions.FilterFieldBankLine:
+		return c.record("jr.reconciliation_status = CAST(" + c.args.bind(enumValue(transactions.ReconciliationStatus(term.Value))) + " AS " + c.db.accountingName("reconciliation_status") + `)
+	  AND EXISTS (SELECT 1 FROM ` + c.db.accountingName("import_details") + ` details WHERE details.record_id = jr.record_id)`)
 	default:
 		panic("unsupported transaction filter enum field")
 	}

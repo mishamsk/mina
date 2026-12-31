@@ -300,12 +300,12 @@ Makes true: `docs/import-semantics.md#review`, and `bank_line` in `docs/transact
 - The status read compares each mapped bank account's balance with the Mina account's posted balance and its balance with pending records.
 - Document edit, `docs/import-semantics.md#review`: an owned or party replacement of `system:suspense` takes the bank record's settlement, and the category is required only for a `flow` replacement.
 
-- [ ] App-tests for the **Review and balance** group.
-- [ ] App-tests: the review filter lists unreconciled bank lines and leaves out reconciled ones; accepting a suggestion through the two operations takes a line off the list; a line categorized and not reconciled stays on it until it is reconciled.
-- [ ] App-tests for the bulk replacement: `system:suspense` refused on a transaction that is not a plain import; a `flow` replacement of it refused without a category; an owned replacement of it leaving a record with the bank record's settlement, and full validation passing.
-- [ ] An app-test in which a connection's balance read succeeds and its read of changes fails: its accounts read as not compared, while another connection's still compare.
-- [ ] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
-- [ ] Commit as `feat(review): list unreconciled bank lines with category suggestions`.
+- [x] App-tests for the **Review and balance** group.
+- [x] App-tests: the review filter lists unreconciled bank lines and leaves out reconciled ones; accepting a suggestion through the two operations takes a line off the list; a line categorized and not reconciled stays on it until it is reconciled.
+- [x] App-tests for the bulk replacement: `system:suspense` refused on a transaction that is not a plain import; a `flow` replacement of it refused without a category; an owned replacement of it leaving a record with the bank record's settlement, and full validation passing.
+- [x] An app-test in which a connection's balance read succeeds and its read of changes fails: its accounts read as not compared, while another connection's still compare.
+- [x] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
+- [x] Commit as `feat(review): list unreconciled bank lines with category suggestions`.
 
 ### Task 9: Match links are proposed, approved, rejected, and split apart
 

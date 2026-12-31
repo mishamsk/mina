@@ -99,7 +99,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/transactions/bulk/account-replace",
 			Summary:     "Replace one common account across selected transactions.",
-			Description: "Replaces every active journal record using the source account across all selected active transactions. Source and replacement accounts must be non-system and compatible: owned and party accounts are mutually compatible, while flow accounts replace only flow accounts. A single-currency replacement account must match every affected source record's currency.",
+			Description: "Replaces every active journal record using the source account across all selected active transactions. Source and replacement accounts must be non-system and compatible: owned and party accounts are mutually compatible, while flow accounts replace only flow accounts. The one system source is `system:suspense`, on plain imports only, which are active transactions of one bank line and one `system:suspense` record: a flow replacement of it needs `category_id`, and an owned or party replacement takes the bank record's settlement. A single-currency replacement account must match every affected source record's currency.",
 			CLI:         CLIOperation{Area: "transactions", Name: "account-replace"},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -107,6 +107,12 @@ func Operations() []Operation {
 					Required: true,
 					Type:     "object",
 					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "category_id",
+							Type:        "integer",
+							Description: "Category of the records that a flow account takes over from `system:suspense`; no other replacement has one.",
+							Required:    false,
+						},
 						{
 							Name:        "replacement_account_id",
 							Type:        "integer",
@@ -116,7 +122,7 @@ func Operations() []Operation {
 						{
 							Name:        "source_account_id",
 							Type:        "integer",
-							Description: "Non-system account that must occur in at least one active journal record on every selected transaction.",
+							Description: "Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on plain imports.",
 							Required:    true,
 						},
 						{
@@ -3588,7 +3594,7 @@ func Operations() []Operation {
 					{
 						Name:        "filter",
 						Type:        "string",
-						Description: "Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:\"%lisbon%\"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:\"Food:*\"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:\"Food:*\" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.",
+						Description: "Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, `record`, and `bank_line`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:\"%lisbon%\"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:\"Food:*\"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, shape=`spend|refund|income|clawback|adjustment|exchange|transfer`, and bank_line=`unreconciled|reconciled`, which matches an imported bank line by its reconciliation status; `bank_line:unreconciled AND lifecycle:active` lists the bank lines that wait for review. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:\"Food:*\" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.",
 						Required:    false,
 					},
 					{
@@ -3618,6 +3624,12 @@ func Operations() []Operation {
 						Name:        "search",
 						Type:        "string",
 						Description: "Case-insensitive search over active journal records. Contains-match fields are record memo, counterparty account name, account FQN, category FQN, tag FQN, member name, and account external_id. Record currency matches by exact case-insensitive code equality. Account external_system is intentionally excluded to avoid broad system-label matches.",
+						Required:    false,
+					},
+					{
+						Name:        "suggest_categories",
+						Type:        "boolean",
+						Description: "Add `category_suggestion` to each plain import on the page, which is an active transaction of one bank line and one `system:suspense` record.",
 						Required:    false,
 					},
 				},
@@ -10527,7 +10539,7 @@ func invokeListTransactionTemplates(ctx context.Context, client httpclient.Clien
 }
 
 func invokeListTransactions(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, nil, []string{"anchor_date", "filter", "input", "limit", "offset", "page_id", "search", "sort", "sort_dir", "transaction_class"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, nil, []string{"anchor_date", "filter", "input", "limit", "offset", "page_id", "search", "sort", "sort_dir", "suggest_categories", "transaction_class"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	params := &httpclient.ListTransactionsParams{}
@@ -10734,6 +10746,26 @@ func invokeListTransactions(ctx context.Context, client httpclient.ClientWithRes
 			}
 		}
 		params.Search = &queryValue9
+	}
+	queryValues10, querySupplied10 := input.Query["suggest_categories"]
+	if querySupplied10 {
+		if len(queryValues10) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "suggest_categories",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues10)),
+			}
+		}
+		var queryValue10 bool
+		if err := parseInvocationValue(queryValues10[0], false, &queryValue10); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "suggest_categories",
+				Value:    queryValues10[0],
+				Err:      err,
+			}
+		}
+		params.SuggestCategories = &queryValue10
 	}
 	response, err := client.ListTransactionsWithResponse(ctx, params)
 	if err != nil {

@@ -227,22 +227,40 @@ func (h *plaidHousehold) categorize(id string, status httpclient.ReconciliationS
 	}
 	records := []httpclient.UpdateTransactionRequest_Records_Item{apptest.ExistingTransactionRecord(transaction.Records[bank].RecordId, kept)}
 	for _, side := range sides {
-		record := httpclient.CreateJournalRecordRequest{
-			AccountId: side.account.AccountId, Amount: side.amount, Currency: "USD", ReconciliationStatus: httpclient.Unreconciled,
-			Source: httpclient.WritableSourceManual,
-		}
-		if side.currency != "" {
-			record.Currency = side.currency
-		}
-		if side.category != nil {
-			record.CategoryId = &side.category.CategoryId
-		}
-		if side.settles {
-			record.Settlement = apptest.PostedSettlement()
-		}
-		records = append(records, apptest.NewTransactionRecord(record))
+		records = append(records, apptest.NewTransactionRecord(side.record()))
 	}
 	h.replace(transaction, records)
+}
+
+func (s side) record() httpclient.CreateJournalRecordRequest {
+	record := httpclient.CreateJournalRecordRequest{
+		AccountId: s.account.AccountId, Amount: s.amount, Currency: "USD", ReconciliationStatus: httpclient.Unreconciled,
+		Source: httpclient.WritableSourceManual,
+	}
+	if s.currency != "" {
+		record.Currency = s.currency
+	}
+	if s.category != nil {
+		record.CategoryId = &s.category.CategoryId
+	}
+	if s.settles {
+		record.Settlement = apptest.PostedSettlement()
+	}
+
+	return record
+}
+
+// enter types a transaction in by hand.
+func (h *plaidHousehold) enter(date string, sides ...side) httpclient.Transaction {
+	h.t.Helper()
+	request := httpclient.CreateTransactionRequest{InitiatedDate: apptest.Date(date)}
+	for _, side := range sides {
+		request.Records = append(request.Records, side.record())
+	}
+	response, err := h.REST().CreateTransactionWithResponse(context.Background(), request)
+	requireClientResponse(h.t, "create transaction", err, response.StatusCode(), http.StatusCreated, response.Body)
+
+	return *response.JSON201
 }
 
 func (h *plaidHousehold) replace(transaction httpclient.Transaction, records []httpclient.UpdateTransactionRequest_Records_Item) {

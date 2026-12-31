@@ -630,13 +630,17 @@ export type BulkReplaceTransactionAccountRequest = {
      */
     transaction_ids: Array<number>;
     /**
-     * Non-system account that must occur in at least one active journal record on every selected transaction.
+     * Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on plain imports.
      */
     source_account_id: number;
     /**
      * Distinct non-system account compatible with the source account.
      */
     replacement_account_id: number;
+    /**
+     * Category of the records that a flow account takes over from `system:suspense`; no other replacement has one.
+     */
+    category_id?: number;
 };
 
 export type BulkTransactionAccountReplaceResult = {
@@ -3270,6 +3274,27 @@ export type ProviderBankAccountBalance = {
     read_at: string;
 };
 
+/**
+ * `matches` when the bank's balance equals the Mina account's posted balance or its balance with pending records. `not_compared` when the bank gave no figure, when the Mina account has nothing in its currency, while the mapping waits, and from a load that skipped the connection until one that does not.
+ */
+export type ProviderBalanceComparisonState = 'matches' | 'differs' | 'not_compared';
+
+export type ProviderBalanceComparison = {
+    state: ProviderBalanceComparisonState;
+    /**
+     * The Mina account's posted balance in the bank's currency; null when not compared, and so are the other amounts.
+     */
+    posted_balance: string | null;
+    /**
+     * The Mina account's balance with its pending records.
+     */
+    balance_with_pending: string | null;
+    /**
+     * The bank's balance minus the posted balance; zero when they match.
+     */
+    difference: string | null;
+};
+
 export type ProviderBankAccount = {
     /**
      * Mina's stable name for the bank account.
@@ -3294,6 +3319,10 @@ export type ProviderBankAccount = {
      * Null until this process has read it, and when the bank gives no figure in an official currency.
      */
     balance: ProviderBankAccountBalance | null;
+    /**
+     * The bank's balance beside the mapped Mina account's; null while the bank account is not mapped. Mina corrects nothing from it.
+     */
+    balance_comparison: ProviderBalanceComparison | null;
 };
 
 export type ProviderConnection = {
@@ -3871,6 +3900,21 @@ export type RecurringDefinitionSearchItem = {
     child_count?: number;
 };
 
+/**
+ * Where the latest reconciled bank line of the same merchant went, or of the same bank description when this line has no merchant. Nothing applies it but a person or an agent.
+ */
+export type TransactionCategorySuggestion = {
+    /**
+     * The counterparty account of that transaction.
+     */
+    account_id: number;
+    category_id: number;
+    /**
+     * The transaction that the suggestion is based on.
+     */
+    transaction_id: number;
+};
+
 export type Transaction = {
     /**
      * Durable positive identifier, or a response-local negative row identity for a future recurring projection.
@@ -3912,6 +3956,7 @@ export type Transaction = {
      */
     updated_at: string;
     tombstoned_at?: string | null;
+    category_suggestion?: TransactionCategorySuggestion;
     records: Array<JournalRecord>;
 };
 
@@ -9528,7 +9573,7 @@ export type ListTransactionsData = {
          */
         anchor_date?: string;
         /**
-         * Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:"%lisbon%"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
+         * Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, `record`, and `bank_line`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:"%lisbon%"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, shape=`spend|refund|income|clawback|adjustment|exchange|transfer`, and bank_line=`unreconciled|reconciled`, which matches an imported bank line by its reconciliation status; `bank_line:unreconciled AND lifecycle:active` lists the bank lines that wait for review. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
          */
         filter?: string;
         /**
@@ -9547,6 +9592,10 @@ export type ListTransactionsData = {
          * Case-insensitive search over active journal records. Contains-match fields are record memo, counterparty account name, account FQN, category FQN, tag FQN, member name, and account external_id. Record currency matches by exact case-insensitive code equality. Account external_system is intentionally excluded to avoid broad system-label matches.
          */
         search?: string;
+        /**
+         * Add `category_suggestion` to each plain import on the page, which is an active transaction of one bank line and one `system:suspense` record.
+         */
+        suggest_categories?: boolean;
     };
     url: '/api/transactions';
 };

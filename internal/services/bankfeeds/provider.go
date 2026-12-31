@@ -219,6 +219,35 @@ type BankAccount struct {
 	Suggested *MinaAccount
 	// Balance is nil until a refresh reads it, and when the bank gives no figure.
 	Balance *Balance
+	// Comparison is set by the service for a mapped bank account, because only it can read Mina's balances.
+	Comparison *BalanceComparison
+}
+
+// ComparisonState says how the bank's balance stands to Mina's.
+type ComparisonState string
+
+const (
+	// ComparisonMatches means that the bank's figure is Mina's posted balance or its balance with pending records.
+	ComparisonMatches ComparisonState = "matches"
+	// ComparisonDiffers means that it is neither.
+	ComparisonDiffers ComparisonState = "differs"
+	// ComparisonNotCompared means that there is no figure to compare, or that Mina's books lack what the last load should have brought.
+	ComparisonNotCompared ComparisonState = "not_compared"
+)
+
+// BalanceComparison sets the bank's balance beside the Mina account's in the bank's currency.
+type BalanceComparison struct {
+	State ComparisonState
+	// Mina is nil while nothing is compared.
+	Mina *MinaBalances
+}
+
+// MinaBalances is what Mina has for a compared bank account.
+type MinaBalances struct {
+	Posted      values.Decimal
+	WithPending values.Decimal
+	// Difference is the bank's balance minus Mina's posted balance; it is zero when they match.
+	Difference values.Decimal
 }
 
 // MappingState says what Mina does with a bank account.

@@ -191,3 +191,42 @@ WHERE transaction_id = ? AND tombstoned_at = ?`, transactionID, timestampArg(del
 		return touchTransactionsByIDs(ctx, tx, s.db, []int64{transactionID})
 	})
 }
+
+// LatestReconciledAlike finds the newest other transaction with a reconciled bank line that looks like each transaction's own.
+func (s *TransactionStore) LatestReconciledAlike(ctx context.Context, transactionIDs []int64) (latest map[int64]int64, err error) {
+	rows, err := s.db.query().QueryContext(ctx, `SELECT own.transaction_id, last(tx.transaction_id ORDER BY tx.initiated_date, tx.transaction_id)
+FROM `+s.db.accountingName("journal_record")+` own
+JOIN `+s.db.accountingName("import_details")+` said ON said.record_id = own.record_id
+JOIN `+s.db.accountingName("import_details")+` details
+  ON CASE WHEN said.merchant_name IS NULL THEN details.description = said.description ELSE details.merchant_name = said.merchant_name END
+JOIN `+s.db.accountingName("journal_record")+` jr ON jr.record_id = details.record_id
+JOIN `+s.db.accountingName("transaction")+` tx ON tx.transaction_id = jr.transaction_id
+WHERE own.transaction_id IN (`+placeholders(len(transactionIDs))+`)
+  AND own.tombstoned_at IS NULL
+  AND jr.tombstoned_at IS NULL
+  AND jr.transaction_id <> own.transaction_id
+  AND jr.reconciliation_status = CAST('RECONCILED' AS `+s.db.accountingName("reconciliation_status")+`)
+  AND tx.lifecycle_status = CAST('ACTIVE' AS `+s.db.accountingName("transaction_lifecycle_status")+`)
+GROUP BY own.transaction_id`, int64Args(transactionIDs)...)
+	if err != nil {
+		return nil, fmt.Errorf("find bank lines alike: %w", err)
+	}
+	defer func() {
+		if closeErr := rows.Close(); err == nil && closeErr != nil {
+			latest, err = nil, fmt.Errorf("close rows of bank lines alike: %w", closeErr)
+		}
+	}()
+	latest = map[int64]int64{}
+	for rows.Next() {
+		var transactionID, alikeID int64
+		if err := rows.Scan(&transactionID, &alikeID); err != nil {
+			return nil, fmt.Errorf("scan bank line alike: %w", err)
+		}
+		latest[transactionID] = alikeID
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate bank lines alike: %w", err)
+	}
+
+	return latest, nil
+}
