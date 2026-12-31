@@ -202,7 +202,7 @@ func (h *plaidHousehold) startRepair() httpclient.ProviderSignIn {
 
 // finishRepair scripts everything Plaid answers once the person has signed in again and shares accounts.
 func (h *plaidHousehold) finishRepair(accounts ...apptest.PlaidBankAccount) {
-	h.plaid.AnswerLinkCheck(plaidLinkToken, apptest.PlaidLinkSessions(apptest.PlaidLinkSession{FinishedAt: "2026-08-14T12:03:00Z"}))
+	h.plaid.AnswerLinkCheck(plaidLinkToken, finishedPlaidVisit(h.bank, accounts))
 	h.plaid.AnswerItem(h.bank, apptest.PlaidItem(""))
 	h.plaid.AnswerAccounts(h.bank, sharedPlaidAccounts(accounts...))
 }

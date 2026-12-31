@@ -12,14 +12,14 @@
 - One Mina account is fed once among the running environment's connections; a mapping that takes it over clears the other one in the same save.
 - A suggestion compares the bank, the account's name, its type, and its last digits, because Plaid gives the same account a new id on every new connection.
 - Connections of the other environment are left out of status and of every request; each save keeps them.
-- A sign-in that names a connection before it is over repairs that one. Plaid documents no result for a finished repair, so a visit that finished without an exit is taken as one; its health is read again in any case.
+- A sign-in that names a connection before it is over repairs that one. Its finished visit carries a public token like any other, which is not exchanged, because the stored access token stays valid.
 - Sign-ins are checked and decided one at a time, so a public token is exchanged once. The exchange outlives the request that asked for it, because a lost answer is a connection only Plaid knows.
 - A sign-in that failed after its exchange was sent stays over and repeats its error, because trying again could make a second connection.
 - Removal at Plaid comes before removal from the file, so a connection that Plaid bills never disappears from Mina.
 - A refresh takes one connection and never retries. Health, consent expiry, balances, and last errors live in the provider's memory and are lost with it; a failure leaves what an earlier refresh read in place, and a read of changes that works clears the last error.
 - A page of changes has a time limit of its own, because 500 lines can take longer than a refresh call may.
 - A refresh or a read that its caller cuts short records nothing about its connection; a call that reaches its own time limit records a failure.
-- Plaid documents no error for a cursor it no longer accepts. `INVALID_FIELD` on a read of changes is taken as that; no other call sends a field that can grow old.
+- Plaid documents no error for a cursor it no longer accepts. `INVALID_FIELD` on a read of changes is taken as that, because Sandbox answers it to every cursor it does not know; no other call sends a field that can grow old.
 - Only the meaning of a Plaid error is kept. An error's text holds Plaid's raw body, so it is neither returned nor logged.
 - The SDK falls back to `PLAID_*` environment variables and Production when a value is missing, so the client is always built with every value.
 - `NewDemo` takes neither keys nor a store, so demo cannot read them.

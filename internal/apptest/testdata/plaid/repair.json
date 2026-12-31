@@ -1,0 +1,1185 @@
+{
+  "connection": {
+    "access_token": "access-token-1",
+    "bank_accounts": [
+      {
+        "account_id": "account-1",
+        "handle": "bank-account-1",
+        "last_digits": "0000",
+        "mapping": {},
+        "name": "Plaid Checking",
+        "subtype": "checking",
+        "type": "depository"
+      },
+      {
+        "account_id": "account-2",
+        "handle": "bank-account-2",
+        "last_digits": "3333",
+        "mapping": {},
+        "name": "Plaid Credit Card",
+        "subtype": "credit card",
+        "type": "credit"
+      },
+      {
+        "account_id": "account-3",
+        "handle": "bank-account-3",
+        "last_digits": "9999",
+        "mapping": {},
+        "name": "Plaid Business Credit Card",
+        "subtype": "credit card",
+        "type": "credit"
+      },
+      {
+        "account_id": "account-4",
+        "handle": "bank-account-4",
+        "last_digits": "1111",
+        "mapping": {},
+        "name": "Plaid Saving",
+        "subtype": "savings",
+        "type": "depository"
+      },
+      {
+        "account_id": "account-5",
+        "handle": "bank-account-5",
+        "last_digits": "2222",
+        "mapping": {},
+        "name": "Plaid CD",
+        "subtype": "cd",
+        "type": "depository"
+      },
+      {
+        "account_id": "account-6",
+        "handle": "bank-account-6",
+        "last_digits": "4444",
+        "mapping": {},
+        "name": "Plaid Money Market",
+        "subtype": "money market",
+        "type": "depository"
+      },
+      {
+        "account_id": "account-7",
+        "handle": "bank-account-7",
+        "last_digits": "5555",
+        "mapping": {},
+        "name": "Plaid IRA",
+        "subtype": "ira",
+        "type": "investment"
+      },
+      {
+        "account_id": "account-8",
+        "handle": "bank-account-8",
+        "last_digits": "6666",
+        "mapping": {},
+        "name": "Plaid 401k",
+        "subtype": "401k",
+        "type": "investment"
+      },
+      {
+        "account_id": "account-9",
+        "handle": "bank-account-9",
+        "last_digits": "7777",
+        "mapping": {},
+        "name": "Plaid Student Loan",
+        "subtype": "student",
+        "type": "loan"
+      },
+      {
+        "account_id": "account-10",
+        "handle": "bank-account-10",
+        "last_digits": "8888",
+        "mapping": {},
+        "name": "Plaid Mortgage",
+        "subtype": "mortgage",
+        "type": "loan"
+      },
+      {
+        "account_id": "account-11",
+        "handle": "bank-account-11",
+        "last_digits": "9001",
+        "mapping": {},
+        "name": "Plaid HSA",
+        "subtype": "hsa",
+        "type": "depository"
+      },
+      {
+        "account_id": "account-12",
+        "handle": "bank-account-12",
+        "last_digits": "9002",
+        "mapping": {},
+        "name": "Plaid Cash Management",
+        "subtype": "cash management",
+        "type": "depository"
+      },
+      {
+        "account_id": "account-13",
+        "handle": "bank-account-13",
+        "last_digits": "9003",
+        "mapping": {},
+        "name": "Plaid Auto Loan",
+        "subtype": "auto",
+        "type": "loan"
+      },
+      {
+        "account_id": "account-14",
+        "handle": "bank-account-14",
+        "last_digits": "9004",
+        "mapping": {},
+        "name": "Plaid Home Equity Line of Credit",
+        "subtype": "home equity",
+        "type": "loan"
+      }
+    ],
+    "environment": "sandbox",
+    "handle": "bank",
+    "institution_id": "ins_109508",
+    "institution_name": "First Platypus Bank",
+    "item_id": "item-1"
+  },
+  "exchanges": [
+    {
+      "answer": {
+        "item": {
+          "available_products": [
+            "assets",
+            "auth",
+            "balance",
+            "cashflow_report",
+            "cra_base_report",
+            "cra_home_lending_voa",
+            "cra_income_complete",
+            "cra_income_insights",
+            "cra_monitoring",
+            "identity",
+            "identity_match",
+            "income_verification",
+            "investments",
+            "investments_auth",
+            "liabilities",
+            "liabilities_report",
+            "protect_linked_bank",
+            "protect_transactions",
+            "recurring_transactions",
+            "signal",
+            "statements",
+            "transactions_refresh",
+            "transfer"
+          ],
+          "billed_products": [
+            "transactions"
+          ],
+          "consent_expiration_time": null,
+          "created_at": "2026-12-31T23:45:29Z",
+          "error": {
+            "display_message": null,
+            "documentation_url": "https://plaid.com/docs/errors/item/#item_login_required",
+            "error_code": "ITEM_LOGIN_REQUIRED",
+            "error_message": "the login details of this item have changed (credentials, MFA, or required user action) and a user login is required to update this information. use Link's update mode to restore the item to a good state",
+            "error_type": "ITEM_ERROR"
+          },
+          "institution_id": "ins_109508",
+          "institution_name": "First Platypus Bank",
+          "item_id": "item-1",
+          "products": [
+            "transactions"
+          ],
+          "update_type": "background",
+          "webhook": ""
+        },
+        "request_id": "request-1",
+        "status": {
+          "last_webhook": null,
+          "transactions": {
+            "last_failed_update": "2026-12-31T23:45:49.651Z",
+            "last_successful_update": "2026-12-31T23:45:35.299Z"
+          }
+        }
+      },
+      "path": "/item/get",
+      "request": {
+        "access_token": "access-token-1"
+      },
+      "status": 200
+    },
+    {
+      "answer": {
+        "expiration": "2027-01-01T00:15:51Z",
+        "hosted_link_url": "https://sign-in.example/address-1",
+        "link_token": "link-token-1",
+        "request_id": "request-2"
+      },
+      "path": "/link/token/create",
+      "request": {
+        "access_token": "access-token-1",
+        "client_name": "Mina",
+        "country_codes": [
+          "US"
+        ],
+        "hosted_link": {
+          "url_lifetime_seconds": 1800
+        },
+        "language": "en",
+        "update": {
+          "account_selection_enabled": true
+        },
+        "user": {
+          "client_user_id": "mina-household"
+        }
+      },
+      "status": 200
+    },
+    {
+      "answer": {
+        "created_at": "2026-12-31T23:45:50Z",
+        "expiration": "2027-01-01T00:15:51Z",
+        "link_sessions": [
+          {
+            "events": [
+              {
+                "event_id": "event-1",
+                "event_metadata": {
+                  "institution_id": "ins_109508",
+                  "institution_name": "First Platypus Bank",
+                  "request_id": "request-3"
+                },
+                "event_name": "HANDOFF",
+                "timestamp": "2026-12-31T23:46:16Z"
+              },
+              {
+                "event_id": "event-2",
+                "event_metadata": {
+                  "request_id": "request-4"
+                },
+                "event_name": "SKIP_SUBMIT_PHONE",
+                "timestamp": "2026-12-31T23:46:15Z"
+              },
+              {
+                "event_id": "event-3",
+                "event_metadata": {
+                  "request_id": "request-4",
+                  "view_name": "SUBMIT_PHONE"
+                },
+                "event_name": "TRANSITION_VIEW",
+                "timestamp": "2026-12-31T23:46:14Z"
+              },
+              {
+                "event_id": "event-4",
+                "event_metadata": {
+                  "institution_id": "ins_109508",
+                  "institution_name": "First Platypus Bank",
+                  "request_id": "request-5",
+                  "view_name": "CONNECTED"
+                },
+                "event_name": "TRANSITION_VIEW",
+                "timestamp": "2026-12-31T23:46:12Z"
+              },
+              {
+                "event_id": "event-5",
+                "event_metadata": {
+                  "institution_id": "ins_109508",
+                  "institution_name": "First Platypus Bank",
+                  "request_id": "request-6",
+                  "view_name": "SELECT_ACCOUNT"
+                },
+                "event_name": "TRANSITION_VIEW",
+                "timestamp": "2026-12-31T23:45:58Z"
+              },
+              {
+                "event_id": "event-6",
+                "event_metadata": {
+                  "institution_id": "ins_109508",
+                  "institution_name": "First Platypus Bank",
+                  "request_id": "request-7"
+                },
+                "event_name": "SUBMIT_CREDENTIALS",
+                "timestamp": "2026-12-31T23:45:56Z"
+              },
+              {
+                "event_id": "event-7",
+                "event_metadata": {
+                  "institution_id": "ins_109508",
+                  "institution_name": "First Platypus Bank",
+                  "request_id": "request-7",
+                  "view_name": "CREDENTIAL"
+                },
+                "event_name": "TRANSITION_VIEW",
+                "timestamp": "2026-12-31T23:45:56Z"
+              },
+              {
+                "event_id": "event-8",
+                "event_metadata": {
+                  "request_id": "request-8",
+                  "view_name": "SUBMIT_PHONE"
+                },
+                "event_name": "TRANSITION_VIEW",
+                "timestamp": "2026-12-31T23:45:55Z"
+              },
+              {
+                "event_id": "event-9",
+                "event_metadata": {
+                  "request_id": "request-8"
+                },
+                "event_name": "SKIP_SUBMIT_PHONE",
+                "timestamp": "2026-12-31T23:45:55Z"
+              },
+              {
+                "event_id": "event-10",
+                "event_metadata": {
+                  "request_id": "request-8",
+                  "view_name": "CONSENT"
+                },
+                "event_name": "OPEN",
+                "timestamp": "2026-12-31T23:45:55Z"
+              },
+              {
+                "event_id": "event-11",
+                "event_metadata": {
+                  "request_id": "request-8",
+                  "view_name": "CONSENT"
+                },
+                "event_name": "TRANSITION_VIEW",
+                "timestamp": "2026-12-31T23:45:55Z"
+              }
+            ],
+            "finished_at": "2026-12-31T23:46:15.293232344Z",
+            "link_session_id": "link-session-1",
+            "results": {
+              "bank_income_results": [],
+              "cra_item_add_results": [],
+              "cra_report_results": null,
+              "cra_update_results": [],
+              "document_income_results": null,
+              "item_add_results": [
+                {
+                  "accounts": [
+                    {
+                      "class_type": null,
+                      "id": "account-1",
+                      "mask": "0000",
+                      "name": "Plaid Checking",
+                      "subtype": "checking",
+                      "type": "depository",
+                      "verification_status": null
+                    },
+                    {
+                      "class_type": null,
+                      "id": "account-4",
+                      "mask": "1111",
+                      "name": "Plaid Saving",
+                      "subtype": "savings",
+                      "type": "depository",
+                      "verification_status": null
+                    },
+                    {
+                      "class_type": null,
+                      "id": "account-5",
+                      "mask": "2222",
+                      "name": "Plaid CD",
+                      "subtype": "cd",
+                      "type": "depository",
+                      "verification_status": null
+                    },
+                    {
+                      "class_type": null,
+                      "id": "account-2",
+                      "mask": "3333",
+                      "name": "Plaid Credit Card",
+                      "subtype": "credit card",
+                      "type": "credit",
+                      "verification_status": null
+                    },
+                    {
+                      "class_type": null,
+                      "id": "account-6",
+                      "mask": "4444",
+                      "name": "Plaid Money Market",
+                      "subtype": "money market",
+                      "type": "depository",
+                      "verification_status": null
+                    },
+                    {
+                      "class_type": null,
+                      "id": "account-7",
+                      "mask": "5555",
+                      "name": "Plaid IRA",
+                      "subtype": "ira",
+                      "type": "investment",
+                      "verification_status": null
+                    },
+                    {
+                      "class_type": null,
+                      "id": "account-8",
+                      "mask": "6666",
+                      "name": "Plaid 401k",
+                      "subtype": "401k",
+                      "type": "investment",
+                      "verification_status": null
+                    },
+                    {
+                      "class_type": null,
+                      "id": "account-9",
+                      "mask": "7777",
+                      "name": "Plaid Student Loan",
+                      "subtype": "student",
+                      "type": "loan",
+                      "verification_status": null
+                    },
+                    {
+                      "class_type": null,
+                      "id": "account-10",
+                      "mask": "8888",
+                      "name": "Plaid Mortgage",
+                      "subtype": "mortgage",
+                      "type": "loan",
+                      "verification_status": null
+                    },
+                    {
+                      "class_type": null,
+                      "id": "account-11",
+                      "mask": "9001",
+                      "name": "Plaid HSA",
+                      "subtype": "hsa",
+                      "type": "depository",
+                      "verification_status": null
+                    },
+                    {
+                      "class_type": null,
+                      "id": "account-12",
+                      "mask": "9002",
+                      "name": "Plaid Cash Management",
+                      "subtype": "cash management",
+                      "type": "depository",
+                      "verification_status": null
+                    },
+                    {
+                      "class_type": null,
+                      "id": "account-13",
+                      "mask": "9003",
+                      "name": "Plaid Auto Loan",
+                      "subtype": "auto",
+                      "type": "loan",
+                      "verification_status": null
+                    },
+                    {
+                      "class_type": null,
+                      "id": "account-14",
+                      "mask": "9004",
+                      "name": "Plaid Home Equity Line of Credit",
+                      "subtype": "home equity",
+                      "type": "loan",
+                      "verification_status": null
+                    },
+                    {
+                      "class_type": null,
+                      "id": "account-3",
+                      "mask": "9999",
+                      "name": "Plaid Business Credit Card",
+                      "subtype": "credit card",
+                      "type": "credit",
+                      "verification_status": null
+                    }
+                  ],
+                  "institution": {
+                    "institution_id": "ins_109508",
+                    "name": "First Platypus Bank"
+                  },
+                  "public_token": "public-token-1"
+                }
+              ],
+              "payroll_income_results": []
+            },
+            "started_at": "2026-12-31T23:45:54.703717654Z"
+          }
+        ],
+        "link_token": "link-token-1",
+        "metadata": {
+          "client_name": "Mina",
+          "country_codes": [
+            "US"
+          ],
+          "initial_products": [],
+          "language": "en",
+          "redirect_uri": null,
+          "webhook": null
+        },
+        "request_id": "request-9"
+      },
+      "path": "/link/token/get",
+      "request": {
+        "link_token": "link-token-1"
+      },
+      "status": 200
+    },
+    {
+      "answer": {
+        "accounts": [
+          {
+            "account_id": "account-1",
+            "apy": 0,
+            "balances": {
+              "available": 100,
+              "current": 110,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "0000",
+            "name": "Plaid Checking",
+            "official_name": "Plaid Gold Standard 0% Interest Checking",
+            "subtype": "checking",
+            "type": "depository"
+          },
+          {
+            "account_id": "account-4",
+            "apy": 0.1,
+            "balances": {
+              "available": 200,
+              "current": 210,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "1111",
+            "name": "Plaid Saving",
+            "official_name": "Plaid Silver Standard 0.1% Interest Saving",
+            "subtype": "savings",
+            "type": "depository"
+          },
+          {
+            "account_id": "account-5",
+            "apy": 0.2,
+            "balances": {
+              "available": null,
+              "current": 1000,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "mask": "2222",
+            "name": "Plaid CD",
+            "official_name": "Plaid Bronze Standard 0.2% Interest CD",
+            "subtype": "cd",
+            "type": "depository"
+          },
+          {
+            "account_id": "account-2",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 410,
+              "iso_currency_code": "USD",
+              "limit": 2000,
+              "unofficial_currency_code": null
+            },
+            "mask": "3333",
+            "name": "Plaid Credit Card",
+            "official_name": "Plaid Diamond 12.5% APR Interest Credit Card",
+            "subtype": "credit card",
+            "type": "credit"
+          },
+          {
+            "account_id": "account-6",
+            "apy": 1.85,
+            "balances": {
+              "available": 43200,
+              "current": 43200,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "mask": "4444",
+            "name": "Plaid Money Market",
+            "official_name": "Plaid Platinum Standard 1.85% Interest Money Market",
+            "subtype": "money market",
+            "type": "depository"
+          },
+          {
+            "account_id": "account-7",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 320.76,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "mask": "5555",
+            "name": "Plaid IRA",
+            "official_name": null,
+            "subtype": "ira",
+            "type": "investment"
+          },
+          {
+            "account_id": "account-8",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 23631.9805,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "mask": "6666",
+            "name": "Plaid 401k",
+            "official_name": null,
+            "subtype": "401k",
+            "type": "investment"
+          },
+          {
+            "account_id": "account-9",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 65262,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "7777",
+            "name": "Plaid Student Loan",
+            "official_name": null,
+            "subtype": "student",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-10",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 56302.06,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "mask": "8888",
+            "name": "Plaid Mortgage",
+            "official_name": null,
+            "subtype": "mortgage",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-11",
+            "apy": null,
+            "balances": {
+              "available": 6009,
+              "current": 6009,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "mask": "9001",
+            "name": "Plaid HSA",
+            "official_name": "Plaid Cares Health Savings Account",
+            "subtype": "hsa",
+            "type": "depository"
+          },
+          {
+            "account_id": "account-12",
+            "apy": null,
+            "balances": {
+              "available": 12060,
+              "current": 12060,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "mask": "9002",
+            "name": "Plaid Cash Management",
+            "official_name": "Plaid Growth Cash Management",
+            "subtype": "cash management",
+            "type": "depository"
+          },
+          {
+            "account_id": "account-13",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 23211.33,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "mask": "9003",
+            "name": "Plaid Auto Loan",
+            "official_name": null,
+            "subtype": "auto",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-14",
+            "apy": null,
+            "balances": {
+              "available": 47647.5,
+              "current": 13500.5,
+              "iso_currency_code": "USD",
+              "limit": 61148,
+              "unofficial_currency_code": null
+            },
+            "mask": "9004",
+            "name": "Plaid Home Equity Line of Credit",
+            "official_name": null,
+            "subtype": "home equity",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-3",
+            "apy": null,
+            "balances": {
+              "available": 4980,
+              "current": 5020,
+              "iso_currency_code": "USD",
+              "limit": 10000,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "business",
+            "mask": "9999",
+            "name": "Plaid Business Credit Card",
+            "official_name": "Plaid Platinum Small Business Credit Card",
+            "subtype": "credit card",
+            "type": "credit"
+          }
+        ],
+        "item": {
+          "available_products": [
+            "assets",
+            "auth",
+            "balance",
+            "cashflow_report",
+            "cra_base_report",
+            "cra_home_lending_voa",
+            "cra_income_complete",
+            "cra_income_insights",
+            "cra_monitoring",
+            "identity",
+            "identity_match",
+            "income_verification",
+            "investments",
+            "investments_auth",
+            "liabilities",
+            "liabilities_report",
+            "protect_linked_bank",
+            "protect_transactions",
+            "recurring_transactions",
+            "signal",
+            "statements",
+            "transactions_refresh",
+            "transfer"
+          ],
+          "billed_products": [
+            "transactions"
+          ],
+          "consent_expiration_time": null,
+          "consented_products": [
+            "assets",
+            "cashflow_report",
+            "cra_income_complete",
+            "identity",
+            "identity_match",
+            "income_verification",
+            "international_base_report",
+            "international_income_insights",
+            "protect_transactions",
+            "signal",
+            "transactions"
+          ],
+          "error": null,
+          "institution_id": "ins_109508",
+          "institution_name": "First Platypus Bank",
+          "item_id": "item-1",
+          "products": [
+            "transactions"
+          ],
+          "update_type": "background",
+          "webhook": ""
+        },
+        "request_id": "request-10"
+      },
+      "path": "/accounts/get",
+      "request": {
+        "access_token": "access-token-1"
+      },
+      "status": 200
+    },
+    {
+      "answer": {
+        "item": {
+          "available_products": [
+            "assets",
+            "auth",
+            "balance",
+            "cashflow_report",
+            "cra_base_report",
+            "cra_home_lending_voa",
+            "cra_income_complete",
+            "cra_income_insights",
+            "cra_monitoring",
+            "identity",
+            "identity_match",
+            "income_verification",
+            "investments",
+            "investments_auth",
+            "liabilities",
+            "liabilities_report",
+            "protect_linked_bank",
+            "protect_transactions",
+            "recurring_transactions",
+            "signal",
+            "statements",
+            "transactions_refresh",
+            "transfer"
+          ],
+          "billed_products": [
+            "transactions"
+          ],
+          "consent_expiration_time": null,
+          "consented_data_scopes": [
+            "transactions",
+            "account_balance_info",
+            "contact_info"
+          ],
+          "consented_products": [
+            "assets",
+            "cashflow_report",
+            "cra_income_complete",
+            "identity",
+            "identity_match",
+            "income_verification",
+            "international_base_report",
+            "international_income_insights",
+            "protect_transactions",
+            "signal",
+            "transactions"
+          ],
+          "consented_use_cases": [
+            "invest your money",
+            "pay down debt"
+          ],
+          "created_at": "2026-12-31T23:45:29Z",
+          "error": null,
+          "institution_id": "ins_109508",
+          "institution_name": "First Platypus Bank",
+          "item_id": "item-1",
+          "products": [
+            "transactions"
+          ],
+          "update_type": "background",
+          "webhook": ""
+        },
+        "request_id": "request-11",
+        "status": {
+          "last_webhook": null,
+          "transactions": {
+            "last_failed_update": "2026-12-31T23:45:49.651Z",
+            "last_successful_update": "2026-12-31T23:45:35.299Z"
+          }
+        }
+      },
+      "path": "/item/get",
+      "request": {
+        "access_token": "access-token-1"
+      },
+      "status": 200
+    },
+    {
+      "answer": {
+        "accounts": [
+          {
+            "account_id": "account-1",
+            "apy": 0,
+            "balances": {
+              "available": 100,
+              "current": 110,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "0000",
+            "name": "Plaid Checking",
+            "official_name": "Plaid Gold Standard 0% Interest Checking",
+            "subtype": "checking",
+            "type": "depository"
+          },
+          {
+            "account_id": "account-4",
+            "apy": 0.1,
+            "balances": {
+              "available": 200,
+              "current": 210,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "1111",
+            "name": "Plaid Saving",
+            "official_name": "Plaid Silver Standard 0.1% Interest Saving",
+            "subtype": "savings",
+            "type": "depository"
+          },
+          {
+            "account_id": "account-5",
+            "apy": 0.2,
+            "balances": {
+              "available": null,
+              "current": 1000,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "mask": "2222",
+            "name": "Plaid CD",
+            "official_name": "Plaid Bronze Standard 0.2% Interest CD",
+            "subtype": "cd",
+            "type": "depository"
+          },
+          {
+            "account_id": "account-2",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 410,
+              "iso_currency_code": "USD",
+              "limit": 2000,
+              "unofficial_currency_code": null
+            },
+            "mask": "3333",
+            "name": "Plaid Credit Card",
+            "official_name": "Plaid Diamond 12.5% APR Interest Credit Card",
+            "subtype": "credit card",
+            "type": "credit"
+          },
+          {
+            "account_id": "account-6",
+            "apy": 1.85,
+            "balances": {
+              "available": 43200,
+              "current": 43200,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "mask": "4444",
+            "name": "Plaid Money Market",
+            "official_name": "Plaid Platinum Standard 1.85% Interest Money Market",
+            "subtype": "money market",
+            "type": "depository"
+          },
+          {
+            "account_id": "account-7",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 320.76,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "mask": "5555",
+            "name": "Plaid IRA",
+            "official_name": null,
+            "subtype": "ira",
+            "type": "investment"
+          },
+          {
+            "account_id": "account-8",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 23631.9805,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "mask": "6666",
+            "name": "Plaid 401k",
+            "official_name": null,
+            "subtype": "401k",
+            "type": "investment"
+          },
+          {
+            "account_id": "account-9",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 65262,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "7777",
+            "name": "Plaid Student Loan",
+            "official_name": null,
+            "subtype": "student",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-10",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 56302.06,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "mask": "8888",
+            "name": "Plaid Mortgage",
+            "official_name": null,
+            "subtype": "mortgage",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-11",
+            "apy": null,
+            "balances": {
+              "available": 6009,
+              "current": 6009,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "mask": "9001",
+            "name": "Plaid HSA",
+            "official_name": "Plaid Cares Health Savings Account",
+            "subtype": "hsa",
+            "type": "depository"
+          },
+          {
+            "account_id": "account-12",
+            "apy": null,
+            "balances": {
+              "available": 12060,
+              "current": 12060,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "mask": "9002",
+            "name": "Plaid Cash Management",
+            "official_name": "Plaid Growth Cash Management",
+            "subtype": "cash management",
+            "type": "depository"
+          },
+          {
+            "account_id": "account-13",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 23211.33,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "mask": "9003",
+            "name": "Plaid Auto Loan",
+            "official_name": null,
+            "subtype": "auto",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-14",
+            "apy": null,
+            "balances": {
+              "available": 47647.5,
+              "current": 13500.5,
+              "iso_currency_code": "USD",
+              "limit": 61148,
+              "unofficial_currency_code": null
+            },
+            "mask": "9004",
+            "name": "Plaid Home Equity Line of Credit",
+            "official_name": null,
+            "subtype": "home equity",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-3",
+            "apy": null,
+            "balances": {
+              "available": 4980,
+              "current": 5020,
+              "iso_currency_code": "USD",
+              "limit": 10000,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "business",
+            "mask": "9999",
+            "name": "Plaid Business Credit Card",
+            "official_name": "Plaid Platinum Small Business Credit Card",
+            "subtype": "credit card",
+            "type": "credit"
+          }
+        ],
+        "item": {
+          "available_products": [
+            "assets",
+            "auth",
+            "balance",
+            "cashflow_report",
+            "cra_base_report",
+            "cra_home_lending_voa",
+            "cra_income_complete",
+            "cra_income_insights",
+            "cra_monitoring",
+            "identity",
+            "identity_match",
+            "income_verification",
+            "investments",
+            "investments_auth",
+            "liabilities",
+            "liabilities_report",
+            "protect_linked_bank",
+            "protect_transactions",
+            "recurring_transactions",
+            "signal",
+            "statements",
+            "transactions_refresh",
+            "transfer"
+          ],
+          "billed_products": [
+            "transactions"
+          ],
+          "consent_expiration_time": null,
+          "consented_products": [
+            "assets",
+            "cashflow_report",
+            "cra_income_complete",
+            "identity",
+            "identity_match",
+            "income_verification",
+            "international_base_report",
+            "international_income_insights",
+            "protect_transactions",
+            "signal",
+            "transactions"
+          ],
+          "error": null,
+          "institution_id": "ins_109508",
+          "institution_name": "First Platypus Bank",
+          "item_id": "item-1",
+          "products": [
+            "transactions"
+          ],
+          "update_type": "background",
+          "webhook": ""
+        },
+        "request_id": "request-12"
+      },
+      "path": "/accounts/get",
+      "request": {
+        "access_token": "access-token-1"
+      },
+      "status": 200
+    }
+  ],
+  "note": {
+    "bank": "First Platypus Bank, ins_109508",
+    "recorded_at": "2026-12-31T23:45:29Z",
+    "sdk": "Plaid Go v52.0.0",
+    "test_user": "user_good"
+  }
+}

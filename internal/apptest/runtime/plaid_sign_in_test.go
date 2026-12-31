@@ -369,15 +369,20 @@ func startPlaidSignIn(t *testing.T, client *apptest.Client, plaid *apptest.FakeP
 
 // finishPlaidSignIn scripts everything Plaid answers once the person has signed in at bank.
 func finishPlaidSignIn(plaid *apptest.FakePlaid, bank apptest.PlaidConnection) {
-	plaid.AnswerLinkCheck(plaidLinkToken, apptest.PlaidLinkSessions(apptest.PlaidLinkSession{
-		FinishedAt: "2026-08-14T12:03:00Z",
-		Result: &apptest.PlaidLinkResult{
-			PublicToken: plaidPublicToken, InstitutionID: bank.InstitutionID, InstitutionName: bank.InstitutionName, Accounts: bank.BankAccounts,
-		},
-	}))
+	plaid.AnswerLinkCheck(plaidLinkToken, finishedPlaidVisit(bank, bank.BankAccounts))
 	plaid.AnswerExchange(plaidPublicToken, apptest.PlaidAccessToken(bank.AccessToken, bank.ItemID))
 	plaid.AnswerItem(bank, apptest.PlaidItem(""))
 	plaid.AnswerAccounts(bank, sharedPlaidAccounts(bank.BankAccounts...))
+}
+
+// finishedPlaidVisit is the end of a sign-in at bank, whether it connects or repairs.
+func finishedPlaidVisit(bank apptest.PlaidConnection, shared []apptest.PlaidBankAccount) apptest.PlaidAnswer {
+	return apptest.PlaidLinkSessions(apptest.PlaidLinkSession{
+		FinishedAt: "2026-08-14T12:03:00Z",
+		Result: &apptest.PlaidLinkResult{
+			PublicToken: plaidPublicToken, InstitutionID: bank.InstitutionID, InstitutionName: bank.InstitutionName, Accounts: shared,
+		},
+	})
 }
 
 // sharedPlaidAccounts answers /accounts/get with the bank accounts that a person shares.

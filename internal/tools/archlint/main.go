@@ -160,9 +160,10 @@ func lint(root string) ([]issue, error) {
 
 func loadTypedAppTests(root string) (map[string]typedTestFile, error) {
 	loaded, err := packages.Load(&packages.Config{
-		Dir:   root,
-		Mode:  packages.LoadSyntax,
-		Tests: true,
+		Dir:        root,
+		Mode:       packages.LoadSyntax,
+		Tests:      true,
+		BuildFlags: []string{"-tags=plaidrecord"},
 	}, "./internal/apptest/runtime")
 	if err != nil {
 		return nil, fmt.Errorf("load app tests: %w", err)

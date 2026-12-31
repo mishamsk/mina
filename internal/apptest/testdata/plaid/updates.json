@@ -1,0 +1,3453 @@
+{
+  "connection": {
+    "access_token": "access-token-1",
+    "bank_accounts": [
+      {
+        "account_id": "account-1",
+        "handle": "bank-account-1",
+        "last_digits": "1000",
+        "mapping": {},
+        "name": "Checking",
+        "subtype": "checking",
+        "type": "depository"
+      },
+      {
+        "account_id": "account-2",
+        "handle": "bank-account-2",
+        "last_digits": "2000",
+        "mapping": {},
+        "name": "Credit card",
+        "subtype": "credit card",
+        "type": "credit"
+      },
+      {
+        "account_id": "account-3",
+        "handle": "bank-account-3",
+        "last_digits": "3000",
+        "mapping": {},
+        "name": "Mortgage loan",
+        "subtype": "mortgage",
+        "type": "loan"
+      },
+      {
+        "account_id": "account-4",
+        "handle": "bank-account-4",
+        "last_digits": "4000",
+        "mapping": {},
+        "name": "Student loan",
+        "subtype": "student",
+        "type": "loan"
+      },
+      {
+        "account_id": "account-5",
+        "handle": "bank-account-5",
+        "last_digits": "5000",
+        "mapping": {},
+        "name": "Auto loan",
+        "subtype": "auto",
+        "type": "loan"
+      },
+      {
+        "account_id": "account-6",
+        "handle": "bank-account-6",
+        "last_digits": "6000",
+        "mapping": {},
+        "name": "Consumer loan",
+        "subtype": "consumer",
+        "type": "loan"
+      },
+      {
+        "account_id": "account-7",
+        "handle": "bank-account-7",
+        "last_digits": "7000",
+        "mapping": {},
+        "name": "Line of credit loan",
+        "subtype": "line of credit",
+        "type": "loan"
+      }
+    ],
+    "environment": "sandbox",
+    "handle": "bank",
+    "institution_id": "ins_109508",
+    "institution_name": "First Platypus Bank",
+    "item_id": "item-1"
+  },
+  "exchanges": [
+    {
+      "answer": {
+        "item": {
+          "available_products": [
+            "assets",
+            "auth",
+            "balance",
+            "cashflow_report",
+            "cra_base_report",
+            "cra_home_lending_voa",
+            "cra_income_complete",
+            "cra_income_insights",
+            "cra_monitoring",
+            "identity",
+            "identity_match",
+            "income_verification",
+            "investments",
+            "investments_auth",
+            "liabilities",
+            "liabilities_report",
+            "protect_linked_bank",
+            "protect_transactions",
+            "recurring_transactions",
+            "signal",
+            "statements",
+            "transactions_refresh",
+            "transfer"
+          ],
+          "billed_products": [
+            "transactions"
+          ],
+          "consent_expiration_time": null,
+          "created_at": "2026-12-31T23:38:09Z",
+          "error": null,
+          "institution_id": "ins_109508",
+          "institution_name": "First Platypus Bank",
+          "item_id": "item-1",
+          "products": [
+            "transactions"
+          ],
+          "update_type": "background",
+          "webhook": ""
+        },
+        "request_id": "request-1",
+        "status": {
+          "last_webhook": null,
+          "transactions": {
+            "last_failed_update": null,
+            "last_successful_update": "2026-12-31T23:38:13.099Z"
+          }
+        }
+      },
+      "path": "/item/get",
+      "request": {
+        "access_token": "access-token-1"
+      },
+      "status": 200
+    },
+    {
+      "answer": {
+        "accounts": [
+          {
+            "account_id": "account-1",
+            "apy": null,
+            "balances": {
+              "available": 442,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "1000",
+            "name": "Checking",
+            "official_name": "Plaid checking",
+            "subtype": "checking",
+            "type": "depository"
+          },
+          {
+            "account_id": "account-2",
+            "apy": null,
+            "balances": {
+              "available": 9883.01,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": 10400,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "2000",
+            "name": "Credit card",
+            "official_name": "Plaid credit card",
+            "subtype": "credit card",
+            "type": "credit"
+          },
+          {
+            "account_id": "account-3",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "3000",
+            "name": "Mortgage loan",
+            "official_name": "Plaid mortgage",
+            "subtype": "mortgage",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-4",
+            "apy": null,
+            "balances": {
+              "available": 25000,
+              "current": 25000,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "4000",
+            "name": "Student loan",
+            "official_name": "Plaid student",
+            "subtype": "student",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-5",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "5000",
+            "name": "Auto loan",
+            "official_name": "Plaid auto",
+            "subtype": "auto",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-6",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "6000",
+            "name": "Consumer loan",
+            "official_name": "Plaid consumer",
+            "subtype": "consumer",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-7",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "7000",
+            "name": "Line of credit loan",
+            "official_name": "Plaid line of credit",
+            "subtype": "line of credit",
+            "type": "loan"
+          }
+        ],
+        "item": {
+          "available_products": [
+            "assets",
+            "auth",
+            "balance",
+            "cashflow_report",
+            "cra_base_report",
+            "cra_home_lending_voa",
+            "cra_income_complete",
+            "cra_income_insights",
+            "cra_monitoring",
+            "identity",
+            "identity_match",
+            "income_verification",
+            "investments",
+            "investments_auth",
+            "liabilities",
+            "liabilities_report",
+            "protect_linked_bank",
+            "protect_transactions",
+            "recurring_transactions",
+            "signal",
+            "statements",
+            "transactions_refresh",
+            "transfer"
+          ],
+          "billed_products": [
+            "transactions"
+          ],
+          "consent_expiration_time": null,
+          "error": null,
+          "institution_id": "ins_109508",
+          "institution_name": "First Platypus Bank",
+          "item_id": "item-1",
+          "products": [
+            "transactions"
+          ],
+          "update_type": "background",
+          "webhook": ""
+        },
+        "request_id": "request-2"
+      },
+      "path": "/accounts/get",
+      "request": {
+        "access_token": "access-token-1"
+      },
+      "status": 200
+    },
+    {
+      "answer": {
+        "accounts": [
+          {
+            "account_id": "account-1",
+            "apy": null,
+            "balances": {
+              "available": 442,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "1000",
+            "name": "Checking",
+            "official_name": "Plaid checking",
+            "subtype": "checking",
+            "type": "depository"
+          },
+          {
+            "account_id": "account-2",
+            "apy": null,
+            "balances": {
+              "available": 9883.01,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": 10400,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "2000",
+            "name": "Credit card",
+            "official_name": "Plaid credit card",
+            "subtype": "credit card",
+            "type": "credit"
+          },
+          {
+            "account_id": "account-3",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "3000",
+            "name": "Mortgage loan",
+            "official_name": "Plaid mortgage",
+            "subtype": "mortgage",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-4",
+            "apy": null,
+            "balances": {
+              "available": 25000,
+              "current": 25000,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "4000",
+            "name": "Student loan",
+            "official_name": "Plaid student",
+            "subtype": "student",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-5",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "5000",
+            "name": "Auto loan",
+            "official_name": "Plaid auto",
+            "subtype": "auto",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-6",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "6000",
+            "name": "Consumer loan",
+            "official_name": "Plaid consumer",
+            "subtype": "consumer",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-7",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "7000",
+            "name": "Line of credit loan",
+            "official_name": "Plaid line of credit",
+            "subtype": "line of credit",
+            "type": "loan"
+          }
+        ],
+        "added": [
+          {
+            "account_id": "account-1",
+            "account_owner": null,
+            "amount": 595.10675,
+            "authorized_date": "2026-12-28",
+            "authorized_datetime": null,
+            "category": [
+              "Shops",
+              "Department Stores"
+            ],
+            "category_id": "category-1",
+            "check_number": null,
+            "counterparties": [
+              {
+                "confidence_level": "VERY_HIGH",
+                "entity_id": "entity-1",
+                "logo_url": "https://plaid-merchant-logos.plaid.com/target_997.png",
+                "name": "Target",
+                "phone_number": null,
+                "type": "merchant",
+                "website": "target.com"
+              }
+            ],
+            "date": "2026-12-29",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": "2500 E Lake St",
+              "city": "Minneapolis",
+              "country": null,
+              "lat": 44.949444,
+              "lon": -93.237152,
+              "postal_code": "55406",
+              "region": "MN",
+              "store_number": "052"
+            },
+            "logo_url": "https://plaid-merchant-logos.plaid.com/target_997.png",
+            "merchant_category_code": null,
+            "merchant_entity_id": "entity-1",
+            "merchant_name": "Target",
+            "name": "INTERAC PURCHASE - 67200 TARGET #052",
+            "original_description": "INTERAC PURCHASE - 67200 TARGET #052",
+            "payment_channel": "in store",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "GENERAL_MERCHANDISE_SUPERSTORES",
+              "primary": "GENERAL_MERCHANDISE",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_GENERAL_MERCHANDISE.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-1",
+            "transaction_type": "place",
+            "unofficial_currency_code": null,
+            "website": "target.com"
+          },
+          {
+            "account_id": "account-1",
+            "account_owner": null,
+            "amount": 45.473385,
+            "authorized_date": "2026-12-28",
+            "authorized_datetime": null,
+            "category": [
+              "Food and Drink",
+              "Restaurants",
+              "Coffee Shop"
+            ],
+            "category_id": "category-2",
+            "check_number": null,
+            "counterparties": [
+              {
+                "confidence_level": "VERY_HIGH",
+                "entity_id": "entity-2",
+                "logo_url": "https://plaid-merchant-logos.plaid.com/starbucks_956.png",
+                "name": "Starbucks",
+                "phone_number": null,
+                "type": "merchant",
+                "website": "starbucks.com"
+              }
+            ],
+            "date": "2026-12-29",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": "https://plaid-merchant-logos.plaid.com/starbucks_956.png",
+            "merchant_category_code": null,
+            "merchant_entity_id": "entity-2",
+            "merchant_name": "Starbucks",
+            "name": "Starbucks",
+            "original_description": "WITHDRAWAL DEBIT CARD W D STARBUCKS 7653 ODESSA ON DATE 02/22 7 658-477-8047 04541091 768 CARD 791979 7362",
+            "payment_channel": "in store",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "VERY_HIGH",
+              "detailed": "FOOD_AND_DRINK_COFFEE",
+              "primary": "FOOD_AND_DRINK",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_FOOD_AND_DRINK.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-2",
+            "transaction_type": "place",
+            "unofficial_currency_code": null,
+            "website": "starbucks.com"
+          },
+          {
+            "account_id": "account-1",
+            "account_owner": null,
+            "amount": 162.69058,
+            "authorized_date": "2026-12-29",
+            "authorized_datetime": null,
+            "category": [
+              "Food and Drink",
+              "Restaurants",
+              "Fast Food"
+            ],
+            "category_id": "category-3",
+            "check_number": null,
+            "counterparties": [
+              {
+                "confidence_level": "VERY_HIGH",
+                "entity_id": "entity-3",
+                "logo_url": "https://plaid-merchant-logos.plaid.com/mcdonalds_619.png",
+                "name": "McDonald's",
+                "phone_number": null,
+                "type": "merchant",
+                "website": "mcdonalds.com"
+              }
+            ],
+            "date": "2026-12-30",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": "https://plaid-merchant-logos.plaid.com/mcdonalds_619.png",
+            "merchant_category_code": null,
+            "merchant_entity_id": "entity-3",
+            "merchant_name": "McDonald's",
+            "name": "McDonald's",
+            "original_description": "POS MCDONALD'S 595 983-947-9403 NV ON 453344794 410",
+            "payment_channel": "in store",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "VERY_HIGH",
+              "detailed": "FOOD_AND_DRINK_FAST_FOOD",
+              "primary": "FOOD_AND_DRINK",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_FOOD_AND_DRINK.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-3",
+            "transaction_type": "place",
+            "unofficial_currency_code": null,
+            "website": "mcdonalds.com"
+          },
+          {
+            "account_id": "account-1",
+            "account_owner": null,
+            "amount": -95,
+            "authorized_date": "2026-12-29",
+            "authorized_datetime": null,
+            "category": [
+              "Transfer",
+              "Credit"
+            ],
+            "category_id": "category-4",
+            "check_number": null,
+            "counterparties": [
+              {
+                "confidence_level": "VERY_HIGH",
+                "entity_id": "entity-4",
+                "logo_url": "https://plaid-counterparty-logos.plaid.com/brigit_41.png",
+                "name": "Brigit",
+                "phone_number": null,
+                "type": "financial_institution",
+                "website": "brigit.com"
+              }
+            ],
+            "date": "2026-12-30",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": "New York",
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": "NY",
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": "Brigit",
+            "name": "Brigit XX/XX #406735377 PMNT RCVD Brigit",
+            "original_description": "Brigit XX/XX #406735377 PMNT RCVD Brigit New York NY",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "VERY_HIGH",
+              "detailed": "LOAN_DISBURSEMENTS_CASH_ADVANCES",
+              "primary": "LOAN_DISBURSEMENTS",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_OTHER.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-4",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-1",
+            "account_owner": null,
+            "amount": -810,
+            "authorized_date": "2026-12-30",
+            "authorized_datetime": null,
+            "category": [
+              "Transfer",
+              "Payroll"
+            ],
+            "category_id": "category-5",
+            "check_number": null,
+            "counterparties": [
+              {
+                "confidence_level": "VERY_HIGH",
+                "entity_id": "entity-5",
+                "logo_url": "https://plaid-merchant-logos.plaid.com/sweetgreen_986.png",
+                "name": "Sweetgreen",
+                "phone_number": null,
+                "type": "merchant",
+                "website": "sweetgreen.com"
+              }
+            ],
+            "date": "2026-12-30",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": "https://plaid-merchant-logos.plaid.com/sweetgreen_986.png",
+            "merchant_category_code": null,
+            "merchant_entity_id": "entity-5",
+            "merchant_name": "Sweetgreen",
+            "name": "Sweetgreen inc payroll ppd id",
+            "original_description": "Sweetgreen inc payroll ppd id",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "INCOME_SALARY",
+              "primary": "INCOME",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_INCOME.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-5",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": "sweetgreen.com"
+          },
+          {
+            "account_id": "account-1",
+            "account_owner": null,
+            "amount": 37.474327,
+            "authorized_date": "2026-12-30",
+            "authorized_datetime": null,
+            "category": [
+              "Service",
+              "Financial"
+            ],
+            "category_id": "category-6",
+            "check_number": null,
+            "counterparties": [
+              {
+                "confidence_level": "VERY_HIGH",
+                "entity_id": "entity-6",
+                "logo_url": "https://plaid-counterparty-logos.plaid.com/cleo_54.png",
+                "name": "Cleo",
+                "phone_number": null,
+                "type": "financial_institution",
+                "website": "web.meetcleo.com"
+              }
+            ],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": "Cleo AI",
+            "name": "CHECKCARD 538036 CLEO AI IN MOUNTAIN VIEWCA 172788892 RECURRING",
+            "original_description": "CHECKCARD 538036 CLEO AI IN MOUNTAIN VIEWCA 172788892 RECURRING",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "VERY_HIGH",
+              "detailed": "LOAN_PAYMENTS_CASH_ADVANCES",
+              "primary": "LOAN_PAYMENTS",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_LOAN_PAYMENTS.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-6",
+            "transaction_type": "place",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-1",
+            "account_owner": null,
+            "amount": 58,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Service",
+              "Financial"
+            ],
+            "category_id": "category-6",
+            "check_number": null,
+            "counterparties": [
+              {
+                "confidence_level": "VERY_HIGH",
+                "entity_id": "entity-7",
+                "logo_url": "https://plaid-counterparty-logos.plaid.com/earnin_42.png",
+                "name": "Earnin",
+                "phone_number": null,
+                "type": "financial_institution",
+                "website": "earnin.com"
+              }
+            ],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": "Earnin",
+            "name": "72116609 POS PURCHASE EARNIN RE SC 6 721582259",
+            "original_description": "72116609 POS PURCHASE EARNIN RE 314-685-1848 SC 6 721582259",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "VERY_HIGH",
+              "detailed": "LOAN_PAYMENTS_EWA",
+              "primary": "LOAN_PAYMENTS",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_LOAN_PAYMENTS.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-7",
+            "transaction_type": "place",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-2",
+            "account_owner": null,
+            "amount": 0.99,
+            "authorized_date": "2026-12-28",
+            "authorized_datetime": null,
+            "category": [
+              "Service",
+              "Entertainment"
+            ],
+            "category_id": "category-7",
+            "check_number": null,
+            "counterparties": [
+              {
+                "confidence_level": "VERY_HIGH",
+                "entity_id": "entity-8",
+                "logo_url": "https://plaid-merchant-logos.plaid.com/amazon_prime_video_47.png",
+                "name": "Amazon Prime Video",
+                "phone_number": null,
+                "type": "merchant",
+                "website": "primevideo.com"
+              }
+            ],
+            "date": "2026-12-29",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": "https://plaid-merchant-logos.plaid.com/amazon_prime_video_47.png",
+            "merchant_category_code": null,
+            "merchant_entity_id": "entity-8",
+            "merchant_name": "Amazon Prime Video",
+            "name": "Prime Video Channels",
+            "original_description": "Prime Video Channels",
+            "payment_channel": "in store",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "VERY_HIGH",
+              "detailed": "ENTERTAINMENT_TV_AND_MOVIES",
+              "primary": "ENTERTAINMENT",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_ENTERTAINMENT.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-8",
+            "transaction_type": "place",
+            "unofficial_currency_code": null,
+            "website": "primevideo.com"
+          },
+          {
+            "account_id": "account-2",
+            "account_owner": null,
+            "amount": 16.99,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Shops",
+              "Digital Purchase"
+            ],
+            "category_id": "category-8",
+            "check_number": null,
+            "counterparties": [
+              {
+                "confidence_level": "VERY_HIGH",
+                "entity_id": "entity-9",
+                "logo_url": "https://plaid-merchant-logos.plaid.com/apple_63.png",
+                "name": "Apple",
+                "phone_number": null,
+                "type": "merchant",
+                "website": "apple.com"
+              }
+            ],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": "https://plaid-merchant-logos.plaid.com/apple_63.png",
+            "merchant_category_code": null,
+            "merchant_entity_id": "entity-9",
+            "merchant_name": "Apple",
+            "name": "APPLE.COM/BILL",
+            "original_description": "APPLE.COM/BILL",
+            "payment_channel": "online",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "ENTERTAINMENT_OTHER_ENTERTAINMENT",
+              "primary": "ENTERTAINMENT",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_ENTERTAINMENT.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-9",
+            "transaction_type": "digital",
+            "unofficial_currency_code": null,
+            "website": "apple.com"
+          },
+          {
+            "account_id": "account-3",
+            "account_owner": null,
+            "amount": 47,
+            "authorized_date": "2026-12-28",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Charged"
+            ],
+            "category_id": "category-9",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-29",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest charged",
+            "original_description": "Interest charged",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-10",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-3",
+            "account_owner": null,
+            "amount": 20,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Charged"
+            ],
+            "category_id": "category-9",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest charged",
+            "original_description": "Interest charged",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-11",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-4",
+            "account_owner": null,
+            "amount": 111.47,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Earned"
+            ],
+            "category_id": "category-10",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest",
+            "original_description": "Interest",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-12",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-5",
+            "account_owner": null,
+            "amount": 47,
+            "authorized_date": "2026-12-28",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Charged"
+            ],
+            "category_id": "category-9",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-29",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest charged",
+            "original_description": "Interest charged",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-13",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-5",
+            "account_owner": null,
+            "amount": 20,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Charged"
+            ],
+            "category_id": "category-9",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest charged",
+            "original_description": "Interest charged",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-14",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-6",
+            "account_owner": null,
+            "amount": 47,
+            "authorized_date": "2026-12-28",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Charged"
+            ],
+            "category_id": "category-9",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-29",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest charged",
+            "original_description": "Interest charged",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-15",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-6",
+            "account_owner": null,
+            "amount": 20,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Charged"
+            ],
+            "category_id": "category-9",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest charged",
+            "original_description": "Interest charged",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-16",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-7",
+            "account_owner": null,
+            "amount": 47,
+            "authorized_date": "2026-12-28",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Charged"
+            ],
+            "category_id": "category-9",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-29",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest charged",
+            "original_description": "Interest charged",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-17",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-7",
+            "account_owner": null,
+            "amount": 20,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Charged"
+            ],
+            "category_id": "category-9",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest charged",
+            "original_description": "Interest charged",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-18",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          }
+        ],
+        "has_more": false,
+        "modified": [],
+        "next_cursor": "cursor-1",
+        "removed": [],
+        "request_id": "request-3",
+        "transactions_update_status": "HISTORICAL_UPDATE_COMPLETE"
+      },
+      "path": "/transactions/sync",
+      "request": {
+        "access_token": "access-token-1",
+        "count": 500,
+        "options": {
+          "include_original_description": true
+        }
+      },
+      "status": 200
+    },
+    {
+      "answer": {
+        "item": {
+          "available_products": [
+            "assets",
+            "auth",
+            "balance",
+            "cashflow_report",
+            "cra_base_report",
+            "cra_home_lending_voa",
+            "cra_income_complete",
+            "cra_income_insights",
+            "cra_monitoring",
+            "identity",
+            "identity_match",
+            "income_verification",
+            "investments",
+            "investments_auth",
+            "liabilities",
+            "liabilities_report",
+            "protect_linked_bank",
+            "protect_transactions",
+            "recurring_transactions",
+            "signal",
+            "statements",
+            "transactions_refresh",
+            "transfer"
+          ],
+          "billed_products": [
+            "transactions"
+          ],
+          "consent_expiration_time": null,
+          "created_at": "2026-12-31T23:38:09Z",
+          "error": null,
+          "institution_id": "ins_109508",
+          "institution_name": "First Platypus Bank",
+          "item_id": "item-1",
+          "products": [
+            "transactions"
+          ],
+          "update_type": "background",
+          "webhook": ""
+        },
+        "request_id": "request-4",
+        "status": {
+          "last_webhook": null,
+          "transactions": {
+            "last_failed_update": null,
+            "last_successful_update": "2026-12-31T23:38:31.04Z"
+          }
+        }
+      },
+      "path": "/item/get",
+      "request": {
+        "access_token": "access-token-1"
+      },
+      "status": 200
+    },
+    {
+      "answer": {
+        "accounts": [
+          {
+            "account_id": "account-1",
+            "apy": null,
+            "balances": {
+              "available": 19,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "1000",
+            "name": "Checking",
+            "official_name": "Plaid checking",
+            "subtype": "checking",
+            "type": "depository"
+          },
+          {
+            "account_id": "account-2",
+            "apy": null,
+            "balances": {
+              "available": 11904.34,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": 12700,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "2000",
+            "name": "Credit card",
+            "official_name": "Plaid credit card",
+            "subtype": "credit card",
+            "type": "credit"
+          },
+          {
+            "account_id": "account-3",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "3000",
+            "name": "Mortgage loan",
+            "official_name": "Plaid mortgage",
+            "subtype": "mortgage",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-4",
+            "apy": null,
+            "balances": {
+              "available": 25000,
+              "current": 25000,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "4000",
+            "name": "Student loan",
+            "official_name": "Plaid student",
+            "subtype": "student",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-5",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "5000",
+            "name": "Auto loan",
+            "official_name": "Plaid auto",
+            "subtype": "auto",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-6",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "6000",
+            "name": "Consumer loan",
+            "official_name": "Plaid consumer",
+            "subtype": "consumer",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-7",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "7000",
+            "name": "Line of credit loan",
+            "official_name": "Plaid line of credit",
+            "subtype": "line of credit",
+            "type": "loan"
+          }
+        ],
+        "item": {
+          "available_products": [
+            "assets",
+            "auth",
+            "balance",
+            "cashflow_report",
+            "cra_base_report",
+            "cra_home_lending_voa",
+            "cra_income_complete",
+            "cra_income_insights",
+            "cra_monitoring",
+            "identity",
+            "identity_match",
+            "income_verification",
+            "investments",
+            "investments_auth",
+            "liabilities",
+            "liabilities_report",
+            "protect_linked_bank",
+            "protect_transactions",
+            "recurring_transactions",
+            "signal",
+            "statements",
+            "transactions_refresh",
+            "transfer"
+          ],
+          "billed_products": [
+            "transactions"
+          ],
+          "consent_expiration_time": null,
+          "error": null,
+          "institution_id": "ins_109508",
+          "institution_name": "First Platypus Bank",
+          "item_id": "item-1",
+          "products": [
+            "transactions"
+          ],
+          "update_type": "background",
+          "webhook": ""
+        },
+        "request_id": "request-5"
+      },
+      "path": "/accounts/get",
+      "request": {
+        "access_token": "access-token-1"
+      },
+      "status": 200
+    },
+    {
+      "answer": {
+        "accounts": [
+          {
+            "account_id": "account-1",
+            "apy": null,
+            "balances": {
+              "available": 19,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "1000",
+            "name": "Checking",
+            "official_name": "Plaid checking",
+            "subtype": "checking",
+            "type": "depository"
+          },
+          {
+            "account_id": "account-2",
+            "apy": null,
+            "balances": {
+              "available": 11904.34,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": 12700,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "2000",
+            "name": "Credit card",
+            "official_name": "Plaid credit card",
+            "subtype": "credit card",
+            "type": "credit"
+          },
+          {
+            "account_id": "account-3",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "3000",
+            "name": "Mortgage loan",
+            "official_name": "Plaid mortgage",
+            "subtype": "mortgage",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-5",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "5000",
+            "name": "Auto loan",
+            "official_name": "Plaid auto",
+            "subtype": "auto",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-6",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "6000",
+            "name": "Consumer loan",
+            "official_name": "Plaid consumer",
+            "subtype": "consumer",
+            "type": "loan"
+          },
+          {
+            "account_id": "account-7",
+            "apy": null,
+            "balances": {
+              "available": null,
+              "current": 500,
+              "iso_currency_code": "USD",
+              "limit": null,
+              "unofficial_currency_code": null
+            },
+            "holder_category": "personal",
+            "mask": "7000",
+            "name": "Line of credit loan",
+            "official_name": "Plaid line of credit",
+            "subtype": "line of credit",
+            "type": "loan"
+          }
+        ],
+        "added": [
+          {
+            "account_id": "account-1",
+            "account_owner": null,
+            "amount": 58,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Service",
+              "Financial"
+            ],
+            "category_id": "category-6",
+            "check_number": null,
+            "counterparties": [
+              {
+                "confidence_level": "VERY_HIGH",
+                "entity_id": "entity-7",
+                "logo_url": "https://plaid-counterparty-logos.plaid.com/earnin_42.png",
+                "name": "Earnin",
+                "phone_number": null,
+                "type": "financial_institution",
+                "website": "earnin.com"
+              }
+            ],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": "Earnin",
+            "name": "72116609 POS PURCHASE EARNIN RE SC 6 721582259",
+            "original_description": "72116609 POS PURCHASE EARNIN RE 314-685-1848 SC 6 721582259",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": "transaction-7",
+            "personal_finance_category": {
+              "confidence_level": "VERY_HIGH",
+              "detailed": "LOAN_PAYMENTS_EWA",
+              "primary": "LOAN_PAYMENTS",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_LOAN_PAYMENTS.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-19",
+            "transaction_type": "place",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-1",
+            "account_owner": null,
+            "amount": 75,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Transfer",
+              "Third Party",
+              "PayPal"
+            ],
+            "category_id": "category-11",
+            "check_number": null,
+            "counterparties": [
+              {
+                "confidence_level": "VERY_HIGH",
+                "entity_id": "entity-10",
+                "logo_url": "https://plaid-counterparty-logos.plaid.com/paypal_76.png",
+                "name": "PayPal",
+                "phone_number": null,
+                "type": "payment_app",
+                "website": "paypal.com"
+              }
+            ],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "TRANSFER PAYPAL ADD TO BALANCE INTERNET PAYMENT",
+            "original_description": "TRANSFER PAYPAL ADD TO BALANCE INTERNET PAYMENT",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "LOW",
+              "detailed": "TRANSFER_OUT_TRANSFER_OUT_FROM_APPS",
+              "primary": "TRANSFER_OUT",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_TRANSFER_OUT.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-20",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-1",
+            "account_owner": null,
+            "amount": 304,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Transfer",
+              "Debit"
+            ],
+            "category_id": "category-12",
+            "check_number": null,
+            "counterparties": [
+              {
+                "confidence_level": "VERY_HIGH",
+                "entity_id": "entity-11",
+                "logo_url": "https://plaid-counterparty-logos.plaid.com/cash_app_75.png",
+                "name": "Cash App",
+                "phone_number": null,
+                "type": "payment_app",
+                "website": "cash.app"
+              }
+            ],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "CASH APP TRANSFER",
+            "original_description": "CASH APP TRANSFER",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "TRANSFER_OUT_TRANSFER_OUT_FROM_APPS",
+              "primary": "TRANSFER_OUT",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_TRANSFER_OUT.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-21",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-1",
+            "account_owner": null,
+            "amount": 102,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Transfer",
+              "Debit"
+            ],
+            "category_id": "category-12",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Transfer to Dave",
+            "original_description": "Transfer to Dave",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "LOW",
+              "detailed": "LOAN_PAYMENTS_CASH_ADVANCES",
+              "primary": "LOAN_PAYMENTS",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_LOAN_PAYMENTS.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-22",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-2",
+            "account_owner": null,
+            "amount": 16.99,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Shops",
+              "Digital Purchase"
+            ],
+            "category_id": "category-8",
+            "check_number": null,
+            "counterparties": [
+              {
+                "confidence_level": "VERY_HIGH",
+                "entity_id": "entity-9",
+                "logo_url": "https://plaid-merchant-logos.plaid.com/apple_63.png",
+                "name": "Apple",
+                "phone_number": null,
+                "type": "merchant",
+                "website": "apple.com"
+              }
+            ],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": "https://plaid-merchant-logos.plaid.com/apple_63.png",
+            "merchant_category_code": null,
+            "merchant_entity_id": "entity-9",
+            "merchant_name": "Apple",
+            "name": "APPLE.COM/BILL",
+            "original_description": "APPLE.COM/BILL",
+            "payment_channel": "online",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": "transaction-9",
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "ENTERTAINMENT_OTHER_ENTERTAINMENT",
+              "primary": "ENTERTAINMENT",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_ENTERTAINMENT.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-23",
+            "transaction_type": "digital",
+            "unofficial_currency_code": null,
+            "website": "apple.com"
+          },
+          {
+            "account_id": "account-2",
+            "account_owner": null,
+            "amount": -6.35,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Shops",
+              "Clothing and Accessories",
+              "Women's Store"
+            ],
+            "category_id": "category-13",
+            "check_number": null,
+            "counterparties": [
+              {
+                "confidence_level": "VERY_HIGH",
+                "entity_id": "entity-12",
+                "logo_url": "https://plaid-merchant-logos.plaid.com/shein_890.png",
+                "name": "Shein",
+                "phone_number": null,
+                "type": "merchant",
+                "website": "us.shein.com"
+              }
+            ],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": "https://plaid-merchant-logos.plaid.com/shein_890.png",
+            "merchant_category_code": null,
+            "merchant_entity_id": "entity-12",
+            "merchant_name": "Shein",
+            "name": "SHEIN.COM",
+            "original_description": "SHEIN.COM",
+            "payment_channel": "online",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "LOW",
+              "detailed": "GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES",
+              "primary": "GENERAL_MERCHANDISE",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_GENERAL_MERCHANDISE.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-24",
+            "transaction_type": "place",
+            "unofficial_currency_code": null,
+            "website": "us.shein.com"
+          },
+          {
+            "account_id": "account-2",
+            "account_owner": null,
+            "amount": -12.81,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Shops",
+              "Clothing and Accessories",
+              "Women's Store"
+            ],
+            "category_id": "category-13",
+            "check_number": null,
+            "counterparties": [
+              {
+                "confidence_level": "VERY_HIGH",
+                "entity_id": "entity-12",
+                "logo_url": "https://plaid-merchant-logos.plaid.com/shein_890.png",
+                "name": "Shein",
+                "phone_number": null,
+                "type": "merchant",
+                "website": "us.shein.com"
+              }
+            ],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": "https://plaid-merchant-logos.plaid.com/shein_890.png",
+            "merchant_category_code": null,
+            "merchant_entity_id": "entity-12",
+            "merchant_name": "Shein",
+            "name": "SHEIN.COM",
+            "original_description": "SHEIN.COM",
+            "payment_channel": "online",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "LOW",
+              "detailed": "GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES",
+              "primary": "GENERAL_MERCHANDISE",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_GENERAL_MERCHANDISE.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-25",
+            "transaction_type": "place",
+            "unofficial_currency_code": null,
+            "website": "us.shein.com"
+          },
+          {
+            "account_id": "account-2",
+            "account_owner": null,
+            "amount": 314.82,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Shops",
+              "Clothing and Accessories"
+            ],
+            "category_id": "category-14",
+            "check_number": null,
+            "counterparties": [
+              {
+                "confidence_level": "VERY_HIGH",
+                "entity_id": "entity-13",
+                "logo_url": "https://plaid-merchant-logos.plaid.com/lululemon_595.png",
+                "name": "Lululemon",
+                "phone_number": null,
+                "type": "merchant",
+                "website": "lululemon.com"
+              }
+            ],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": "https://plaid-merchant-logos.plaid.com/lululemon_595.png",
+            "merchant_category_code": null,
+            "merchant_entity_id": "entity-13",
+            "merchant_name": "Lululemon",
+            "name": "LULULEMON TYSONS CORNE",
+            "original_description": "LULULEMON TYSONS CORNE",
+            "payment_channel": "in store",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "GENERAL_MERCHANDISE_CLOTHING_AND_ACCESSORIES",
+              "primary": "GENERAL_MERCHANDISE",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_GENERAL_MERCHANDISE.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-26",
+            "transaction_type": "place",
+            "unofficial_currency_code": null,
+            "website": "lululemon.com"
+          },
+          {
+            "account_id": "account-3",
+            "account_owner": null,
+            "amount": 20,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Charged"
+            ],
+            "category_id": "category-9",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest charged",
+            "original_description": "Interest charged",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": "transaction-11",
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-27",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-3",
+            "account_owner": null,
+            "amount": -547,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Transfer",
+              "Payroll"
+            ],
+            "category_id": "category-5",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Monthly payment",
+            "original_description": "Monthly payment",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "VERY_HIGH",
+              "detailed": "LOAN_PAYMENTS_MORTGAGE_PAYMENT",
+              "primary": "LOAN_PAYMENTS",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_LOAN_PAYMENTS.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-28",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-3",
+            "account_owner": null,
+            "amount": 68,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Charged"
+            ],
+            "category_id": "category-9",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest charged",
+            "original_description": "Interest charged",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-29",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-3",
+            "account_owner": null,
+            "amount": -549,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Transfer",
+              "Payroll"
+            ],
+            "category_id": "category-5",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Monthly payment",
+            "original_description": "Monthly payment",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "VERY_HIGH",
+              "detailed": "LOAN_PAYMENTS_MORTGAGE_PAYMENT",
+              "primary": "LOAN_PAYMENTS",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_LOAN_PAYMENTS.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-30",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-5",
+            "account_owner": null,
+            "amount": 20,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Charged"
+            ],
+            "category_id": "category-9",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest charged",
+            "original_description": "Interest charged",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": "transaction-14",
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-31",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-5",
+            "account_owner": null,
+            "amount": 23,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Charged"
+            ],
+            "category_id": "category-9",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest charged",
+            "original_description": "Interest charged",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-32",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-5",
+            "account_owner": null,
+            "amount": -504,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Transfer",
+              "Payroll"
+            ],
+            "category_id": "category-5",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Monthly payment",
+            "original_description": "Monthly payment",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "VERY_HIGH",
+              "detailed": "LOAN_PAYMENTS_CAR_PAYMENT",
+              "primary": "LOAN_PAYMENTS",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_LOAN_PAYMENTS.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-33",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-5",
+            "account_owner": null,
+            "amount": -505,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Transfer",
+              "Payroll"
+            ],
+            "category_id": "category-5",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Monthly payment",
+            "original_description": "Monthly payment",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "VERY_HIGH",
+              "detailed": "LOAN_PAYMENTS_CAR_PAYMENT",
+              "primary": "LOAN_PAYMENTS",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_LOAN_PAYMENTS.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-34",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-6",
+            "account_owner": null,
+            "amount": 20,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Charged"
+            ],
+            "category_id": "category-9",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest charged",
+            "original_description": "Interest charged",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": "transaction-16",
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-35",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-6",
+            "account_owner": null,
+            "amount": -556,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Transfer",
+              "Payroll"
+            ],
+            "category_id": "category-5",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Monthly payment",
+            "original_description": "Monthly payment",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "VERY_HIGH",
+              "detailed": "LOAN_PAYMENTS_OTHER_PAYMENT",
+              "primary": "LOAN_PAYMENTS",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_LOAN_PAYMENTS.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-36",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-6",
+            "account_owner": null,
+            "amount": 77,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Charged"
+            ],
+            "category_id": "category-9",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest charged",
+            "original_description": "Interest charged",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-37",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-6",
+            "account_owner": null,
+            "amount": -558,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Transfer",
+              "Payroll"
+            ],
+            "category_id": "category-5",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Monthly payment",
+            "original_description": "Monthly payment",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "VERY_HIGH",
+              "detailed": "LOAN_PAYMENTS_OTHER_PAYMENT",
+              "primary": "LOAN_PAYMENTS",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_LOAN_PAYMENTS.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-38",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-7",
+            "account_owner": null,
+            "amount": 20,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Charged"
+            ],
+            "category_id": "category-9",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest charged",
+            "original_description": "Interest charged",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": false,
+            "pending_transaction_id": "transaction-18",
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "running_balance": null,
+            "transaction_code": null,
+            "transaction_id": "transaction-39",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-7",
+            "account_owner": null,
+            "amount": -529,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Transfer",
+              "Payroll"
+            ],
+            "category_id": "category-5",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Monthly payment",
+            "original_description": "Monthly payment",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "VERY_HIGH",
+              "detailed": "LOAN_PAYMENTS_OTHER_PAYMENT",
+              "primary": "LOAN_PAYMENTS",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_LOAN_PAYMENTS.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-40",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-7",
+            "account_owner": null,
+            "amount": 50,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Interest",
+              "Interest Charged"
+            ],
+            "category_id": "category-9",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Interest charged",
+            "original_description": "Interest charged",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "HIGH",
+              "detailed": "BANK_FEES_INTEREST_CHARGE",
+              "primary": "BANK_FEES",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_BANK_FEES.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-41",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          },
+          {
+            "account_id": "account-7",
+            "account_owner": null,
+            "amount": -531,
+            "authorized_date": "2026-12-31",
+            "authorized_datetime": null,
+            "category": [
+              "Transfer",
+              "Payroll"
+            ],
+            "category_id": "category-5",
+            "check_number": null,
+            "counterparties": [],
+            "date": "2026-12-31",
+            "datetime": null,
+            "iso_currency_code": "USD",
+            "location": {
+              "address": null,
+              "city": null,
+              "country": null,
+              "lat": null,
+              "lon": null,
+              "postal_code": null,
+              "region": null,
+              "store_number": null
+            },
+            "logo_url": null,
+            "merchant_category_code": null,
+            "merchant_entity_id": null,
+            "merchant_name": null,
+            "name": "Monthly payment",
+            "original_description": "Monthly payment",
+            "payment_channel": "other",
+            "payment_meta": {
+              "by_order_of": null,
+              "payee": null,
+              "payer": null,
+              "payment_method": null,
+              "payment_processor": null,
+              "ppd_id": null,
+              "reason": null,
+              "reference_number": null
+            },
+            "pending": true,
+            "pending_transaction_id": null,
+            "personal_finance_category": {
+              "confidence_level": "VERY_HIGH",
+              "detailed": "LOAN_PAYMENTS_OTHER_PAYMENT",
+              "primary": "LOAN_PAYMENTS",
+              "version": "v2"
+            },
+            "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_LOAN_PAYMENTS.png",
+            "transaction_code": null,
+            "transaction_id": "transaction-42",
+            "transaction_type": "special",
+            "unofficial_currency_code": null,
+            "website": null
+          }
+        ],
+        "has_more": false,
+        "modified": [],
+        "next_cursor": "cursor-2",
+        "removed": [
+          {
+            "account_id": "account-1",
+            "transaction_id": "transaction-7"
+          },
+          {
+            "account_id": "account-2",
+            "transaction_id": "transaction-9"
+          },
+          {
+            "account_id": "account-3",
+            "transaction_id": "transaction-11"
+          },
+          {
+            "account_id": "account-5",
+            "transaction_id": "transaction-14"
+          },
+          {
+            "account_id": "account-6",
+            "transaction_id": "transaction-16"
+          },
+          {
+            "account_id": "account-7",
+            "transaction_id": "transaction-18"
+          }
+        ],
+        "request_id": "request-6",
+        "transactions_update_status": "HISTORICAL_UPDATE_COMPLETE"
+      },
+      "path": "/transactions/sync",
+      "request": {
+        "access_token": "access-token-1",
+        "count": 500,
+        "cursor": "cursor-1",
+        "options": {
+          "include_original_description": true
+        }
+      },
+      "status": 200
+    }
+  ],
+  "note": {
+    "bank": "First Platypus Bank, ins_109508",
+    "recorded_at": "2026-12-31T23:38:08Z",
+    "sdk": "Plaid Go v52.0.0",
+    "test_user": "user_transactions_dynamic"
+  }
+}

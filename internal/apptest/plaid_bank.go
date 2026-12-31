@@ -1,7 +1,6 @@
 package apptest
 
 import (
-	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -28,6 +27,9 @@ const (
 	PlaidTestErrorMessage = "made-up raw Plaid message"
 	PlaidTestRequestID    = "made-up-plaid-request-id"
 )
+
+// plaidChangesPath is the endpoint that reads changes.
+const plaidChangesPath = "/transactions/sync"
 
 // PlaidAnswer is one scripted answer in Plaid's wire format.
 type PlaidAnswer struct {
@@ -66,14 +68,18 @@ func PlaidItem(consentExpiresAt string) PlaidAnswer {
 
 // PlaidItemInError answers /item/get with a success that reports an error inside the Item.
 func PlaidItemInError(errorType string, errorCode string) PlaidAnswer {
-	return plaidItem("", plaidErrorBody(errorType, errorCode))
+	itemError := plaidErrorBody(errorType, errorCode)
+	// Only an answer that is itself an error has a request id beside the error.
+	delete(itemError, "request_id")
+
+	return plaidItem("", itemError)
 }
 
 func plaidItem(consentExpiresAt string, itemError map[string]any) PlaidAnswer {
 	item := map[string]any{
 		"item_id": "answered-item", "institution_id": "answered-institution", "institution_name": "Answered Bank", "webhook": "",
 		"available_products": []string{"balance"}, "billed_products": []string{"transactions"}, "products": []string{"transactions"},
-		"consent_expiration_time": nil, "update_type": "background", "error": nil,
+		"consent_expiration_time": nil, "update_type": "background", "error": nil, "created_at": "2026-06-01T12:00:00Z",
 	}
 	if consentExpiresAt != "" {
 		item["consent_expiration_time"] = consentExpiresAt
@@ -81,7 +87,10 @@ func plaidItem(consentExpiresAt string, itemError map[string]any) PlaidAnswer {
 	if itemError != nil {
 		item["error"] = itemError
 	}
-	return PlaidAnswer{status: http.StatusOK, body: map[string]any{"item": item, "status": nil, "request_id": PlaidTestRequestID}}
+	updates := map[string]any{"last_successful_update": "2026-08-14T06:00:00Z", "last_failed_update": nil}
+	return PlaidAnswer{status: http.StatusOK, body: map[string]any{
+		"item": item, "status": map[string]any{"last_webhook": nil, "transactions": updates}, "request_id": PlaidTestRequestID,
+	}}
 }
 
 // PlaidAccount is one account of a scripted /accounts/get answer.
@@ -257,7 +266,7 @@ type PlaidLinkSession struct {
 	FinishedAt string
 	// Left says that the person finished without signing in.
 	Left bool
-	// Result is what a sign-in that connects a bank carries.
+	// Result is what a completed sign-in carries, a repair too.
 	Result *PlaidLinkResult
 }
 
@@ -270,7 +279,7 @@ type PlaidLinkResult struct {
 	Accounts        []PlaidBankAccount
 }
 
-// PlaidLinkSessions answers /link/token/get.
+// PlaidLinkSessions answers /link/token/get. Plaid leaves out what is not there yet: the sessions, the end of one, and its exit.
 func PlaidLinkSessions(sessions ...PlaidLinkSession) PlaidAnswer {
 	listed := make([]map[string]any, 0, len(sessions))
 	for _, session := range sessions {
@@ -292,8 +301,8 @@ func PlaidLinkSessions(sessions ...PlaidLinkSession) PlaidAnswer {
 			}}
 		}
 		visit := map[string]any{
-			"link_session_id": "made-up-link-session", "started_at": "2026-08-14T12:01:00Z", "finished_at": nil,
-			"events": []any{}, "results": results, "exit": nil,
+			"link_session_id": "made-up-link-session", "started_at": "2026-08-14T12:01:00Z",
+			"events": []any{}, "results": results,
 		}
 		if session.Left {
 			visit["exit"] = map[string]any{"error": nil, "metadata": map[string]any{"status": "requires_credentials"}}
@@ -303,11 +312,16 @@ func PlaidLinkSessions(sessions ...PlaidLinkSession) PlaidAnswer {
 		}
 		listed = append(listed, visit)
 	}
-	return PlaidAnswer{status: http.StatusOK, body: map[string]any{
+	body := map[string]any{
 		"link_token": "answered-link-token", "created_at": "2026-08-14T12:00:00Z", "expiration": "2026-08-14T12:30:00Z",
-		"metadata":      map[string]any{"initial_products": []string{"transactions"}, "country_codes": []string{"US"}, "client_name": "Mina"},
-		"link_sessions": listed, "request_id": PlaidTestRequestID,
-	}}
+		"metadata":   map[string]any{"initial_products": []string{"transactions"}, "country_codes": []string{"US"}, "client_name": "Mina"},
+		"request_id": PlaidTestRequestID,
+	}
+	if len(listed) > 0 {
+		body["link_sessions"] = listed
+	}
+
+	return PlaidAnswer{status: http.StatusOK, body: body}
 }
 
 // PlaidAccessToken answers /item/public_token/exchange.
@@ -367,9 +381,7 @@ func NewFakePlaid(t testing.TB) *FakePlaid {
 
 // WithFakePlaid routes every Plaid request of the real provider to fake.
 func WithFakePlaid(fake *FakePlaid) Option {
-	return func(opts *clientOptions) {
-		opts.runtimeOptions.Dependencies.PlaidHTTPClient = &http.Client{Transport: fake}
-	}
+	return WithPlaidSource(fake)
 }
 
 // AnswerItem scripts /item/get for a prepared connection.
@@ -393,7 +405,7 @@ func (f *FakePlaid) AnswerHealthy(connections ...PlaidConnection) {
 // AnswerChanges scripts /transactions/sync for a prepared connection and the position its request carries, which is empty for
 // a read from the start.
 func (f *FakePlaid) AnswerChanges(connection PlaidConnection, position string, answers ...PlaidAnswer) {
-	f.answer(plaidCall{path: "/transactions/sync", token: connection.AccessToken, position: position}, answers...)
+	f.answer(plaidCall{path: plaidChangesPath, token: connection.AccessToken, position: position}, answers...)
 }
 
 // AnswerRemove scripts /item/remove for a prepared connection.
@@ -496,17 +508,12 @@ func (f *FakePlaid) RoundTrip(request *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	if request.URL.Path == "/transactions/sync" && answer.status == http.StatusOK {
+	if request.URL.Path == plaidChangesPath && answer.status == http.StatusOK {
 		f.mu.Lock()
 		f.changes = append(f.changes, encoded)
 		f.mu.Unlock()
 	}
-	return &http.Response{
-		StatusCode: answer.status,
-		Header:     http.Header{"Content-Type": []string{"application/json"}},
-		Body:       io.NopCloser(bytes.NewReader(encoded)),
-		Request:    request,
-	}, nil
+	return plaidResponse(request, answer.status, encoded), nil
 }
 
 // unexpectedPlaidTransport fails any Plaid request from a test that did not install a fake, so no test reaches Plaid.

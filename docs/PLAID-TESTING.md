@@ -59,12 +59,13 @@ Read [Testing](TESTING.md) first for shared rules and test-class navigation, and
 
 - `just plaid-record` is not a test. It runs on request with Sandbox keys in the environment, and never in tests, pre-commit, or CI. Run it again when the adapter's requests change, when the SDK is upgraded, or on request.
 - It runs the recorded scenarios in record mode: the same scenario code talks to Plaid Sandbox, and any other host is refused.
-- Transaction recordings start from a test connection that Sandbox creates directly, so they need no browser. Sign-in recordings pause until Plaid's Sandbox sign-in page is completed with Plaid's public test login.
+- Transaction recordings start from a test connection that Sandbox creates directly, so they need no browser, and replay from a prepared connection that carries the recording's placeholders. Sign-in recordings pause until Plaid's Sandbox sign-in page is completed with Plaid's public test login.
+- `just plaid-sign-in <address file>` completes that page while `just plaid-record` waits. It needs no keys, and prints whether it finished or the step it reached.
 - Preparing Sandbox, such as creating the test connection, asking for new activity, or forcing a sign-in-required state, is recording plumbing. It is neither product code nor part of a recording.
 - A Sandbox sign-in address carries a token: recording writes it to a private temporary file, never to a terminal or a log.
 - Scrubbed, each to a stable placeholder so that relationships between answers survive: the client id and secret, every token, sign-in addresses, request and session ids, cursors, and every id Plaid generated for the run, wherever it appears.
 - Kept: amounts, dates, names, last digits, and Plaid's public ids of its Sandbox test banks.
-- A new recording replaces the tracked one only after three gates: it is scrubbed; it is searched for every secret and token the run used; and it replays offline in a fresh process, with empty provider configuration and a set clock, with its scenario passing.
+- A new recording replaces the tracked one only after three gates, in this order: it is scrubbed; it is searched, in the process that recorded it, for every key, token, address, and id the run used, also encoded; and it replays offline in a fresh process without keys, on a set clock, with its scenario passing.
 - Every refreshed recording is read as a diff before it is committed.
 
 ## Manual Sandbox Check

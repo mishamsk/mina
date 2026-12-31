@@ -63,7 +63,7 @@ Each one settles a detail the design leaves open, or takes out a rule that canno
 - **An entry that carries an outside id of its own is never merged.** It is not a candidate for a link, and a link to it made by hand is refused with the reason. Task 9 writes that one sentence into `docs/import-semantics.md#proposals`.
 - **The service decides what the provider cannot see.** Whether a mapping waits for confirmation and how the bank's balance compares with Mina's are computed on each status read, because only a service can read Mina's accounts. The suggested first day is a read of its own for a Mina account, because it depends on the account the person picks.
 - **CLI and MCP expose every new operation.** Those that reach Plaid are marked as reaching outside Mina, and disconnect as destructive. A local CLI session waits for the load it started.
-- **A scenario that `docs/PLAID-TESTING.md` lists as recorded is written once**, with assertions that hold for any bank data, and runs on scripted answers and on its recording.
+- **Only the import scenario runs on both recorded and scripted answers.** It is written once, with assertions that hold for any bank data. The other five recorded scenarios (connect, repair, needs repair, disconnect, updates) run on their recordings only, and keep scripted tests of their own that check more, such as exact requests, the stored file, and a restart.
 - **A run's detail for a connection has no screenshot and no browser test.** Nothing gives a launched process a connection without Plaid. App-tests cover what the detail holds, and the pull request names it as the state `just ui-evidence` cannot show.
 
 ## Keys, Recordings and People
@@ -346,6 +346,6 @@ Makes true: `docs/PLAID-TESTING.md#recorded-answers` and `#capturing-recordings`
 - Correct every scripted answer that a recording shows to differ from what Plaid sends.
 - Document edit, `docs/PLAID-TESTING.md#capturing-recordings`: name the helper, say that a transaction recording replays from a prepared connection, and give the gates their order.
 
-- [ ] The recorded scenarios pass on replay in `just test`, with no keys and no network.
-- [ ] `just pre-commit`, `just test`, and `just test-integration` pass.
-- [ ] Commit as `test(plaid): replay recorded Sandbox answers`.
+- [x] The recorded scenarios pass on replay in `just test`, with no keys and no network.
+- [x] `just pre-commit`, `just test`, and `just test-integration` pass.
+- [x] Commit as `test(plaid): replay recorded Sandbox answers`.

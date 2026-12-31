@@ -158,13 +158,8 @@ func (p *Provider) readSignIn(ctx context.Context, read *signIn) error {
 	}
 	left := len(response.GetLinkSessions()) > 0
 	for _, session := range response.GetLinkSessions() {
-		added := session.GetResults().GetItemAddResults()
-		if len(added) > 0 {
-			read.result = resultOf(added[0])
-		}
-		// Plaid documents no result of a repair, only that every other end of a session carries an exit.
-		if len(added) > 0 || read.view.ConnectionHandle != "" && session.GetFinishedAt() != nil && session.GetExit() == nil {
-			read.finished = true
+		if added := session.GetResults().GetItemAddResults(); len(added) > 0 {
+			read.result, read.finished = resultOf(added[0]), true
 			return nil
 		}
 		left = left && session.GetFinishedAt() != nil

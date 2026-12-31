@@ -42,14 +42,15 @@ func TestPlaidImport(t *testing.T) {
 	}))
 	plaid.AnswerChanges(bank, "read", apptest.PlaidChanges(apptest.PlaidPage{Next: "read"}))
 
-	importsTwoAccounts(t, bank, plaid)
+	importsTwoAccounts(t, &apptest.PlaidScenario{PlaidSource: plaid, Connection: bank, Now: apptest.Timestamp("2026-08-14T12:00:00Z")})
 }
 
 // importsTwoAccounts imports a connection's first two bank accounts, loads again, loads after a restart, and reads from the
 // start. What it checks holds for any bank data, so it runs on scripted answers and on recorded ones.
-func importsTwoAccounts(t *testing.T, bank apptest.PlaidConnection, plaid *apptest.FakePlaid) {
+func importsTwoAccounts(t *testing.T, plaid *apptest.PlaidScenario) {
+	bank, clock := plaid.Connection, apptest.WithClock(apptest.NewFakeClock(plaid.Now))
 	database := filepath.Join(t.TempDir(), "mina.duckdb")
-	client := newSharedClient(t, apptest.WithDatabasePath(database), apptest.WithPlaidKeys(), apptest.WithFakePlaid(plaid), apptest.WithPlaidConnections(bank))
+	client := newSharedClient(t, apptest.WithDatabasePath(database), apptest.WithPlaidKeys(), apptest.WithPlaidSource(plaid), apptest.WithPlaidConnections(bank), clock)
 	accounts := map[string]int64{}
 	for index, name := range []string{"checking:Everyday", "card:Travel"} {
 		accounts[bank.BankAccounts[index].AccountID] = client.Scenario().AccountWithCurrency(name, "USD").AccountId
@@ -89,7 +90,7 @@ func importsTwoAccounts(t *testing.T, bank apptest.PlaidConnection, plaid *appte
 
 	restarted := newSharedClient(t,
 		apptest.WithDatabasePath(database), apptest.WithStartupValidation("full"), apptest.WithConfigDirectory(client.ConfigDirectory()),
-		apptest.WithPlaidKeys(), apptest.WithFakePlaid(plaid),
+		apptest.WithPlaidKeys(), apptest.WithPlaidSource(plaid), clock,
 	)
 	afterRestart := connectionLoad(t, restarted.LoadPlaid(), bank.Handle)
 	requireNothingNew(restarted, afterRestart)
