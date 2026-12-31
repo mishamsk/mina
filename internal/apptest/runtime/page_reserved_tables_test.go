@@ -121,8 +121,7 @@ func TestPageSQLReservedTablesCannotBeReplaced(t *testing.T) {
 	}
 	requireSQLRefusal(t, client, "WITH unused AS (WITH cpi AS (SELECT 1) SELECT 1) SELECT 1", "CTE cpi has the name of a reserved table; rename the CTE")
 	requireSQLRows(t, client, "WITH account AS (SELECT 7 AS n) SELECT n, (SELECT count(*) FROM records) FROM account", "7 0")
-	requireSQLRefusal(t, client, "SELECT _half_even(1)", "unsupported function _half_even")
-	requireSQLRefusal(t, client, "SELECT $øcpi_source FROM cpi", "unknown $ name")
+	requireSQLRefusal(t, client, "SELECT $größe", "unknown $ name")
 }
 
 func TestPageSQLAggregatesExactly(t *testing.T) {

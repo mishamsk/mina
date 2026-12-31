@@ -179,7 +179,7 @@ func (s *Service) read(ctx context.Context, now time.Time, c SQLConfig, variable
 	})
 	if failed := (VariableError{}); errors.As(err, &failed) {
 		index := slices.IndexFunc(variables, func(declared variable) bool { return declared.id == failed.ID })
-		return SQLResult{}, invalid(variableField(index, failed.Field), failed.Message)
+		return SQLResult{}, invalid(variableField(index, variables[index].textField()), failed.Message)
 	}
 	if err != nil {
 		return SQLResult{}, err

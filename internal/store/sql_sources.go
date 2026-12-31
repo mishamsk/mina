@@ -17,11 +17,7 @@ import (
 
 // ownArg starts every name Mina itself binds into page SQL. database/sql wants a letter first and DuckDB ignores ASCII
 // case, so only a letter outside ASCII stays clear of every page variable ID.
-const (
-	ownArg       = "ø"
-	cpiSourceArg = ownArg + "cpi_source"
-	cpiSeriesArg = ownArg + "cpi_series"
-)
+const ownArg = "ø"
 
 // reportSources renders the WITH entries that give page SQL its tables, every accounting table and those reserved tables,
 // filters and rows of figures the query uses, with the arguments the whole statement binds.
@@ -35,13 +31,12 @@ func (s *PageStore) reportSources(ctx context.Context, conn sqlQueryer, names pa
 		sources = append(sources, pages.RecordsTable+` AS (`+recordsTable(s.db)+`)`)
 	}
 	if used[pages.CPITable] {
-		sources = append(sources, pages.CPITable+` AS (WITH `+inflationIndexCTE(s.db, "$"+cpiSourceArg, "$"+cpiSeriesArg)+`
-SELECT month, index_value, kind FROM inflation_index)`)
-		index, err := s.cpiArgs(ctx, conn)
+		choice, err := s.cpiChoice(ctx, conn)
 		if err != nil {
 			return "", nil, err
 		}
-		args.values = append(args.values, index...)
+		sources = append(sources, pages.CPITable+` AS (WITH `+inflationIndexCTE(s.db, args.bind(choice.Source), args.bind(inflation.SeriesID(choice.Area)))+`
+SELECT month, index_value, kind FROM inflation_index)`)
 	}
 	for _, id := range slices.Sorted(maps.Keys(names)) {
 		name := names[id]
@@ -54,7 +49,7 @@ SELECT month, index_value, kind FROM inflation_index)`)
 		default:
 			table, err := s.filterTable(ctx, conn, *name.Filter, args)
 			if issue := (*services.Error)(nil); errors.As(err, &issue) {
-				return "", nil, pages.VariableError{ID: id, Field: "expression", Message: issue.Message}
+				return "", nil, pages.VariableError{ID: id, Message: issue.Message}
 			}
 			if err != nil {
 				return "", nil, err
@@ -126,17 +121,17 @@ SELECT
 FROM classified LEFT JOIN tag_names USING (record_id)`
 }
 
-// cpiArgs binds the household's chosen index; without one the series matches nothing and cpi is empty.
-func (s *PageStore) cpiArgs(ctx context.Context, db sqlQueryer) ([]any, error) {
+// cpiChoice reads the household's chosen index; without one the series matches nothing and cpi is empty.
+func (s *PageStore) cpiChoice(ctx context.Context, db sqlQueryer) (inflation.Choice, error) {
 	record, err := readHouseholdConfig(ctx, s.db, db, inflation.SectionName)
 	if err != nil {
-		return nil, err
+		return inflation.Choice{}, err
 	}
 	choice, err := inflation.ParseChoice(record.Value)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", inflation.SectionName, err)
+		return inflation.Choice{}, fmt.Errorf("read %s: %w", inflation.SectionName, err)
 	}
-	return []any{sql.Named(cpiSourceArg, choice.Source), sql.Named(cpiSeriesArg, inflation.SeriesID(choice.Area))}, nil
+	return choice, nil
 }
 
 const quantileFraction = "quantile_cont takes a fraction from 0 to 1 with at most 8 decimals; round it with CAST(x AS DECIMAL(9,8))"

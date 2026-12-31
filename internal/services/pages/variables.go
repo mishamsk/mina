@@ -139,10 +139,9 @@ func (f SQLFilter) picks() string {
 // SQLNames maps the names one page's SQL may use to their meaning, `today` included.
 type SQLNames map[string]SQLName
 
-// VariableError is a variable that stopped a read, its field at fault and the reason for the page's author.
+// VariableError is a variable whose text stopped a read, with the reason for the page's author.
 type VariableError struct {
 	ID      string
-	Field   string
 	Message string
 }
 
