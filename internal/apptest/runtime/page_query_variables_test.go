@@ -160,41 +160,54 @@ func TestPageQueryVariablesAreRejectedByField(t *testing.T) {
 	}
 }
 
-// Each query of a read gets its own two seconds, one that runs out is named, and midnight does not change the date
-// within a read.
-func TestConcurrentPageQueryVariableDeadlines(t *testing.T) {
-	clock := apptest.NewFakeClock(time.Date(2026, 5, 31, 23, 59, 50, 0, time.UTC))
+func TestConcurrentPageQueryVariableDeadline(t *testing.T) {
+	clock := apptest.NewFakeClock(time.Date(2026, 5, 31, 12, 0, 0, 0, time.UTC))
 	client := apptest.New(t, apptest.WithClock(clock))
-	slow := queryVariable("first", `"columns":{"n":"integer","day":"date"}`, "SELECT sum(i % 2) AS n, $today AS day FROM range(300000000) t(i)")
-	preview := func(variables, query, want string) <-chan error {
-		done := make(chan error, 1)
-		go func() {
-			response, err := client.REST().PreviewSQLWidgetWithResponse(t.Context(), httpclient.SQLWidgetPreview{Query: query, Display: "table", Variables: ptrTo(json.RawMessage(variables))})
-			if err == nil && !strings.Contains(string(response.Body), want) {
-				err = fmt.Errorf("%s: response %s, want %s", query, response.Body, want)
-			}
-			done <- err
-		}()
-		return done
-	}
-
-	start := clock.Now()
-	endless := queryVariable("second", `"list":"integer"`, "SELECT sum(i % 2) + max(f.n) FROM range(10000000000) t(i), first f")
-	failed := preview("["+slow+","+endless+"]", "SELECT count(*) FROM unnest($second) AS t(n)", `"message":"variables[1].sql: execution exceeded two seconds`)
-	clock.WaitForDeadline(t, start.Add(2*time.Second))
-	clock.Advance(time.Second)
-	clock.WaitForDeadline(t, start.Add(3*time.Second))
+	// The second variable runs first and never ends, so its deadline is the only one set.
+	variables := "[" + queryVariable("total", `"columns":{"n":"integer"}`, "SELECT sum(n) AS n FROM unnest($endless) AS t(n)") + "," +
+		queryVariable("endless", `"list":"integer"`, "SELECT sum(i % 2) FROM range(9223372036854775807) t(i)") + "]"
+	const want = `"message":"variables[1].sql: execution exceeded two seconds`
+	done := make(chan error, 1)
+	go func() {
+		response, err := client.REST().PreviewSQLWidgetWithResponse(t.Context(), httpclient.SQLWidgetPreview{Query: "SELECT n FROM total", Display: "table", Variables: ptrTo(json.RawMessage(variables))})
+		if err == nil && !strings.Contains(string(response.Body), want) {
+			err = fmt.Errorf("response %s, want %s", response.Body, want)
+		}
+		done <- err
+	}()
+	clock.WaitForDeadline(t, clock.Now().Add(2*time.Second))
 	clock.Advance(2 * time.Second)
-	if err := apptest.AwaitValue(t, failed, "variable timeout"); err != nil {
+	if err := apptest.AwaitValue(t, done, "variable timeout"); err != nil {
 		t.Fatal(err)
 	}
+}
 
-	start = time.Date(2026, 5, 31, 23, 59, 59, 0, time.UTC)
-	clock.Set(start)
-	read := preview("["+slow+"]", "SELECT $today = day, day FROM first", `"rows":[["true","2026-05-31"]],"today":"2026-05-31","today_ends_at":"2026-06-01T00:00:00Z"`)
-	clock.WaitForDeadline(t, start.Add(2*time.Second))
-	clock.Advance(time.Second)
-	if err := apptest.AwaitValue(t, read, "read across midnight"); err != nil {
-		t.Fatal(err)
+// steppingClock moves a tenth of a second whenever it is read, so the queries of one read start at later and later times
+// however long they really run.
+type steppingClock struct{ *apptest.FakeClock }
+
+func (c steppingClock) Now() time.Time {
+	now := c.FakeClock.Now()
+	c.Advance(100 * time.Millisecond)
+	return now
+}
+
+// A read longer than two seconds passes, because each of its queries has its own, and midnight does not change its date.
+func TestPageQueryVariablesOutlastOneDeadlineOnOneDate(t *testing.T) {
+	clock := apptest.NewFakeClock(time.Date(2026, 5, 31, 12, 0, 0, 0, time.UTC))
+	client := newSharedClient(t, apptest.WithClock(steppingClock{clock}))
+	const shape = `"columns":{"day":"date"}`
+	variables := []string{queryVariable("day0", shape, "SELECT $today AS day")}
+	for n := range 24 {
+		variables = append(variables, queryVariable(fmt.Sprintf("day%d", n+1), shape, fmt.Sprintf("SELECT CASE WHEN day = $today THEN day END AS day FROM day%d", n)))
+	}
+	midnight := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
+	clock.Set(midnight.Add(-2 * time.Second))
+	response := previewVariables(t, client, "["+strings.Join(variables, ",")+"]", "SELECT day, $today FROM day24")
+	if want := `"rows":[["2026-05-31","2026-05-31"]],"today":"2026-05-31","today_ends_at":"2026-06-01T00:00:00Z"`; !strings.Contains(string(response.Body), want) {
+		t.Fatalf("response %s, want %s", response.Body, want)
+	}
+	if now := clock.Now(); !now.After(midnight) {
+		t.Fatalf("the read ended at %s, want one of more than two seconds that crosses midnight", now)
 	}
 }
