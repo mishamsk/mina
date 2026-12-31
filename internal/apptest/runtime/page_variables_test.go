@@ -188,6 +188,9 @@ func TestPageVariablesRoundTripAndTakeInputs(t *testing.T) {
 		preview := previewVariables(t, client, pageVariables, query, tc.inputs...)
 		requireRequestError(t, "preview input", preview.StatusCode(), preview.Body, http.StatusBadRequest, "invalid_request", tc.want)
 	}
+	// Only an address can carry bytes that are not UTF-8.
+	stored := readReport(t, client, "note=caf\xe9")
+	requireRequestError(t, "malformed UTF-8 input", stored.StatusCode(), stored.Body, http.StatusBadRequest, "invalid_request", `input: \"note\" must be a string of valid UTF-8`)
 }
 
 func TestPageVariablesAreRejectedByField(t *testing.T) {

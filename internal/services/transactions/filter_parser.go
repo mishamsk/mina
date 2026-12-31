@@ -19,6 +19,11 @@ import (
 // resolve says what a $(name) holds; without it a name is refused.
 // Syntax and limit failures are invalid requests.
 func ParseFilter(text string, now time.Time, resolve FilterParameterResolver) (FilterExpression, error) {
+	for offset, character := range text {
+		if character == utf8.RuneError && !strings.HasPrefix(text[offset:], string(utf8.RuneError)) {
+			return nil, filterErrorf(offset, "must be valid UTF-8")
+		}
+	}
 	tokens, err := lexFilterTokens(text)
 	if err != nil {
 		return nil, err
@@ -377,7 +382,7 @@ func checkFilterMemberName(offset int, name string) error {
 }
 
 func checkFilterFQN(offset int, fqn string) error {
-	if err := services.ValidateFQN(fqn); !utf8.ValidString(fqn) || err != nil {
+	if err := services.ValidateFQN(fqn); err != nil {
 		return filterErrorf(offset, "entity value %q must be a valid FQN", fqn)
 	}
 	return nil

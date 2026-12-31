@@ -2,12 +2,14 @@ package pages
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mishamsk/mina/internal/services/transactions"
 	"github.com/mishamsk/mina/internal/services/values"
@@ -67,6 +69,9 @@ func (t ValueType) parse(text string) (any, error) {
 	case ValueDecimal:
 		return values.ParseDecimal(text)
 	default:
+		if !utf8.ValidString(text) {
+			return nil, errors.New("invalid UTF-8")
+		}
 		return text, nil
 	}
 }
@@ -80,7 +85,7 @@ func (t ValueType) expected() string {
 	case ValueDecimal:
 		return "must be a decimal string within DECIMAL(18,8)"
 	default:
-		return "must be a string"
+		return "must be a string of valid UTF-8"
 	}
 }
 
