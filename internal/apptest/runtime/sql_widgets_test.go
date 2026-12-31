@@ -69,6 +69,7 @@ func TestSQLPreview(t *testing.T) {
 		{"SELECT 1", "trend", 400, "display"},
 		{"SELECT DATE '2026-03-01', 3 UNION ALL SELECT DATE '2026-01-01', 1 UNION ALL SELECT DATE '2026-03-01', 4", "trend", 200, `"rows":[["2026-01-01","1"],["2026-03-01","3"],["2026-03-01","4"]]`},
 		{"SELECT 1; INSERT INTO tag DEFAULT VALUES", "table", 400, "SELECT"},
+		{"SELECT date_trunc('month', DATE '2026-03-09'), avg(i) FROM range(4) t(i)", "trend", 200, `"rows":[["2026-03-01","1.50000000"]]`},
 		{"SELECT 'March', 3 UNION ALL SELECT 'January', 1", "trend", 200, `"rows":[["March","3"],["January","1"]]`},
 	}
 	for _, tc := range cases {
@@ -114,7 +115,7 @@ func TestSQLFormats(t *testing.T) {
 	}{
 		{"1", httpclient.FormatPct, `[["1"]]`},
 		{"1.5", httpclient.FormatNumber, `[["1.50000000"]]`},
-		{"DATE '2026-05-01'", httpclient.FormatDate, "2026-05-01"},
+		{"date_trunc('month', DATE '2026-05-09')", httpclient.FormatDate, "2026-05-01"},
 		{"DATE '2026-05-01'", httpclient.FormatMonthName, "2026-05-01"},
 	} {
 		formats := httpclient.SQLWidgetFormats{"figure": tc.format}

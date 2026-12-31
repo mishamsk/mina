@@ -114,7 +114,7 @@ func TestLiveTextIsRejectedByField(t *testing.T) {
 	const variables = `{"id":"n","kind":"value","label":"N","type":"integer","value":1},
 		{"id":"texts","kind":"list","label":"Texts","type":"text","values":[]},
 		{"id":"spend","kind":"filter","label":"Spend","expression":"class:spend"},
-		{"id":"sums","kind":"query","label":"Sums","columns":{"total":"decimal"},"sql":"SELECT CAST(1 AS DECIMAL(18,8)) AS total"}`
+		{"id":"sums","kind":"query","label":"Sums","columns":{"total":"decimal"},"sql":"SELECT 1 AS total"}`
 	var rejections []rejection
 	for _, tc := range []struct{ text, want string }{
 		{"{{missing}}", "names {{missing}}, which is not a variable of the page"},

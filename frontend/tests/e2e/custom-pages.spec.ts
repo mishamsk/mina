@@ -483,7 +483,7 @@ test("a big number follows an input control until Reset", async ({ page }) => {
         kind: "query",
         label: "Next year",
         columns: { spent: "decimal" },
-        sql: "SELECT CAST(1000 + 10 * CAST($rate AS DECIMAL(18, 8)) AS DECIMAL(18, 2)) AS spent",
+        sql: "SELECT 1000 + 10 * $rate AS spent",
       },
     ],
     widgets: [

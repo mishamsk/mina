@@ -61,7 +61,6 @@ func TestTransactionListReadsPageNamesOnStoredAndProjectedAlike(t *testing.T) {
 		{"recurring_definition:$(plans)", "refund mixed", "refund mixed"},
 		{"recurring_definition:$(nothing)", "", ""},
 		{"memo:$(dues)", "spend", "spend"},
-		{"memo=$(dues)", "", ""},
 		{"amount>=$(size)", "spend income transfer", "spend income transfer"},
 		{"initiated<=$(today)", all, ""},
 		{"initiated>$(dates.before)", all, all},

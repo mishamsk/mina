@@ -231,7 +231,7 @@ func TestPageRecordSaysWhatItsVariablesAndWidgetsRead(t *testing.T) {
 		"widgets":[
 		{"id":"note","kind":"markdown","config":{"text":"Costs $food"}},
 		{"id":"spent","kind":"stat","config":{"label":"Through {{as_of}}","measure":"net_spend","filter":"meals","from":"2026-01-01","to":"$(dates.cutoff)"}},
-		{"id":"shops","kind":"sql","config":{"query":"SELECT count(*) AS cutoff FROM records JOIN Meals USING (transaction_id)","display":"table"}},
+		{"id":"shops","kind":"sql","config":{"query":"WITH cutoff AS (SELECT 1) SELECT count(*) AS cutoff FROM cutoff, records JOIN Meals USING (transaction_id)","display":"table"}},
 		{"id":"list","kind":"transactions","config":{"form":"preview","limit":3,"style":"table","filter":"initiated<=$(cutoff.day)"}}]}`
 	want := httpclient.PageReads{
 		Variables: map[string][]string{"meals": {"bounds", "dates", "as_of", "food"}, "bounds": {"dates", "as_of"}, "dates": {"as_of"}},
