@@ -103,10 +103,9 @@ func (b approvalBatch) merge(ctx context.Context, link Link) (Link, error) {
 	var err error
 	switch link.Kind {
 	case KindExpectedBill:
-		day := b.lines[link.Record.RecordID].InitiatedDay
-		posted := transactions.SettlementTimestampFromInitiatedDate(day)
+		posted := transactions.SettlementTimestampFromInitiatedDate(b.lines[link.Record.RecordID].InitiatedDay)
 		if _, err = b.books.Recurring.ConfirmExpected(ctx, link.Other.TransactionID, recurring.ConfirmExpectedInput{
-			ActualDate: &day, Settlement: transactions.SettlementIntent{Status: transactions.SettlementStatusPosted, PostedDate: &posted},
+			Settlement: transactions.SettlementIntent{Status: transactions.SettlementStatusPosted, PostedDate: &posted},
 		}); err != nil {
 			return Link{}, err
 		}

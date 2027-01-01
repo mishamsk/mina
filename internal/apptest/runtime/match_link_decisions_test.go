@@ -40,6 +40,11 @@ func TestMatchLinksMergeABillWithItsBankLine(t *testing.T) {
 	household.requireCounts(household.loadHistory(apptest.PlaidPage{Added: []apptest.PlaidLine{power}}, apptest.PlaidPage{}), 0, 0, 0)
 	household.requireBooks(apart...)
 	household.requireLinks("expected_bill rejected not exact close_amount: checking:Everyday -70 #power ~ checking:Everyday -70 of 2026-08-06")
+
+	household.recurs("Bills:Water", "2026-08-14", side{account: household.checking, amount: "-35"}, side{account: household.grocer, category: &household.food, amount: "35"})
+	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{bankLine("water, dated tomorrow", bankChecking, "35", "2026-08-15")}})
+	household.requireMerged(household.linkOf("water"))
+	household.requireBooks(append(apart, "2026-08-15: checking:Everyday -35 posted 2026-08-15 reconciled #water, dated tomorrow | expense:Grocer 35 [Food] reconciled")...)
 	household.requireReopens()
 }
 
