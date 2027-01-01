@@ -96,10 +96,7 @@ const SignIn = ({
   );
 };
 
-/**
- * The sign-ins in progress. Whenever the browser returns to this tab, the waiting ones are checked once in turn, up to one that
- * fails, because the next check would clear its error.
- */
+/** The sign-ins in progress. Each waiting one is checked once whenever the browser returns to this tab. */
 export const SignIns = ({
   actions,
   status,
@@ -109,6 +106,7 @@ export const SignIns = ({
 }) => {
   const check = (signIn: ProviderSignIn, asked: boolean) =>
     actions.run({
+      automatic: !asked,
       call: () => plaid.checkSignIn(signIn.handle),
       failure: "The sign-in could not be checked.",
       notice: ({ state }) =>
@@ -118,7 +116,7 @@ export const SignIns = ({
     });
   const onReturn = useEffectEvent(async () => {
     for (const signIn of status.sign_ins) {
-      if (signIn.state === "pending" && !(await check(signIn, false))) return;
+      if (signIn.state === "pending") await check(signIn, false);
     }
   });
   useEffect(() => {

@@ -13,6 +13,8 @@ interface ActionResult<Data> {
 export interface PlaidAction<Data> {
   /** What shows the action's error: a connection's handle or a dialog's id, or the head without one. */
   readonly at?: string;
+  /** Mina starts it by itself, so every error on screen stays. */
+  readonly automatic?: boolean;
   readonly call: () => Promise<ActionResult<Data>>;
   /** Names what was not done, when the server gives no sentence of its own. */
   readonly failure: string;
@@ -31,10 +33,15 @@ export interface PlaidActions {
   readonly showNotice: (message: string) => void;
 }
 
+const head = "head";
+
 export const usePlaidActions = (): PlaidActions => {
   const runningRef = useRef(false);
   const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<{ at?: string; message: string }>();
+  /** The errors since the person's last action, by what shows them. */
+  const [failures, setFailures] = useState<
+    Readonly<Partial<Record<string, string>>>
+  >({});
   const [notice, setNotice] = useState<PlaidActions["notice"]>();
 
   const showNotice = (message: string) =>
@@ -42,24 +49,22 @@ export const usePlaidActions = (): PlaidActions => {
 
   return {
     dismissNotice: () => setNotice(undefined),
-    failureAt: (at) => (failure?.at === at ? failure?.message : undefined),
+    failureAt: (at = head) => failures[at],
     notice,
     pending,
     run: async (action) => {
       if (runningRef.current) return false;
       runningRef.current = true;
       setPending(true);
-      setFailure(undefined);
+      if (!action.automatic) setFailures({});
       const result = await action.call();
       await refreshProviderStatus();
       runningRef.current = false;
       setPending(false);
       if (!result.data) {
-        setFailure({
-          at: action.at,
-          message:
-            result.failure ?? apiErrorMessage(result.error, action.failure),
-        });
+        const message =
+          result.failure ?? apiErrorMessage(result.error, action.failure);
+        setFailures((shown) => ({ [action.at ?? head]: message, ...shown }));
         return false;
       }
       const message = action.notice(result.data);
