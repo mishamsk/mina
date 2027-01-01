@@ -22,6 +22,7 @@ import { useTableEntryFocus } from "@/features/app-shell";
 import {
   AccountDisplayLabel,
   AmountText,
+  bankLineName,
   displayStatusLabel,
   formatRecordDateParts,
   FqnPath,
@@ -433,6 +434,7 @@ export const AccountRegisterTable = ({
               const pending = displayStatus === "pending";
               const expected = displayStatus === "expected";
               const showStatus = displayStatus !== undefined;
+              const memo = record.memo || bankLineName(record);
 
               return (
                 <tr
@@ -517,10 +519,15 @@ export const AccountRegisterTable = ({
                     )}
                   </td>
                   <td className="account-register-memo-column px-3 py-2">
-                    {record.memo ? (
-                      <Tooltip label={record.memo} className="block min-w-0">
-                        <div className="text-muted-foreground truncate">
-                          {record.memo}
+                    {memo ? (
+                      <Tooltip label={memo} className="block min-w-0">
+                        <div
+                          className={cn(
+                            "text-muted-foreground truncate",
+                            !record.memo && "text-xs",
+                          )}
+                        >
+                          {memo}
                         </div>
                       </Tooltip>
                     ) : null}

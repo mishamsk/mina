@@ -12,6 +12,12 @@ export const bankLines = (transaction: Transaction): readonly BankLine[] =>
     (record): record is BankLine => record.import_details !== undefined,
   );
 
+/** What the bank calls a record it reported. */
+export const bankLineName = ({
+  import_details: details,
+}: JournalRecord): string | undefined =>
+  details?.merchant_name ?? details?.description ?? undefined;
+
 export const isSuspenseAccount = (
   accountId: number,
   maps: Pick<LookupMaps, "accountsById">,

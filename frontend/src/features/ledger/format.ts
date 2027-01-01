@@ -18,7 +18,7 @@ import {
   timestampDateValue,
 } from "@/utils/date";
 
-import { bankLines } from "./bank-line";
+import { bankLineName } from "./bank-line";
 
 export interface LookupMaps {
   readonly accountsById: ReadonlyMap<number, Account>;
@@ -299,12 +299,9 @@ export const lineMemo = (transaction: Transaction): string | undefined => {
   const memo = uniformValue(
     memos.length > 0
       ? memos
-      : bankLines(transaction)
-          .map(
-            ({ import_details: details }) =>
-              details.merchant_name ?? details.description,
-          )
-          .filter((text): text is string => Boolean(text)),
+      : transaction.records
+          .map(bankLineName)
+          .filter((name): name is string => Boolean(name)),
   );
   return memo === "mixed" ? undefined : memo;
 };
