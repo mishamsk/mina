@@ -88,7 +88,7 @@ A Mina page can be a household spending report: big numbers fed by a sum over on
 | `donut` | a name, then a numeric amount | none | rows as returned when there are five or fewer, else the five largest in query order, then `Other`; rows with a negative amount last; `total`; `shares`, one percent for each row; `not_drawn` |
 | `scatter` | the columns its settings name | `x`, `y`; optional `size`, `series`, `name` | nothing |
 
-- Settings name columns by the name the query returns. The database numbers a repeated name, so names are unique.
+- Settings name columns by the name the query returns, so a query gives every column its own name with `AS`.
 - A `light` series follows the series it restates. A single sideways bar of shares draws as the strip with its amount legend; it has no setting.
 - `shares` and `donut` draw positive amounts only, and their totals, shares and `Other` count those alone. `not_drawn` counts the negative ones, which the card states under the chart.
 - A result that does not fit its display or a setting that names no column is refused with a message that starts `display:`.
