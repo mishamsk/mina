@@ -140,8 +140,7 @@ const DiscardedWork = ({
   return (
     <>
       <p>
-        Approving merges the two records into one and deletes the other import,
-        with the work on it:
+        Approving merges the two transactions into one and discards this work:
       </p>
       <ul className="list-disc pl-5">
         {lost.map(([label, values]) =>
