@@ -531,7 +531,7 @@ plaid-sandbox-serve port="18084": plaid-keys build
 # Make Plaid Sandbox ask for a new sign-in on the scratch Mina's connection: just --dotenv-path <keys file> plaid-sandbox-repair.
 [group('dev-tooling')]
 plaid-sandbox-repair: plaid-keys
-    @go run ./internal/tools/plaidrepair build/plaid-sandbox
+    @go run ./internal/tools/plaidrepair build/plaid-sandbox/config.toml
 
 # Run REST integration tests.
 [group('dev-tooling')]

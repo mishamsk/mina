@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- It reads the provider configuration that a scratch Mina wrote, changes nothing in it, and makes one call for the first Sandbox connection there.
+- It takes the config file of the scratch Mina, reads the provider configuration beside it through Mina's own store, changes nothing in it, and makes one call for the first Sandbox connection there.
 - It prints one fixed sentence. Errors stay unsaid, because their text can hold a token or Plaid's raw answer.
 
 ## Boundaries
