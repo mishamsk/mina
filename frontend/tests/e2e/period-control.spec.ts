@@ -94,7 +94,7 @@ test.beforeEach(async ({ page }) => {
     ["costco this month", today],
     ["costco last month", previous],
     ["Farm stand", previous],
-    ["Before the window", shiftLocalDate(firstOfMonth, -100)],
+    ["Before the window", shiftLocalDate(firstOfMonth, -75)],
   ]) {
     const spend = await page.request.post("/api/transactions/spend", {
       data: {
