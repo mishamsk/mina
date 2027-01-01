@@ -156,7 +156,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - **Possible duplicate:** the earlier record keeps its work and takes the current line's id and import details, restored first when the bank had deleted it. The retired id and its import details move to the current line's own record, which is tombstoned. While the link stands, no later message about the retired id changes the books.
 - A request naming one link approves any kind. A request naming several approves only exact expected-bill and typed-entry links whose bank line is posted and a plain import; it skips the others. Every answer lists what merged and what was skipped, with the reason.
 - After approval the bank id lives on the surviving record, so later bank changes and deletions apply there.
-- An approval that deletes a transaction lets go of a line in it that the bank had taken back before. When the bank lists that line again, it is a new line like any other.
+- An approval that deletes a transaction lets go of a line in it that the bank had taken back before. When the bank lists that line again, it is a new line like any other. Splitting that approval apart later does not bring the line back to its old place; listed again, it is still a new line.
 
 ### Rejecting and Splitting Apart
 
