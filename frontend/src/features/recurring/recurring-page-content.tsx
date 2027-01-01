@@ -42,6 +42,7 @@ import {
   useWidgetShortcutGroup,
 } from "@/features/overlay-focus";
 import { refreshOverview } from "@/features/overview";
+import { refreshProviderStatus } from "@/features/provider-status";
 import { useRovingRows } from "@/hooks/use-roving-rows";
 import { cn } from "@/lib/utils";
 import {
@@ -167,6 +168,7 @@ export const refreshAfterRecurringDefinitionConfirmation = async () => {
     refreshFeaturedBalances(),
     refreshOverview(),
     refreshManagementLists(),
+    refreshProviderStatus(),
   ]);
 };
 

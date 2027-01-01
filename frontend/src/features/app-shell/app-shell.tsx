@@ -72,6 +72,11 @@ import {
 } from "@/features/overlay-focus";
 import { refreshPageNotices } from "@/features/page-definitions";
 import {
+  providerNeedsAttention,
+  refreshProviderStatus,
+  useProviderStatus,
+} from "@/features/provider-status";
+import {
   DefinitionEditorPanel,
   refreshAfterRecurringDefinitionMutation,
 } from "@/features/recurring";
@@ -140,17 +145,14 @@ type PixelIcon = ComponentType<SVGProps<SVGSVGElement>>;
 interface NavItem {
   readonly accountPath?: string;
   readonly active?: boolean;
+  /** Marks the entry, and says why. */
+  readonly attention?: string;
   readonly customTitle?: boolean;
   readonly pathLabel?: PathLabel;
   readonly icon: PixelIcon;
   readonly label: string;
   readonly to: To;
 }
-
-const utilityNavItems: readonly NavItem[] = [
-  { icon: Chart, label: "Status", to: "/status" },
-  { icon: SettingsCog2, label: "Settings", to: "/settings" },
-];
 
 const createEntryTypes: Readonly<Record<string, TransactionEntryType>> = {
   exchange: "exchange",
@@ -193,6 +195,7 @@ const SidebarLink = ({
       className={cn(
         navLinkClass({ collapsed }),
         item.pathLabel && !collapsed && "h-auto min-h-9",
+        item.attention && "relative",
       )}
       to={item.to}
       onClick={(event) => {
@@ -220,14 +223,28 @@ const SidebarLink = ({
           {item.label}
         </span>
       )}
+      {item.attention ? (
+        <span
+          className={cn(
+            "text-foreground grid size-5 shrink-0 place-items-center border border-[var(--border-ink)] bg-[var(--color-class-adjustment-bright)]",
+            collapsed ? "absolute -top-1 -right-1" : "ml-auto",
+          )}
+        >
+          <WarningDiamond className="size-4" aria-hidden="true" />
+          <span className="sr-only">{item.attention}</span>
+        </span>
+      ) : null}
     </Anchor>
   );
+  const detail = item.attention ?? item.accountPath;
 
-  return collapsed || (item.customTitle && !item.pathLabel) ? (
+  return collapsed ||
+    item.attention ||
+    (item.customTitle && !item.pathLabel) ? (
     <Tooltip
       label={
-        item.accountPath && item.accountPath !== item.label
-          ? `${item.label} · ${item.accountPath}`
+        detail && detail !== item.label
+          ? `${item.label} · ${detail}`
           : item.label
       }
       asChild
@@ -418,6 +435,37 @@ const HouseholdNavigation = ({
     </>
   );
 };
+const UtilityNavigation = ({
+  collapsed,
+  onNavigate,
+}: {
+  readonly collapsed: boolean;
+  readonly onNavigate?: () => void;
+}) => {
+  const needsAttention = providerNeedsAttention(useProviderStatus());
+  return (
+    <nav className="flex flex-col gap-1">
+      <SidebarLink
+        collapsed={collapsed}
+        item={{ icon: Chart, label: "Status", to: "/status" }}
+        onNavigate={onNavigate}
+      />
+      <SidebarLink
+        collapsed={collapsed}
+        item={{
+          attention: needsAttention
+            ? "A bank connection needs attention"
+            : undefined,
+          icon: SettingsCog2,
+          label: "Settings",
+          to: "/settings",
+        }}
+        onNavigate={onNavigate}
+      />
+    </nav>
+  );
+};
+
 const NavigationSections = ({
   collapsed,
   logoutButtonRef,
@@ -454,16 +502,7 @@ const NavigationSections = ({
       )}
     >
       <Separator className="col-span-full" />
-      <nav className="flex flex-col gap-1">
-        {utilityNavItems.map((item) => (
-          <SidebarLink
-            key={item.label}
-            item={item}
-            collapsed={collapsed}
-            onNavigate={onNavigate}
-          />
-        ))}
-      </nav>
+      <UtilityNavigation collapsed={collapsed} onNavigate={onNavigate} />
       {showLogout ? (
         <LogoutButton
           buttonRef={logoutButtonRef}
@@ -1436,6 +1475,9 @@ const ShellFrame = () => {
 export const AppShell = () => {
   const { data } = useShell();
   const answerEntity = useKnownEntities(destinationEntities(data));
+  useEffect(() => {
+    void refreshProviderStatus();
+  }, []);
   return (
     <DestinationEntitiesContext value={answerEntity}>
       <ShellFrame />

@@ -6,7 +6,6 @@ import {
   type ConnectionLoad,
   type ConnectionLoadFromStartReason,
   type ConnectionLoadLeftOutLine,
-  type ConnectionLoadSkipReason,
   type DatabaseBackupRun,
   type ExchangeRateLoadingRun,
   getAuditLogCompactionRun,
@@ -27,6 +26,7 @@ import {
   startAuditLogCompactionRun,
   startDatabaseBackupRun,
 } from "@/api";
+import { loadSkipWords } from "@/features/provider-status";
 import {
   startExchangeRateLoad,
   startInflationIndexLoad,
@@ -170,14 +170,6 @@ const InflationIndexLoadingRunDetail = ({
   </DefinitionList>
 );
 
-const skipReasons: Record<ConnectionLoadSkipReason, string> = {
-  bank_unavailable: "the bank or Plaid could not be reached",
-  history_not_ready: "Plaid has not read the bank yet",
-  needs_repair: "the bank asks for a new sign-in",
-  not_configured: "Plaid did not accept its keys",
-  try_later: "Plaid asks to try later",
-};
-
 const fromStartReasons: Record<ConnectionLoadFromStartReason, string> = {
   asked: "asked for",
   mapping_changed: "a mapping or a first day changed",
@@ -198,7 +190,7 @@ const ConnectionLoadDetail = ({
   <li className="grid gap-3 border-t-2 border-[var(--hairline)] pt-4">
     <p className="font-heading text-sm">{connection.bank_name}</p>
     {connection.skip_reason ? (
-      <p>Skipped: {skipReasons[connection.skip_reason]}.</p>
+      <p>Skipped: {loadSkipWords[connection.skip_reason]}.</p>
     ) : (
       <DefinitionList>
         <DefinitionField

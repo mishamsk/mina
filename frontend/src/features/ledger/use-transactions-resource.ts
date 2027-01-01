@@ -8,6 +8,7 @@ import {
 } from "@/api";
 import { refreshFeaturedBalances } from "@/features/featured-balances";
 import { refreshOverview } from "@/features/overview";
+import { refreshProviderStatus } from "@/features/provider-status";
 import {
   getTransactionsSnapshot,
   invalidateAccountHeader,
@@ -141,5 +142,6 @@ export const refreshAfterTransactionWrite = async (
     refreshManagementLists(),
     refreshFeaturedBalances(),
     refreshOverview(),
+    refreshProviderStatus(),
   ]);
 };

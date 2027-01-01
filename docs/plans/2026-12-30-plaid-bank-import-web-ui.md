@@ -142,11 +142,11 @@ Makes true: the Plaid tab lines of `docs/webui-design.md#status-and-settings` ap
   - `docs/PLAID-TESTING.md`, the browser journey: after the mapping change, unlink a mapped bank account.
 - Update the package docs of every touched frontend package.
 
-- [ ] `frontend/tests/e2e/backend-lifecycle.ts` starts a test on a fresh database with `serve --demo` when the test asks for it, with the template's anchor date and month limit.
-- [ ] The first half of the journey of `docs/PLAID-TESTING.md` runs on it: open Settings, switch to the Plaid tab, see both demo connections and their states, change a mapping and confirm its first day, and unlink a mapped bank account.
-- [ ] Screenshots at 1440x900 from `just ui-evidence`. In its `demo` mode: the Plaid tab with both connections; the mapping editor; an account page with bank feed state; a finished demo load on Status. In its `made-up-keys` mode: the Plaid tab with keys and no connection.
-- [ ] `just pre-commit`, `just test`, and `just test-frontend-e2e` pass.
-- [ ] Commit as `feat(webui): manage bank connections on the Plaid tab`.
+- [x] `frontend/tests/e2e/backend-lifecycle.ts` starts a test on a fresh database with `serve --demo` when the test asks for it, with the template's anchor date and month limit.
+- [x] The first half of the journey of `docs/PLAID-TESTING.md` runs on it: open Settings, switch to the Plaid tab, see both demo connections and their states, change a mapping and confirm its first day, and unlink a mapped bank account.
+- [x] Screenshots at 1440x900 from `just ui-evidence`. In its `demo` mode: the Plaid tab with both connections; the mapping editor; an account page with bank feed state; a finished demo load on Status. In its `made-up-keys` mode: the Plaid tab with keys and no connection.
+- [x] `just pre-commit`, `just test`, and `just test-frontend-e2e` pass.
+- [x] Commit as `feat(webui): manage bank connections on the Plaid tab`.
 
 ### Task 3: The Review page settles match links and bank lines
 
