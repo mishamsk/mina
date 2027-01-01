@@ -21,7 +21,11 @@ import {
   loadSkipWords,
 } from "@/features/provider-status";
 import { cn } from "@/lib/utils";
-import { formatInstantDateTime, formatLocalCivilDate } from "@/utils/date";
+import {
+  formatInstantDateTime,
+  formatLocalCivilDate,
+  timestampDateValue,
+} from "@/utils/date";
 
 import type { PlaidActions } from "./use-plaid-actions";
 import {
@@ -53,7 +57,9 @@ const Fact = ({
 
 const consentText = (connection: ProviderConnection): string => {
   if (connection.consent_expires_at) {
-    return formatLocalCivilDate(connection.consent_expires_at);
+    return formatLocalCivilDate(
+      timestampDateValue(connection.consent_expires_at),
+    );
   }
   return connection.health === "healthy" ? "No end" : "Not known";
 };

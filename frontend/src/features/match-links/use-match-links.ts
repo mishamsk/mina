@@ -2,10 +2,13 @@ import {
   apiErrorMessage,
   listMatchLinks,
   listTransactions,
+  type MatchLink,
   type MatchLinkState,
 } from "@/api";
 import { refreshWidgetResources, useListResource } from "@/store";
 
+/** The most links one read returns. */
+const maxPageSize = 500;
 const reviewListFilter = "bank_line:unreconciled and lifecycle:active";
 
 /** Reads again every mounted list of match links and the count of what waits on Review. */
@@ -22,15 +25,22 @@ export const useMatchLinks = (query: {
     "matchLinks",
     JSON.stringify(query),
     async () => {
-      const { data, error } = await listMatchLinks({
-        query: {
-          limit: query.limit,
-          state: query.state,
-          transaction_id: query.transactionId,
-        },
-      });
-      if (!data) throw new Error(apiErrorMessage(error));
-      return { links: data.match_links, totalCount: data.total_count };
+      const links: MatchLink[] = [];
+      let totalCount: number;
+      do {
+        const { data, error } = await listMatchLinks({
+          query: {
+            limit: Math.min(query.limit - links.length, maxPageSize),
+            offset: links.length,
+            state: query.state,
+            transaction_id: query.transactionId,
+          },
+        });
+        if (!data) throw new Error(apiErrorMessage(error));
+        links.push(...data.match_links);
+        totalCount = data.total_count;
+      } while (links.length < Math.min(query.limit, totalCount));
+      return { links, totalCount };
     },
     ({ links }) => links.length > 0,
   );
