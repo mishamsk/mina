@@ -52,7 +52,8 @@ const (
 	BankLineInBooks BankLineState = "in_books"
 	// BankLineBankDeleted is a line the bank took back; it returns when the bank lists it again.
 	BankLineBankDeleted BankLineState = "bank_deleted"
-	// BankLineClosed is a line a person deleted or cancelled, or that an approved match link absorbed; no bank change reopens it.
+	// BankLineClosed is a line whose transaction a person deleted or cancelled, or an approved match link deleted, also when the bank had
+	// taken the line back before; no bank change reopens it.
 	BankLineClosed BankLineState = "closed"
 )
 

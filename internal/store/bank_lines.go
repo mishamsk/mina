@@ -104,9 +104,16 @@ func (s *TransactionStore) BankLinesByRecord(ctx context.Context, recordIDs []in
 	return byRecord, nil
 }
 
+// isBankDeleted tells, over the aliases details and tx, whether the bank's deletion is why a marked line is out of the books. The bank's
+// deletion of a transaction marks a line at the same moment; one that a person or an approval deleted later has no such line.
+func (s *AppDB) isBankDeleted() string {
+	return `(details.bank_deleted_at IS NOT NULL AND tx.lifecycle_status = CAST('ACTIVE' AS ` + s.accountingName("transaction_lifecycle_status") + `)
+		AND (tx.tombstoned_at IS NULL OR tx.tombstoned_at IN (SELECT bank_deleted_at FROM ` + s.accountingName("import_details") + ` WHERE bank_deleted_at IS NOT NULL)))`
+}
+
 func (s *TransactionStore) bankLines(ctx context.Context, condition string, args []any) (lines []transactions.BankLine, err error) {
 	rows, err := s.db.query().QueryContext(ctx, `SELECT jr.external_id, jr.transaction_id, jr.tombstoned_at IS NULL, CAST(tx.lifecycle_status AS VARCHAR),
-	EXISTS (SELECT 1 FROM `+s.db.accountingName("match_link")+` link WHERE link.absorbed_record_id = jr.record_id),
+	`+s.db.isBankDeleted()+`,
 	`+importDetailsColumns+`
 FROM `+s.db.accountingName("import_details")+` details
 JOIN `+s.db.accountingName("journal_record")+` jr ON jr.record_id = details.record_id
@@ -122,10 +129,10 @@ WHERE `+condition, args...)
 	}()
 	for rows.Next() {
 		var line transactions.BankLine
-		var active, absorbed bool
+		var active, bankDeleted bool
 		var lifecycle string
 		var details scannedImportDetails
-		if err := rows.Scan(append([]any{&line.ID, &line.TransactionID, &active, &lifecycle, &absorbed}, details.destinations()...)...); err != nil {
+		if err := rows.Scan(append([]any{&line.ID, &line.TransactionID, &active, &lifecycle, &bankDeleted}, details.destinations()...)...); err != nil {
 			return nil, fmt.Errorf("scan bank line: %w", err)
 		}
 		if line.Details, err = details.importDetails(); err != nil {
@@ -133,7 +140,7 @@ WHERE `+condition, args...)
 		}
 		line.RecordID = details.recordID.Int64
 		switch {
-		case line.Details.BankDeletedAt != nil && !absorbed:
+		case bankDeleted:
 			line.State = transactions.BankLineBankDeleted
 		case active && lifecycle == enumValue(transactions.LifecycleStatusActive):
 			line.State = transactions.BankLineInBooks

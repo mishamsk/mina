@@ -1,8 +1,6 @@
 package runtime_test
 
 import (
-	"context"
-	"net/http"
 	"path/filepath"
 	"testing"
 
@@ -176,9 +174,7 @@ func TestPlaidLeavesALineThatAPersonDeletedOrCancelled(t *testing.T) {
 	held := apptest.PlaidLine{ID: "held", AccountID: bankCard, Amount: "80", Date: "2026-08-10", Name: "Hotel", Pending: true}
 	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{line, held}})
 	household.deleteLine("groceries")
-	hotel, _ := household.line("held")
-	response, err := household.REST().CancelTransactionWithResponse(context.Background(), hotel.TransactionId)
-	requireClientResponse(t, "cancel transaction", err, response.StatusCode(), http.StatusOK, response.Body)
+	household.cancelLine("held")
 	cancelled := "2026-08-10 cancelled: card:Travel -80 pending 2026-08-10 #held | system:suspense 80"
 	household.requireBooks(cancelled)
 

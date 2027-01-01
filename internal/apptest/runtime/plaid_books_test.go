@@ -300,3 +300,10 @@ func (h *plaidHousehold) deleteLine(id string) {
 	response, err := h.REST().DeleteTransactionWithResponse(context.Background(), transaction.TransactionId)
 	requireClientResponse(h.t, "delete transaction", err, response.StatusCode(), http.StatusNoContent, response.Body)
 }
+
+func (h *plaidHousehold) cancelLine(id string) {
+	h.t.Helper()
+	transaction, _ := h.line(id)
+	response, err := h.REST().CancelTransactionWithResponse(context.Background(), transaction.TransactionId)
+	requireClientResponse(h.t, "cancel transaction", err, response.StatusCode(), http.StatusOK, response.Body)
+}

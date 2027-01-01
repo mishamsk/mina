@@ -106,8 +106,8 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - A missing line is not a deleted line: after a read from the start, a known line the bank no longer lists stays untouched.
 - A removal of a line in the books tombstones its transaction and sets the bank-deleted mark, whatever work the transaction carries. The mark is set only then.
 - When the transaction holds another bank line, as an approved transfer does, only the removed record is tombstoned; the suspense rule of [bank changes](#bank-changes) rebalances the transaction and the remaining line returns to `UNRECONCILED`.
-- A bank line a person deleted or cancelled has no mark. Removals, changes, and relistings leave it as it is.
-- A line with the mark that the bank lists again with an amount comes back: the record is restored, the mark is cleared, and bank changes apply.
+- A bank line whose transaction a person deleted or cancelled stays as it is, also when the bank had taken the line back before. Removals, changes, and relistings do not touch it.
+- Any other line with the mark that the bank lists again with an amount comes back: the record is restored, the mark is cleared, and bank changes apply.
 - An approved match link makes one record of two, so a merged entry is deleted with its bank line.
 
 ## Replacements the Bank Names

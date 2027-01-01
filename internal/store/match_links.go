@@ -51,7 +51,7 @@ func (s *MatchLinkStore) lines(ctx context.Context) ([]matchlinks.Line, error) {
 	WHERE jr.tombstoned_at IS NOT DISTINCT FROM tx.tombstoned_at
 	GROUP BY jr.transaction_id
 ), approved AS (
-	SELECT record_id, other_record_id, absorbed_record_id FROM `+s.db.accountingName("match_link")+`
+	SELECT record_id, other_record_id FROM `+s.db.accountingName("match_link")+`
 	WHERE state = CAST('APPROVED' AS `+s.db.accountingName("match_link_state")+`)
 )
 SELECT jr.record_id, jr.transaction_id, jr.account_id, details.currency, details.amount, jr.amount, details.bank_date,
@@ -65,9 +65,8 @@ FROM `+s.db.accountingName("import_details")+` details
 JOIN `+s.db.accountingName("journal_record")+` jr ON jr.record_id = details.record_id
 JOIN `+s.db.accountingName("transaction")+` tx ON tx.transaction_id = jr.transaction_id
 JOIN parents ON parents.transaction_id = jr.transaction_id
-WHERE jr.record_id NOT IN (SELECT absorbed_record_id FROM approved)
-	AND (details.bank_deleted_at IS NOT NULL
-		OR jr.tombstoned_at IS NULL AND tx.lifecycle_status = CAST('ACTIVE' AS `+s.db.accountingName("transaction_lifecycle_status")+`))
+WHERE `+s.db.isBankDeleted()+`
+	OR jr.tombstoned_at IS NULL AND tx.lifecycle_status = CAST('ACTIVE' AS `+s.db.accountingName("transaction_lifecycle_status")+`)
 ORDER BY jr.record_id`)
 	if err != nil {
 		return nil, fmt.Errorf("read bank lines to match: %w", err)

@@ -157,6 +157,37 @@ func TestMatchLinksMergeATransfer(t *testing.T) {
 	household.requireReopens()
 }
 
+func TestMatchLinksLeaveATransferThatAPersonDeletedOrCancelled(t *testing.T) {
+	household := newMatchLinkHousehold(t)
+	out, in := bankLine("out", bankChecking, "200", "2026-08-10"), bankLine("in", bankCard, "-200", "2026-08-10")
+	heldOut, heldIn := bankLine("held out", bankChecking, "300", "2026-08-10"), bankLine("held in", bankCard, "-300", "2026-08-10")
+	out.Pending, in.Pending, heldOut.Pending, heldIn.Pending = true, true, true, true
+	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{out, in, heldOut, heldIn}})
+	household.requireMerged(household.linkOf("out"))
+	household.requireMerged(household.linkOf("held out"))
+	household.requireCounts(household.load(apptest.PlaidPage{Removed: []string{"in", "held in"}}), 0, 0, 2)
+	household.deleteLine("out")
+	household.cancelLine("held out")
+	cancelled := "2026-08-10 cancelled: checking:Everyday -300 pending 2026-08-10 #held out | system:suspense 300"
+	household.requireBooks(cancelled)
+	links := household.links()
+
+	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{in, heldIn}}), 0, 0, 0)
+	household.requireBooks(cancelled)
+	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{
+		bankLine("in posted", bankCard, "-200", "2026-08-11"), bankLine("held in posted", bankCard, "-300", "2026-08-11"),
+	}}), 2, 0, 0)
+	household.requireBooks(
+		cancelled,
+		"2026-08-11: card:Travel 200 posted 2026-08-11 #in posted | system:suspense -200",
+		"2026-08-11: card:Travel 300 posted 2026-08-11 #held in posted | system:suspense -300",
+	)
+	if after := household.links(); !reflect.DeepEqual(after, links) {
+		t.Fatalf("match links = %+v, want no new one: %+v", after, links)
+	}
+	household.requireReopens()
+}
+
 func TestMatchLinksMergeAPossibleDuplicate(t *testing.T) {
 	household := newMatchLinkHousehold(t)
 	retired, current := bankLine("retired", bankChecking, "90", "2026-08-01"), bankLine("current", bankChecking, "90", "2026-08-03")
