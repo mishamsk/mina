@@ -31,7 +31,7 @@
 - Page reads, writes, SQL previews and full validation load stored entities only when a document names one. SQL widget data reads never load the reference snapshot. Writes hold the shared lease through upsert and reject the first unresolved reference by indexed field. A notice's message is the same diagnostic writes and validation give, IDs included; its reference describes the missing entity without an ID for the browser to prefix with its subject. A page read repeats a problem as a notice on every widget it affects, while validation warns once, by the field that holds the reference.
 - Transactions and records are referenced by ID only, and the reference read looks up just those the documents name.
 - References use IDs, exact names, or at-or-under paths per [hierarchy semantics](../../../docs/hierarchy-semantics.md). Filter terms come from the transaction DSL parser and flow-report checks from `dataaggregates`. Saved previews take 1–8 rows. Saved chart exclusions match the breakdown independently of rank or membership. A single included Category path accepts both IDs and immediate child paths.
-- A future anchor date, a report's or a period's, is rejected only on save and, for a period, in a preview; the omitted CPI base is never written, so it keeps following the latest published month.
+- A future anchor date, a report's or a period's, is rejected only on save and, for a period, in a preview or a session input; the omitted CPI base is never written, so it keeps following the latest published month.
 
 ### Widget binding and placement
 
@@ -55,7 +55,7 @@
 
 - Account summaries and registers require `config.read_only` true unless they follow the page.
 - A management list with `config.read_only` omitted or false and a full browser are the editors. Both preview styles take an optional filter.
-- Reports that read a period omit the three window fields. Only unbound reports take selectors and `filter`, the ID of a filter variable. A report following a Category leaf needs the Accounts breakdown. For a Category group it names children by group and child path.
+- Reports with `reads.period` omit the three window fields. Only unbound reports take selectors and `filter`, the ID of a filter variable. A report following a Category leaf needs the Accounts breakdown. For a Category group it names children by group and child path.
 
 ## Boundaries
 

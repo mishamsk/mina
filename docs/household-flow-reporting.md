@@ -120,7 +120,7 @@ Every scope accepts the same chart and inflation settings. Omitted fields resolv
 
 ## Experience Requirements
 
-- Controls form one inline chart deck: the Nominal/Real toggle and trend sit in the graph's upper-right; the checklist footer holds named-series step buttons at left and the breakdown toggle at right; grain sits left of a two-thumb window below the x-axis unless the report reads a period of its page.
+- Controls form one inline chart deck: the Nominal/Real toggle and trend sit in the graph's upper-right; the checklist footer holds named-series step buttons at left and the breakdown toggle at right; grain sits left of a two-thumb window below the x-axis unless the report names a period in `reads.period`.
 - Repeated series colors remain distinguishable through labels, checkboxes, tooltip text, and signs; color is never the only series identifier.
 - Empty, sparse, filtered, and large-series reports stay responsive, accessible, theme-compatible, and local-first.
 - During refetch, clients keep the last successful dataset visible, ignore or cancel stale responses, and present recoverable errors.

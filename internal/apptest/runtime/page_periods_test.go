@@ -50,10 +50,11 @@ func TestPagePeriodIsReadByName(t *testing.T) {
 		}
 		big, err := client.REST().GetWidgetFiguresWithResponse(t.Context(), "custom_figures", "big", figures)
 		requireClientResponse(t, "read measure", err, big.StatusCode(), http.StatusOK, big.Body)
-		if got := amountText(big.JSON200.Measure.Value); got != tc.sum {
-			t.Errorf("%v: measure = %s, want %s", tc.inputs, got, tc.sum)
+		measure := big.JSON200.Measure
+		if got, dates := amountText(measure.Value), fmt.Sprintf("%s %s", measure.From, measure.To); got != tc.sum || dates != tc.dates {
+			t.Errorf("%v: measure = %s over %s, want %s over %s", tc.inputs, got, dates, tc.sum, tc.dates)
 		}
-		requireFigures(t, readFigures(t, client, "big", tc.inputs...), tc.figures)
+		requireFigures(t, figureLines(big.JSON200), tc.figures)
 		listed := listThroughPage(t, client, "custom_figures", "initiated>=$(review.first_day) and initiated<=$(review.last_day)", tc.inputs...)
 		requireClientResponse(t, "list", nil, listed.StatusCode(), http.StatusOK, listed.Body)
 		if listed.JSON200.TotalCount != tc.listed {
@@ -77,7 +78,7 @@ func TestPagePeriodWithoutAnEndFollowsToday(t *testing.T) {
 	require("2025-06-01 2026-05-31 2021-01-01 2026-12-31")
 	clock.Advance(24 * time.Hour)
 	require("2025-07-01 2026-06-30 2021-01-01 2026-12-31")
-	require("2026-05-01 2026-06-30 2024-01-01 2026-12-31", "review=month:2", "years=year:3")
+	require("2023-01-01 2025-12-31 2026-04-01 2026-06-30", "review=year:3:2025-12-31", "years=month:3")
 }
 
 func TestPagePeriodsAreRejectedByField(t *testing.T) {

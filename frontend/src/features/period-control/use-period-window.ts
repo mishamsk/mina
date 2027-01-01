@@ -137,17 +137,12 @@ export const usePeriodInput = (pageRead: PageRead, id: string) => {
   };
 };
 
-/** The window of a period with its end worked out, undefined until the server's date is known to one without an end. */
-export const periodWindow = (
-  pageRead: PageRead,
-  id: string,
-  state = getWidgetsSnapshot(),
-  record = getPagesSnapshot().records[pageReadKey(pageRead)]?.record,
+/** A selection with its end worked out, undefined until the server's date is known to one without an end. */
+const resolveWindow = (
+  selection: PeriodWindow | undefined,
+  today: string | undefined,
 ) => {
-  const selection = periodSelection(pageRead, id, state, record);
-  const end =
-    selection?.anchorDate ??
-    state.resources.historyRange[""]?.snapshot?.end_date;
+  const end = selection?.anchorDate ?? today;
   if (!selection || !end) return undefined;
   const { grain, periodCount } = selection;
   return {
@@ -157,21 +152,27 @@ export const periodWindow = (
   };
 };
 
+/** The window of a period, read outside React. */
+export const periodWindow = (pageRead: PageRead, id: string) => {
+  const state = getWidgetsSnapshot();
+  const { record } = getPagesSnapshot().records[pageReadKey(pageRead)] ?? {};
+  return resolveWindow(
+    periodSelection(pageRead, id, state, record),
+    state.resources.historyRange[""]?.snapshot?.end_date,
+  );
+};
+
 /** The window a report or table reads from its page. One without an end date needs the history read, so this starts it. */
 export const usePeriodWindow = (pageRead: PageRead) => {
   const period = useContext(WidgetReadsContext)?.period;
   const { record } = usePageRecordView(pageRead);
-  const window = useWidgetsStore(
+  const selection = useWidgetsStore(
     useShallow((state) =>
-      period ? periodWindow(pageRead, period, state, record) : undefined,
+      period ? periodSelection(pageRead, period, state, record) : undefined,
     ),
   );
-  const rolling = useWidgetsStore(
-    (state) =>
-      period !== undefined &&
-      !periodSelection(pageRead, period, state, record)?.anchorDate,
-  );
-  const history = useHistoryRange(rolling);
+  const history = useHistoryRange(!!selection && !selection.anchorDate);
+  const window = resolveWindow(selection, history.snapshot?.end_date);
   return {
     period,
     window,
