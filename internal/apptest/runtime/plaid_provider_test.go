@@ -173,9 +173,6 @@ func TestPlaidLeavesUnreadableConfigurationUntouched(t *testing.T) {
 		"unknown version":  `{"version": 98765, "document": {"connections": []}}`,
 		"undeclared field": `{"version": 1, "document": {"connections": [], "sign_ins": "from-the-file"}}`,
 		"no access token":  `{"version": 1, "document": {"connections": [{"handle": "from-the-file", "item_id": "from-the-file"}]}}`,
-		"no bank account handle": `{"version": 1, "document": {"connections": [
-			{"handle": "from-the-file", "access_token": "from-the-file", "item_id": "from-the-file", "bank_accounts": [{"account_id": "from-the-file"}]}
-		]}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			client := newSharedClient(t, apptest.WithPlaidKeys(), apptest.WithPlaidConfiguration(content))

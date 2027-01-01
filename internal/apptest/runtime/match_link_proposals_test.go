@@ -136,39 +136,43 @@ func TestMatchLinksAreProposedByHand(t *testing.T) {
 	}})
 	household.requireLinks()
 	typed, spent := entry.Records[0].RecordId, entry.Records[1].RecordId
-	lunch, out, in := household.recordOf("lunch"), household.recordOf("out"), household.recordOf("in")
+	lunch, out, in, lessIn := household.recordOf("lunch"), household.recordOf("out"), household.recordOf("in"), household.recordOf("less in")
 
 	byHand := household.linkByHand(typed, lunch)
-	household.linkByHand(in, out)
+	transfer := household.linkByHand(lessIn, out)
 	if again := household.linkByHand(lunch, typed); again.MatchLinkId != byHand.MatchLinkId {
 		t.Fatalf("link of the same pair the other way round = %d, want the one there is: %d", again.MatchLinkId, byHand.MatchLinkId)
 	}
 	byHandLinks := []string{
 		"typed_entry proposed not exact by_hand: card:Travel -80 #lunch ~ card:Travel -30 of 2026-07-01",
-		"transfer proposed exact by_hand: checking:Everyday -200 #out ~ card:Travel 200 #in",
+		"transfer proposed not exact by_hand: checking:Everyday -200 #out ~ card:Travel 150 #less in",
 	}
 	household.requireLinks(byHandLinks...)
 	household.findLinks()
 	household.requireLinks(byHandLinks...)
 
 	for reason, records := range map[string][2]int64{
-		"two different records":                        {lunch, lunch},
-		"one of the records must be a bank line":       {typed, spent},
-		"be on the bank line's account":                {lunch, spent},
-		"different accounts":                           {out, typed},
-		"one record takes money in":                    {in, typed},
-		"equal opposite amounts":                       {out, household.recordOf("less in")},
-		"an earlier one that the bank no longer lists": {in, household.recordOf("less in")},
+		"two different records":                  {lunch, lunch},
+		"one of the records must be a bank line": {typed, spent},
+		"be on the bank line's account":          {lunch, spent},
+		"different accounts":                     {out, typed},
+		"one record takes money in":              {in, typed},
+		"opposite amounts in one currency":       {out, lunch},
+		"delete its transaction":                 {in, lessIn},
 	} {
 		household.refuseLinkByHand(reason, records[0], records[1])
 	}
 	household.requireLinks(byHandLinks...)
 
 	household.requireMerged(byHand)
+	household.reconcileLine("out")
+	household.requireMerged(transfer)
+	merged := "2026-08-03: card:Travel -80 posted 2026-08-03 reconciled #lunch | expense:Grocer 80 [Food] reconciled"
+	untouched := "2026-08-11: card:Travel 200 posted 2026-08-11 #in | system:suspense -200"
+	household.requireBooks("2026-07-02: checking:Everyday -200 posted 2026-07-02 #out | card:Travel 150 posted 2026-08-11 #less in | system:suspense 50", merged, untouched)
+	household.splitLink(transfer)
 	household.requireBooks(
-		"2026-07-02: checking:Everyday -200 posted 2026-07-02 #out | system:suspense 200",
-		"2026-08-03: card:Travel -80 posted 2026-08-03 reconciled #lunch | expense:Grocer 80 [Food] reconciled",
-		"2026-08-11: card:Travel 200 posted 2026-08-11 #in | system:suspense -200",
+		"2026-07-02: checking:Everyday -200 posted 2026-07-02 #out | system:suspense 200", merged, untouched,
 		"2026-08-11: card:Travel 150 posted 2026-08-11 #less in | system:suspense -150",
 	)
 	household.requireReopens()
@@ -353,12 +357,11 @@ func (h *plaidHousehold) rejectLink(link httpclient.MatchLink) {
 	}
 }
 
-// approve names each link with the revision it was read at.
 func (h *plaidHousehold) approve(links ...httpclient.MatchLink) httpclient.MatchLinkApprovalResult {
 	h.t.Helper()
 	request := httpclient.ApproveMatchLinksRequest{}
 	for _, link := range links {
-		request.Approvals = append(request.Approvals, httpclient.MatchLinkApproval{MatchLinkId: link.MatchLinkId, Revision: link.Revision})
+		request.MatchLinkIds = append(request.MatchLinkIds, link.MatchLinkId)
 	}
 	response, err := h.REST().ApproveMatchLinksWithResponse(context.Background(), request)
 	requireClientResponse(h.t, "approve match links", err, response.StatusCode(), http.StatusOK, response.Body)

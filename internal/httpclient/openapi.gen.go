@@ -390,9 +390,10 @@ func (e CategorySearchItemKind) Valid() bool {
 
 // Defines values for ConnectionLoadFromStartReason.
 const (
-	ConnectionLoadFromStartReasonAsked          ConnectionLoadFromStartReason = "asked"
-	ConnectionLoadFromStartReasonMappingChanged ConnectionLoadFromStartReason = "mapping_changed"
-	ConnectionLoadFromStartReasonNoPosition     ConnectionLoadFromStartReason = "no_position"
+	ConnectionLoadFromStartReasonAsked               ConnectionLoadFromStartReason = "asked"
+	ConnectionLoadFromStartReasonMappingChanged      ConnectionLoadFromStartReason = "mapping_changed"
+	ConnectionLoadFromStartReasonNoPosition          ConnectionLoadFromStartReason = "no_position"
+	ConnectionLoadFromStartReasonPositionNotAccepted ConnectionLoadFromStartReason = "position_not_accepted"
 )
 
 // Valid indicates whether the value is a known member of the ConnectionLoadFromStartReason enum.
@@ -404,6 +405,8 @@ func (e ConnectionLoadFromStartReason) Valid() bool {
 		return true
 	case ConnectionLoadFromStartReasonNoPosition:
 		return true
+	case ConnectionLoadFromStartReasonPositionNotAccepted:
+		return true
 	default:
 		return false
 	}
@@ -412,7 +415,6 @@ func (e ConnectionLoadFromStartReason) Valid() bool {
 // Defines values for ConnectionLoadLeftOutLineReason.
 const (
 	ConnectionLoadLeftOutLineReasonAccountCurrency ConnectionLoadLeftOutLineReason = "account_currency"
-	ConnectionLoadLeftOutLineReasonNoAmount        ConnectionLoadLeftOutLineReason = "no_amount"
 	ConnectionLoadLeftOutLineReasonNoCurrency      ConnectionLoadLeftOutLineReason = "no_currency"
 )
 
@@ -420,8 +422,6 @@ const (
 func (e ConnectionLoadLeftOutLineReason) Valid() bool {
 	switch e {
 	case ConnectionLoadLeftOutLineReasonAccountCurrency:
-		return true
-	case ConnectionLoadLeftOutLineReasonNoAmount:
 		return true
 	case ConnectionLoadLeftOutLineReasonNoCurrency:
 		return true
@@ -432,14 +432,11 @@ func (e ConnectionLoadLeftOutLineReason) Valid() bool {
 
 // Defines values for ConnectionLoadSkipReason.
 const (
-	ConnectionLoadSkipReasonBankUnavailable     ConnectionLoadSkipReason = "bank_unavailable"
-	ConnectionLoadSkipReasonDisconnected        ConnectionLoadSkipReason = "disconnected"
-	ConnectionLoadSkipReasonHistoryNotReady     ConnectionLoadSkipReason = "history_not_ready"
-	ConnectionLoadSkipReasonMappingChanged      ConnectionLoadSkipReason = "mapping_changed"
-	ConnectionLoadSkipReasonNeedsRepair         ConnectionLoadSkipReason = "needs_repair"
-	ConnectionLoadSkipReasonNotConfigured       ConnectionLoadSkipReason = "not_configured"
-	ConnectionLoadSkipReasonPositionNotAccepted ConnectionLoadSkipReason = "position_not_accepted"
-	ConnectionLoadSkipReasonTryLater            ConnectionLoadSkipReason = "try_later"
+	ConnectionLoadSkipReasonBankUnavailable ConnectionLoadSkipReason = "bank_unavailable"
+	ConnectionLoadSkipReasonHistoryNotReady ConnectionLoadSkipReason = "history_not_ready"
+	ConnectionLoadSkipReasonNeedsRepair     ConnectionLoadSkipReason = "needs_repair"
+	ConnectionLoadSkipReasonNotConfigured   ConnectionLoadSkipReason = "not_configured"
+	ConnectionLoadSkipReasonTryLater        ConnectionLoadSkipReason = "try_later"
 )
 
 // Valid indicates whether the value is a known member of the ConnectionLoadSkipReason enum.
@@ -447,17 +444,11 @@ func (e ConnectionLoadSkipReason) Valid() bool {
 	switch e {
 	case ConnectionLoadSkipReasonBankUnavailable:
 		return true
-	case ConnectionLoadSkipReasonDisconnected:
-		return true
 	case ConnectionLoadSkipReasonHistoryNotReady:
-		return true
-	case ConnectionLoadSkipReasonMappingChanged:
 		return true
 	case ConnectionLoadSkipReasonNeedsRepair:
 		return true
 	case ConnectionLoadSkipReasonNotConfigured:
-		return true
-	case ConnectionLoadSkipReasonPositionNotAccepted:
 		return true
 	case ConnectionLoadSkipReasonTryLater:
 		return true
@@ -1125,7 +1116,6 @@ func (e MatchLinkKind) Valid() bool {
 
 // Defines values for MatchLinkSkipReason.
 const (
-	MatchLinkSkippedChanged         MatchLinkSkipReason = "changed"
 	MatchLinkSkippedNeedsOwnRequest MatchLinkSkipReason = "needs_own_request"
 	MatchLinkSkippedNoLongerMatches MatchLinkSkipReason = "no_longer_matches"
 	MatchLinkSkippedNotExact        MatchLinkSkipReason = "not_exact"
@@ -1137,8 +1127,6 @@ const (
 // Valid indicates whether the value is a known member of the MatchLinkSkipReason enum.
 func (e MatchLinkSkipReason) Valid() bool {
 	switch e {
-	case MatchLinkSkippedChanged:
-		return true
 	case MatchLinkSkippedNeedsOwnRequest:
 		return true
 	case MatchLinkSkippedNoLongerMatches:
@@ -1812,10 +1800,9 @@ func (e ProviderBankAccountMappingState) Valid() bool {
 
 // Defines values for ProviderConnectionErrorKind.
 const (
-	ProviderConnectionErrorKindBankUnavailable     ProviderConnectionErrorKind = "bank_unavailable"
-	ProviderConnectionErrorKindNotConfigured       ProviderConnectionErrorKind = "not_configured"
-	ProviderConnectionErrorKindPositionNotAccepted ProviderConnectionErrorKind = "position_not_accepted"
-	ProviderConnectionErrorKindTryLater            ProviderConnectionErrorKind = "try_later"
+	ProviderConnectionErrorKindBankUnavailable ProviderConnectionErrorKind = "bank_unavailable"
+	ProviderConnectionErrorKindNotConfigured   ProviderConnectionErrorKind = "not_configured"
+	ProviderConnectionErrorKindTryLater        ProviderConnectionErrorKind = "try_later"
 )
 
 // Valid indicates whether the value is a known member of the ProviderConnectionErrorKind enum.
@@ -1824,8 +1811,6 @@ func (e ProviderConnectionErrorKind) Valid() bool {
 	case ProviderConnectionErrorKindBankUnavailable:
 		return true
 	case ProviderConnectionErrorKindNotConfigured:
-		return true
-	case ProviderConnectionErrorKindPositionNotAccepted:
 		return true
 	case ProviderConnectionErrorKindTryLater:
 		return true
@@ -3734,7 +3719,7 @@ type AddressInput struct {
 
 // ApproveMatchLinksRequest defines model for ApproveMatchLinksRequest.
 type ApproveMatchLinksRequest struct {
-	Approvals []MatchLinkApproval `json:"approvals"`
+	MatchLinkIds []int64 `json:"match_link_ids"`
 }
 
 // AuditLogCompactionRun defines model for AuditLogCompactionRun.
@@ -3886,13 +3871,13 @@ type BulkRecordOperationResponse struct {
 
 // BulkReplaceTransactionAccountRequest defines model for BulkReplaceTransactionAccountRequest.
 type BulkReplaceTransactionAccountRequest struct {
-	// CategoryId Category of the records that a flow account takes over from `system:suspense`; no other replacement has one.
+	// CategoryId Category of the records that a flow account takes over from `system:suspense`; ignored in any other replacement.
 	CategoryId *int64 `json:"category_id,omitempty"`
 
 	// ReplacementAccountId Distinct non-system account compatible with the source account.
 	ReplacementAccountId int64 `json:"replacement_account_id"`
 
-	// SourceAccountId Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on plain imports.
+	// SourceAccountId Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on transactions that hold exactly one bank line.
 	SourceAccountId int64 `json:"source_account_id"`
 
 	// TransactionIds Active transaction identifiers whose matching source-account records will change.
@@ -4118,14 +4103,14 @@ type ConnectionLoad struct {
 	// FromStartReason Why the connection was read from the start; null when it was read since the last load, or not at all.
 	FromStartReason *ConnectionLoadFromStartReason `json:"from_start_reason"`
 
-	// LeftOut Bank lines that could not be booked. A later read from the start brings one once its cause is gone.
+	// LeftOut Bank lines that could not be booked. A later read from the start brings one once its cause is gone. A line that moves no money is not named.
 	LeftOut []ConnectionLoadLeftOutLine `json:"left_out"`
 
 	// SkipReason Why nothing of this connection was applied; null when it was loaded.
 	SkipReason *ConnectionLoadSkipReason `json:"skip_reason"`
 }
 
-// ConnectionLoadFromStartReason `asked`: the start of the load asked for it. `no_position`: no earlier load read the bank's whole history. `mapping_changed`: a mapping or a first day changed since the last load.
+// ConnectionLoadFromStartReason `asked`: the start of the load asked for it. `no_position`: no earlier load read the bank's whole history. `mapping_changed`: a mapping or a first day changed since the last load. `position_not_accepted`: the provider could not continue from where the last load ended.
 type ConnectionLoadFromStartReason string
 
 // ConnectionLoadLeftOutLine defines model for ConnectionLoadLeftOutLine.
@@ -4140,14 +4125,14 @@ type ConnectionLoadLeftOutLine struct {
 	Day         openapi_types.Date `json:"day"`
 	Description string             `json:"description"`
 
-	// Reason `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency. `no_amount`: the line moves no money.
+	// Reason `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency.
 	Reason ConnectionLoadLeftOutLineReason `json:"reason"`
 }
 
-// ConnectionLoadLeftOutLineReason `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency. `no_amount`: the line moves no money.
+// ConnectionLoadLeftOutLineReason `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency.
 type ConnectionLoadLeftOutLineReason string
 
-// ConnectionLoadSkipReason `needs_repair`: the bank asks for a new sign-in, or the provider no longer knows the connection. `bank_unavailable`, `try_later`, and `not_configured` are the provider's errors. `position_not_accepted`: the provider cannot continue from the last load, and a load from the start can. `history_not_ready`: the provider has not read the bank yet. `mapping_changed` and `disconnected`: that happened while the connection was read. The next load tries every one of them again.
+// ConnectionLoadSkipReason `needs_repair`: the bank asks for a new sign-in, or the provider no longer knows the connection. `bank_unavailable`, `try_later`, and `not_configured` are the provider's errors. `history_not_ready`: the provider has not read the bank yet. The next load tries every one of them again.
 type ConnectionLoadSkipReason string
 
 // ControlsPageWidget Where the one table that names it in `controls` draws its search and filter row; it holds no state. With `area` `header` it sits in the header band's toolbar row, otherwise in the page at its natural height.
@@ -5457,10 +5442,7 @@ type MatchLink struct {
 	OtherTransaction Transaction `json:"other_transaction"`
 
 	// RecordId The bank line, which is the outgoing one of a transfer and the later one of a possible duplicate.
-	RecordId int64 `json:"record_id"`
-
-	// Revision Changes when either transaction changes. An approval names it.
-	Revision string         `json:"revision"`
+	RecordId int64          `json:"record_id"`
 	State    MatchLinkState `json:"state"`
 
 	// Transaction The transaction of `record_id`, also when it is deleted.
@@ -5468,14 +5450,6 @@ type MatchLink struct {
 
 	// UpdatedAt When the link was last proposed or decided.
 	UpdatedAt time.Time `json:"updated_at"`
-}
-
-// MatchLinkApproval defines model for MatchLinkApproval.
-type MatchLinkApproval struct {
-	MatchLinkId int64 `json:"match_link_id"`
-
-	// Revision The revision that the link had when it was decided on.
-	Revision string `json:"revision"`
 }
 
 // MatchLinkApprovalResult defines model for MatchLinkApprovalResult.
@@ -5522,7 +5496,7 @@ type MatchLinkListResponse struct {
 	TotalCount int64 `json:"total_count"`
 }
 
-// MatchLinkSkipReason `not_proposed` when the link is decided already or its proposal was withdrawn, `changed` when a transaction changed after the named revision, and `no_longer_matches` when the records no longer qualify. The other reasons hold only for a request with several links: `needs_own_request` for the kinds that are approved one at a time, `not_exact`, `pending` when the bank line is not posted yet, and `not_plain_import` when the bank line carries work that would be discarded.
+// MatchLinkSkipReason `not_proposed` when the link is decided already or its proposal was withdrawn, and `no_longer_matches` when the records no longer qualify. The other reasons hold only for a request with several links: `needs_own_request` for the kinds that are approved one at a time, `not_exact`, `pending` when the bank line is not posted yet, and `not_plain_import` when the bank line carries work that would be discarded.
 type MatchLinkSkipReason string
 
 // MatchLinkState defines model for MatchLinkState.
@@ -6258,12 +6232,12 @@ type ProviderConnection struct {
 
 // ProviderConnectionError defines model for ProviderConnectionError.
 type ProviderConnectionError struct {
-	// Kind `bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys. `position_not_accepted`: the provider cannot continue from where the last load ended.
+	// Kind `bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys.
 	Kind       ProviderConnectionErrorKind `json:"kind"`
 	OccurredAt time.Time                   `json:"occurred_at"`
 }
 
-// ProviderConnectionErrorKind `bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys. `position_not_accepted`: the provider cannot continue from where the last load ended.
+// ProviderConnectionErrorKind `bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys.
 type ProviderConnectionErrorKind string
 
 // ProviderConnectionHealth `not_checked` until this process has asked the provider. `needs_repair` waits for a new sign-in at the bank.
@@ -6307,12 +6281,12 @@ type ProviderKey struct {
 
 // ProviderMappingRequest defines model for ProviderMappingRequest.
 type ProviderMappingRequest struct {
-	// AccountId Active owned or party Mina account; required for `mapped` and refused otherwise.
+	// AccountId Active owned or party Mina account; required for `mapped` and ignored otherwise.
 	AccountId         *int64 `json:"account_id,omitempty"`
 	BankAccountHandle string `json:"bank_account_handle"`
 	ConnectionHandle  string `json:"connection_handle"`
 
-	// FirstDay First bank day to import; required for `mapped` and refused otherwise.
+	// FirstDay First bank day to import; the suggested first day when `mapped` comes without one, and ignored otherwise.
 	FirstDay *openapi_types.Date             `json:"first_day,omitempty"`
 	State    ProviderBankAccountMappingState `json:"state"`
 }
@@ -6935,7 +6909,7 @@ type ShellRevision struct {
 type SkippedMatchLink struct {
 	MatchLinkId int64 `json:"match_link_id"`
 
-	// Reason `not_proposed` when the link is decided already or its proposal was withdrawn, `changed` when a transaction changed after the named revision, and `no_longer_matches` when the records no longer qualify. The other reasons hold only for a request with several links: `needs_own_request` for the kinds that are approved one at a time, `not_exact`, `pending` when the bank line is not posted yet, and `not_plain_import` when the bank line carries work that would be discarded.
+	// Reason `not_proposed` when the link is decided already or its proposal was withdrawn, and `no_longer_matches` when the records no longer qualify. The other reasons hold only for a request with several links: `needs_own_request` for the kinds that are approved one at a time, `not_exact`, `pending` when the bank line is not posted yet, and `not_plain_import` when the bank line carries work that would be discarded.
 	Reason MatchLinkSkipReason `json:"reason"`
 }
 

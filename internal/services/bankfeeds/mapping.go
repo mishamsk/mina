@@ -12,7 +12,8 @@ import (
 // historyYears is how far back the first day of an account without records is suggested.
 const historyYears = 2
 
-// MappingInput is a person's choice for one bank account. AccountID and FirstDay come with the mapped state and only with it.
+// MappingInput is a person's choice for one bank account. AccountID and FirstDay count only with the mapped state, which needs the
+// account and takes the suggested first day when it is given none.
 type MappingInput struct {
 	ConnectionHandle  string
 	BankAccountHandle string
@@ -45,7 +46,7 @@ const (
 	BasisNoRecords FirstDayBasis = "no_posted_records"
 )
 
-// SuggestedFirstDay is a proposal for a person; nothing applies it.
+// SuggestedFirstDay is the first day of a mapping that names none.
 type SuggestedFirstDay struct {
 	FirstDay values.CivilDate
 	Basis    FirstDayBasis
@@ -57,18 +58,21 @@ func (s *Service) SetMapping(ctx context.Context, input MappingInput) (MappingRe
 		return MappingResult{}, err
 	}
 	mapping := Mapping{State: input.State}
-	switch {
-	case input.State != MappingMapped && (input.AccountID != nil || input.FirstDay != nil):
-		return MappingResult{}, services.InvalidRequest("account_id and first_day belong to a mapped bank account only")
-	case input.State == MappingMapped && (input.AccountID == nil || input.FirstDay == nil):
-		return MappingResult{}, services.InvalidRequest("a mapped bank account needs account_id and first_day")
-	case input.State == MappingMapped:
+	if input.State == MappingMapped {
+		if input.AccountID == nil {
+			return MappingResult{}, services.InvalidRequest("a mapped bank account needs account_id")
+		}
 		account, err := s.mappableAccount(ctx, *input.AccountID)
 		if err != nil {
 			return MappingResult{}, err
 		}
-		mapping.Account = &MappedAccount{
-			MinaAccount: MinaAccount{ID: account.ID, CreatedAt: account.CreatedAt, Name: account.FQN}, FirstDay: *input.FirstDay,
+		mapping.Account = &MappedAccount{MinaAccount: MinaAccount{ID: account.ID, CreatedAt: account.CreatedAt, Name: account.FQN}}
+		if input.FirstDay != nil {
+			mapping.Account.FirstDay = *input.FirstDay
+		} else if suggested, err := s.SuggestFirstDay(ctx, account.ID); err != nil {
+			return MappingResult{}, err
+		} else {
+			mapping.Account.FirstDay = suggested.FirstDay
 		}
 	}
 	unlinked, err := s.provider.SetMapping(input.ConnectionHandle, input.BankAccountHandle, mapping)

@@ -45,7 +45,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - Each bank account is mapped to one Mina account with a first day, marked do not import, or undecided. Nothing is imported for an account until it is mapped.
 - A bank account maps only to an active `owned` or `party` account. One bank account feeds one Mina account, and a Mina account is fed by one bank account at a time.
 - The mapping stores the Mina account's id and creation time, plus its name for display. When that account is missing or its creation time differs, the mapping waits for confirmation and nothing loads for that bank account.
-- The first day is required. The suggested day is the day after the account's newest posted bank line; with none, the day after its newest posted record; for an account without posted records, two years before today.
+- A mapping without a first day takes the suggested day, and the answer shows it. The suggested day is the day after the account's newest posted bank line; with none, the day after its newest posted record; for an account without posted records, two years before today.
 - A new line whose bank day is before the first day is not imported. A known line is followed whatever its day.
 - A mapping can be set to undecided or do not import at any time. What the bank account imported stays, and its Mina account is free for another bank account of any connection.
 - Mapping a bank account to a Mina account that another bank account feeds unlinks that other one: it becomes undecided, and the answer names it.
@@ -57,11 +57,11 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 ## Loading
 
 - A run does, in order: [recurring catch-up](recurring-transactions-semantics.md#schedule); then for each connection its health, its account list with balances, and its changes, applied; then the [matcher](#proposals).
-- For one connection, the load snapshots the mapping and first days, reads every page outside any database transaction, compares the snapshot again, and applies everything in one database transaction, which also stores the new reading position. A changed snapshot, or a connection removed meanwhile, discards the read.
+- For one connection, the load takes the mapping and first days as they are when it starts, reads every page outside any database transaction, and applies everything in one database transaction, which also stores the new reading position with that mapping's digest.
 - When the bank's data changes while pages are read, the read starts again from the position it began with.
 - A provider that says its history is not ready yet applies nothing for that connection; the next run tries again.
 - A connection that needs repair, is unreachable, or is rate limited is skipped for the run and reported; other connections load.
-- A line that cannot be booked, such as one in a currency its single-currency account does not take, is named in the run and left out; the rest load. A later read from the start brings it once the cause is fixed.
+- A line that cannot be booked, such as one in a currency its single-currency account does not take, is named in the run and left out; the rest load. A later read from the start brings it once the cause is fixed. A line that moves no money is passed over and not named.
 - Inside one batch the order is: [replacements the bank names](#replacements-the-bank-names), then changes, then deletions, then new lines.
 - A run started while another is going is recorded as skipped.
 - The schedule is host config and empty by default; a manual start works in every app profile, and a one-shot session never starts the schedule.
@@ -74,7 +74,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - A load reads the changes since the stored position when its digest equals the current mapping's. It reads from the start when the digests differ, when the connection has no position, and when the start asks for it.
 - A read from the start reads the history the provider has and, when a position is stored, also the changes since it. Both are applied as one batch in which reported changes and removals win over the history's listing, and the stored position becomes the one the changes read ended at. When either read fails, nothing is applied and the position stays.
 - A restart and a restored database each continue from the position that database holds. When the mapping differs from the one stored with it, the load follows the current mapping; Mina cannot tell which side is outdated. After a restore a person checks each bank account's destination and first day before the next load, because a restored database can lack a stretch that a later first day skips.
-- A position the provider does not accept fails that connection for the run with the reason and stays stored. A start that asks to read from the start then applies the history alone and replaces it.
+- When the provider does not accept a position, the load reads from the start in the same run, applies the history alone, replaces the position, and says so in the run's detail.
 - Disconnect deletes the connection's position. A position whose connection is not in provider configuration is never used.
 - A run's detail says for each connection whether it was read from the start, and why.
 
@@ -141,18 +141,18 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - An entry that carries an outside id of its own is never proposed, and a link to it by hand is refused, because the bank line's id would replace it.
 - A bank line whose transaction holds another bank line is proposed neither with an entry nor as the later line of a possible duplicate, because an approval deletes that transaction.
 - A link is exact when the amounts are equal and each record is the other's only candidate of that kind over everything waiting.
-- A person or agent may link two records by hand. The link is created as proposed under the same structural rules, without the day and amount windows; the halves of a transfer still need equal opposite amounts.
+- A person or agent may link two records by hand. The link is created as proposed under the same structural rules, without the day and amount windows; the halves of a transfer still need opposite amounts in one currency.
 - A rejected pair is proposed again only by hand, also when its expected bill is confirmed and so becomes a typed entry. A proposed link whose records no longer qualify is removed by the next matcher run.
 - The windows and the close-amount bound are starting values pinned by tests.
 
 ### Approval
 
-- Approval happens in one database transaction. It checks that both transactions are as they were when the link was read, checks the pair again against everything current, and removes every other proposed link on either record.
+- Approval happens in one database transaction. It checks the pair again against everything current and removes every other proposed link on either record.
 - A link shows what approving would discard: anything on the absorbed import beyond a plain import.
 - **Expected bill:** the expected transaction is confirmed as the [recurring rules](recurring-transactions-semantics.md#expected-transactions-and-future-projections) say for a bank line. The linked record takes the bank line's id, import details, and settlement; the bank line's own transaction is tombstoned.
 - **Typed entry:** the entry's record takes the bank line's id, import details, and settlement, the entry's transaction takes the bank's initiated date, and the bank line's own transaction is tombstoned. Category, tags, memo, member, counterparty, source, and recurring reference stay.
 - For both, the [amount rule](#bank-changes) applies to the surviving transaction with the bank's amount. The surviving transaction is reconciled, unless it still holds a suspense record or, as an exchange, could not take the bank's amount; then its bank record is `UNRECONCILED`.
-- **Transfer:** the outgoing line's transaction survives. Its suspense record becomes the incoming bank line, taking the other account and that line's id, import details, source, and settlement; the incoming line's own transaction is tombstoned. Both lines stay separate bank records, and approval reconciles neither.
+- **Transfer:** the outgoing line's transaction survives. Its suspense record becomes the incoming bank line, taking the other account and that line's id, import details, source, and settlement; the incoming line's own transaction is tombstoned. Both lines stay separate bank records, and approval reconciles neither. When the amounts differ, the difference stays on `system:suspense` and the transaction stays unreconciled.
 - **Possible duplicate:** the earlier record keeps its work and takes the current line's id and import details, restored first when the bank had deleted it. The retired id and its import details move to the current line's own record, which is tombstoned. A later message about the retired id cannot touch the live record.
 - A request naming one link approves any kind. A request naming several approves only exact expected-bill and typed-entry links whose bank line is posted and a plain import; it skips the others. Every answer lists what merged and what was skipped, with the reason.
 - After approval the bank id lives on the surviving record, so later bank changes and deletions apply there.
@@ -161,8 +161,9 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 
 - Reject marks a proposed link rejected and is remembered.
 - Split apart undoes an approved link without guessing and marks it rejected.
+- Rejecting a rejected link, and splitting apart a link that is not approved, change nothing.
 - The absorbed import is restored as a plain import with its bank id, the bank's current facts, and `UNRECONCILED`. The other record keeps everything it has now, including its amount, and a confirmed bill stays confirmed; both then count.
-- A transfer splits into two plain imports.
+- A transfer splits into two plain imports, and a suspense difference goes with it.
 - For a possible duplicate each record gets its own id and import details back, and a line the bank had deleted is deleted again.
 - Split apart is refused when it cannot be done cleanly, as after the merged entry was deleted or either record took part in a later approval.
 
@@ -179,7 +180,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - On request the transaction list adds a category suggestion to each plain import. It is the counterparty account and category of the active transaction with the latest initiated date that holds a reconciled bank line of the same merchant, or of the same bank description when the new line has no merchant. It is given only when that transaction's other active records are exactly one `flow` record, and it names the transaction it is based on.
 - A suggestion is computed on read, stored nowhere, and never applied without a person or an agent.
 - Accepting a suggestion replaces the suspense record's account with the suggested account and category, then reconciles the bank line.
-- Bulk account replacement accepts `system:suspense` as the account to replace on plain imports. The replacement requires a category only when it is a `flow` account; an `owned` or `party` account takes the bank record's settlement.
+- Bulk account replacement accepts `system:suspense` as the account to replace on any transaction that holds exactly one bank line. The replacement requires a category only when it is a `flow` account; an `owned` or `party` account takes the bank record's settlement.
 - Transaction detail reads expose a bank line's import details, read-only.
 - The bank's balance is provider state: the latest current balance of each bank account and when Mina read it, with no history. It is compared with the Mina account's posted balance and its balance including pending records, in the same currency only, and reads as matches when it equals either, as differs by its distance from the posted balance, or as not compared. It is not compared when the bank gave no figure, and from a load that skipped the connection until one that does not. Mina never corrects from it.
 

@@ -10,9 +10,9 @@ import (
 	"github.com/mishamsk/mina/internal/services/transactions"
 )
 
-// Approve merges the records of each named link, in one database transaction. A link that cannot be approved as it was seen is
+// Approve merges the records of each named link as they are now, in one database transaction. A link that cannot be approved is
 // skipped with the reason. A request that names several takes only pairs that leave no doubt.
-func (s *Service) Approve(ctx context.Context, approvals []Approval) (ApprovalResult, error) {
+func (s *Service) Approve(ctx context.Context, ids []int64) (ApprovalResult, error) {
 	var skipped []Skipped
 	var merged []Link
 	if err := s.atomically(ctx, func(ctx context.Context, books Books) error {
@@ -25,18 +25,19 @@ func (s *Service) Approve(ctx context.Context, approvals []Approval) (ApprovalRe
 			return err
 		}
 		batch := approvalBatch{
-			books: books, waiting: byKey(match(ledger, links)), lines: make(map[int64]Line, len(ledger.Lines)), isOne: len(approvals) == 1,
+			books: books, waiting: byKey(match(ledger, links)), lines: make(map[int64]Line, len(ledger.Lines)),
+			confirmed: map[int64]bool{}, isOne: len(ids) == 1,
 		}
 		for _, line := range ledger.Lines {
 			batch.lines[line.RecordID] = line
 		}
-		for _, approval := range approvals {
-			link, reason, err := batch.approve(ctx, approval)
+		for _, id := range ids {
+			link, reason, err := batch.approve(ctx, id)
 			switch {
 			case err != nil:
 				return err
 			case reason != "":
-				skipped = append(skipped, Skipped{LinkID: approval.LinkID, Reason: reason})
+				skipped = append(skipped, Skipped{LinkID: id, Reason: reason})
 			default:
 				merged = append(merged, link)
 			}
@@ -50,31 +51,26 @@ func (s *Service) Approve(ctx context.Context, approvals []Approval) (ApprovalRe
 	return ApprovalResult{Merged: read, Skipped: skipped}, err
 }
 
-// approvalBatch judges by the books as they were before it. What an earlier approval of the batch touched has another revision by then.
+// approvalBatch judges by the books as they were before it.
 type approvalBatch struct {
 	books   Books
 	waiting map[pairKey]Pair
 	lines   map[int64]Line
-	isOne   bool
+	// confirmed holds the expected transactions that the batch confirmed. Another bank line matches them as typed entries by now.
+	confirmed map[int64]bool
+	isOne     bool
 }
 
-func (b approvalBatch) approve(ctx context.Context, approval Approval) (Link, SkipReason, error) {
-	link, err := b.books.Repository.Get(ctx, approval.LinkID)
+func (b approvalBatch) approve(ctx context.Context, id int64) (Link, SkipReason, error) {
+	link, err := b.books.Repository.Get(ctx, id)
 	switch {
 	case errors.Is(err, services.ErrNotFound) || err == nil && link.State != StateProposed:
 		return Link{}, SkippedNotProposed, nil
 	case err != nil:
 		return Link{}, "", err
 	}
-	seen, err := views(ctx, b.books.Transactions, []Link{link})
-	if err != nil {
-		return Link{}, "", err
-	}
-	if seen[0].Revision != approval.Revision {
-		return Link{}, SkippedChanged, nil
-	}
 	pair, isWaiting := b.waiting[link.key()]
-	if !isWaiting {
+	if !isWaiting || b.confirmed[link.Other.TransactionID] {
 		return Link{}, SkippedNoLongerMatches, nil
 	}
 	if line := b.lines[link.Record.RecordID]; !b.isOne {
@@ -114,6 +110,7 @@ func (b approvalBatch) merge(ctx context.Context, link Link) (Link, error) {
 		}); err != nil {
 			return Link{}, err
 		}
+		b.confirmed[link.Other.TransactionID] = true
 		err = b.books.Transactions.MergeBankLine(ctx, link.Record, link.Other)
 	case KindTypedEntry:
 		err = b.books.Transactions.MergeBankLine(ctx, link.Record, link.Other)
@@ -150,7 +147,8 @@ func (l Link) names(recordIDs ...int64) bool {
 		l.Absorbed != nil && slices.Contains(recordIDs, l.Absorbed.RecordID)
 }
 
-// Split undoes an approval and rejects the pair, or refuses when the books went on in a way that leaves no clean cut.
+// Split undoes an approval and rejects the pair, or refuses when the books went on in a way that leaves no clean cut. A link that is
+// not approved stays as it is.
 func (s *Service) Split(ctx context.Context, id int64) (View, error) {
 	if err := s.atomically(ctx, func(ctx context.Context, books Books) error {
 		link, err := existing(ctx, books.Repository, id)
@@ -158,7 +156,7 @@ func (s *Service) Split(ctx context.Context, id int64) (View, error) {
 			return err
 		}
 		if link.State != StateApproved {
-			return services.Conflict("only an approved match link can be split apart")
+			return nil
 		}
 		if refusal, err := splitRefusal(ctx, books, link); err != nil {
 			return err

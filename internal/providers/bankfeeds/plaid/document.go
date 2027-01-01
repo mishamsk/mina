@@ -16,16 +16,11 @@ type document struct {
 	Connections []connection `json:"connections"`
 }
 
-// check refuses a document that holds a connection or a bank account Mina could neither name nor use.
+// check refuses a document that holds a connection Mina could neither name nor use.
 func (d document) check() error {
 	for _, stored := range d.Connections {
 		if stored.Handle == "" || stored.AccessToken == "" || stored.ItemID == "" {
 			return errors.New("provider configuration holds a connection without its handle, access token, or Item id")
-		}
-		for _, account := range stored.BankAccounts {
-			if account.Handle == "" {
-				return errors.New("provider configuration holds a bank account without its handle")
-			}
 		}
 	}
 	return nil

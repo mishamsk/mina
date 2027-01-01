@@ -170,8 +170,8 @@ func candidates(ledger Ledger) []Pair {
 		}
 		at.accountID = 0
 		for _, other := range nearby(incoming, at, transferDays) {
-			if transferRefusal(line, other) == "" {
-				pairs = append(pairs, transferPair(line, other))
+			if pair := transferPair(line, other); transferRefusal(line, other) == "" && pair.amountsEqual {
+				pairs = append(pairs, pair)
 			}
 		}
 	}
@@ -216,7 +216,10 @@ func entryPair(line Line, entry Entry) Pair {
 }
 
 func transferPair(outgoing Line, incoming Line) Pair {
-	return Pair{Kind: KindTransfer, Basis: BasisEqualAmount, Record: outgoing.RecordRef, Other: incoming.RecordRef, amountsEqual: true}
+	return Pair{
+		Kind: KindTransfer, Basis: BasisEqualAmount, Record: outgoing.RecordRef, Other: incoming.RecordRef,
+		amountsEqual: outgoing.Booked.Neg().Cmp(incoming.Booked) == 0,
+	}
 }
 
 func duplicatePair(earlier Line, current Line) Pair {
@@ -231,8 +234,8 @@ func duplicatePair(earlier Line, current Line) Pair {
 	return pair
 }
 
-// The refusals below say why two records can never be one, whatever their days and, but for a transfer, their amounts. They are
-// empty when they can.
+// The refusals below say why two records can never be one, whatever their days and how far their amounts lie apart. They are empty
+// when they can.
 
 func entryRefusal(line Line, entry Entry) string {
 	switch {
@@ -261,8 +264,8 @@ func transferRefusal(outgoing Line, incoming Line) string {
 		return "both halves of a transfer must be plain imports, a bank line against system:suspense and nothing else"
 	case outgoing.AccountID == incoming.AccountID:
 		return "the halves of a transfer are on two accounts"
-	case outgoing.Currency != incoming.Currency || outgoing.Booked.Sign() >= 0 || outgoing.Booked.Neg().Cmp(incoming.Booked) != 0:
-		return "the halves of a transfer have equal opposite amounts in one currency"
+	case outgoing.Currency != incoming.Currency || outgoing.Booked.Sign() >= 0 || incoming.Booked.Sign() <= 0:
+		return "the halves of a transfer have opposite amounts in one currency"
 	default:
 		return ""
 	}
@@ -272,7 +275,7 @@ func transferRefusal(outgoing Line, incoming Line) string {
 func duplicateRefusal(earlier Line, current Line) string {
 	switch {
 	case !current.InBooks || current.IsLeftOut || earlier.Order >= current.Order || earlier.InBooks && !earlier.IsLeftOut:
-		return "one of two bank lines on an account must be an earlier one that the bank no longer lists, and the other must be in the books and listed"
+		return "of two bank lines on one account, the earlier must be one that the bank no longer lists, and the later one that it lists; to drop one of two lines that the bank lists, delete its transaction"
 	case !earlier.InBooks && !earlier.CarriesWork:
 		return "the bank deleted the earlier bank line, and it carried no work to keep"
 	case earlier.Currency != current.Currency:

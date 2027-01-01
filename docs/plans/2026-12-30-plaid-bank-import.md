@@ -45,11 +45,11 @@ A household connects a bank through Plaid, maps its accounts, loads its lines in
 
 Each one settles a detail the design leaves open, or takes out a rule that cannot apply in the target state of Constraints. The task named writes it into the owning document.
 
-- **A bank account has a handle.** A client must name a bank account to map it, and Plaid's account id never leaves Mina. Mina mints the handle when it first saves a bank account and keeps it while Plaid's id for the account stays the same; an account that returns under a new id is a new bank account. The handle is a required field of the provider-configuration document. Task 2 writes this into `docs/plaid.md#provider-configuration` and the terms of `docs/import-semantics.md`.
+- **A bank account has a handle.** A client must name a bank account to map it, and Plaid's account id never leaves Mina. Mina mints the handle when it first saves a bank account and keeps it while Plaid's id for the account stays the same; an account that returns under a new id is a new bank account. Task 2 writes this into `docs/plaid.md#provider-configuration` and the terms of `docs/import-semantics.md`.
 - **The provider-configuration document loses two fields.** One set of keys serves one household, so every sign-in sends Plaid one fixed `client_user_id` and the household id goes. The host does not change its client id, so the client-id digest and the filter on it go. A connection still records its environment, and connections of the other environment stay in the file and are left out of status, refresh, and loads, because Sandbox and Production share one host. Nothing has written the file yet, so no file needs converting.
 - **Connect saves what the finished sign-in carried**: the bank and its accounts go into provider configuration with the token. The reads after it only add health, consent, and balances, and any refresh or load repeats them, so nothing is left to resume. A repair is finished once the account list was read and saved. Tasks 2 and 7 write this into `docs/plaid.md`.
 - **The write check is the one guard for a new token.** Connect asks whether provider configuration can be written before anything is created at Plaid. A save that still fails is reported as it is: Plaid holds a connection that Mina does not, and Plaid's dashboard shows it. Nothing is retried and nothing is removed at Plaid.
-- **Services get a mapping snapshot** that clients never see: Plaid's account ids with each Mina account's id, creation time, and first day. A load compares it again just before its database transaction and discards the read when it changed, as `docs/import-semantics.md#loading` says. Nothing locks a mapping change against that moment: a change that lands in it is caught by the digest at the next load, which reads from the start.
+- **Services get a mapping snapshot** that clients never see: Plaid's account ids with each Mina account's id, creation time, and first day. A load works under the one it had when it started and stores that one's digest, as `docs/import-semantics.md#loading` says, so a mapping changed meanwhile makes the next load read from the start.
 - **Unlinking is setting a mapping back to undecided, and mapping to an account that is already fed moves the feed.** A mapped bank account can be set to undecided or do not import at any time; what it imported stays, and its Mina account is free for another bank account of any connection. Mapping a bank account to a Mina account that another bank account feeds unlinks that other one, which becomes undecided, and the answer names it. That makes a suggested mapping usable after a bank is connected again as new, where the suggested account is still fed by the old connection. Task 3 writes both into `docs/import-semantics.md#mapping`.
 - **One migration, and it reshapes import details in place.** `imported_record_metadata` becomes the import details of `docs/import-semantics.md#terms`, and its unused store goes with the old shape.
 - **A bank line is found through its import details.** The import looks for a known line among bank lines only, so what an ordinary record carries as its outside id never concerns it. The collision rule of `docs/import-semantics.md#bank-lines` goes, the transaction service gains no check of outside ids, and database validation checks only that no two bank lines share a provider id.
@@ -58,8 +58,8 @@ Each one settles a detail the design leaves open, or takes out a rule that canno
 - **One batch is one database transaction**, composed in `internal/runtime` the way `newDemoService` composes: a connection's lines with its reading position, and an approval with everything it merges.
 - **The loading operation is there when Plaid is.** Its typed API and its Status module always exist. Runtime registers it when the provider is ready or in demo, and attaches the schedule only when `[plaid] load_schedule_utc` is set and the profile runs schedules. Without the keys, or with provider configuration that cannot be read, it is absent from the operation list, a direct start is refused with the reason, and its status and run reads answer not found. In demo it is listed and its start answers that it is unavailable in demo. Task 4 aligns the wording of `docs/plaid.md#loading-operation`.
 - **A start hands its read-from-the-start flag to the run it starts**, and the run's detail is kept with the run.
-- **Accepting a category suggestion is two existing operations**: bulk account replacement of `system:suspense`, then reconciliation. There is no accept operation. When the second fails, the line stays on the review list with its category until it is reconciled.
-- **Bulk replacement of `system:suspense` by an owned or party account gives the record the bank record's settlement**, since such a record needs one. The category requirement applies only to a `flow` replacement of `system:suspense`. Task 8 writes this into `docs/import-semantics.md#review`.
+- **Accepting a category suggestion is two existing operations**: bulk account replacement of `system:suspense`, then reconciliation. There is no accept operation. A line that is categorized and not reconciled stays on the review list.
+- **Bulk replacement of `system:suspense` by an owned or party account gives the record the bank line's settlement**, since such a record needs one, and so it works on every transaction that holds exactly one bank line. The category requirement applies only to a `flow` replacement of `system:suspense`. Task 8 writes this into `docs/import-semantics.md#review`.
 - **An entry that carries an outside id of its own is never merged.** It is not a candidate for a link, and a link to it made by hand is refused with the reason. Task 9 writes that one sentence into `docs/import-semantics.md#proposals`.
 - **The service decides what the provider cannot see.** Whether a mapping waits for confirmation and how the bank's balance compares with Mina's are computed on each status read, because only a service can read Mina's accounts. The suggested first day is a read of its own for a Mina account, because it depends on the account the person picks.
 - **CLI and MCP expose every new operation.** Those that reach Plaid are marked as reaching outside Mina, and disconnect as destructive. A local CLI session waits for the load it started.
@@ -176,7 +176,7 @@ Makes true: the database parts of `docs/import-semantics.md#where-state-lives`, 
 Makes true: `docs/import-semantics.md#connections` apart from repair, `docs/plaid.md#connecting-a-bank` and `#connection-budget`, the write rules of `docs/settings-architecture.md#provider-configuration`, and the sign-in and disconnect lines of `docs/import-semantics.md#operations`.
 
 - The provider-configuration contract gains save, with one implementation: the whole file replaced through a temporary file beside it and a rename, readable and writable by its owner only. It also answers whether it can be written, which connect asks before anything is created at Plaid.
-- The document changes as Decisions says: the bank-account handle arrives, and the household id, the client-id digest, and the filter on that digest go. A bank account without its handle makes the file unreadable, as a connection without its handle does. Prepared files in the tests, in the launched-process script, and in the Docker check change with it, and `PlaidClientIDDigest` and `PlaidTestHouseholdID` leave the harness.
+- The document changes as Decisions says: the bank-account handle arrives, and the household id, the client-id digest, and the filter on that digest go. Prepared files in the tests, in the launched-process script, and in the Docker check change with it, and `PlaidClientIDDigest` and `PlaidTestHouseholdID` leave the harness.
 - The provider keeps the whole loaded document in memory, connections of the other environment included, and a save writes all of it. Its connection list now changes while Mina runs, so it is read and changed under the provider's own lock.
 - Sign-ins live in provider state. Add starting one to connect, checking one, and accepting or declining one that looks like an existing connection, with the order of `docs/plaid.md#connecting-a-bank`. Only the start returns the address. A sign-in is completed once, and a check after a finished one answers connected and exchanges nothing. A one-shot session answers that a sign-in needs the running server.
 - Add disconnect, which also deletes the connection's reading position.
@@ -201,7 +201,7 @@ Makes true: `docs/import-semantics.md#connections` apart from repair, `docs/plai
 
 Makes true: `docs/import-semantics.md#mapping`.
 
-- Add the set-mapping operation: mapped with a first day, do not import, or undecided, at any time, named by the connection's and the bank account's handles in the request body, audited with metadata only, and exposed in `api/client-surfaces.yaml`. It works one-shot. Setting a mapping again confirms one that waits.
+- Add the set-mapping operation: mapped with a first day, the suggested one when none is given, do not import, or undecided, at any time, named by the connection's and the bank account's handles in the request body, audited with metadata only, and exposed in `api/client-surfaces.yaml`. It works one-shot. Setting a mapping again confirms one that waits.
 - Unlinking and the moved feed follow Decisions: the answer to a mapping that takes over a fed Mina account names the bank account it unlinked.
 - The status read gains, for each bank account, its handle, the mapped account's display name, whether the mapping waits for confirmation and why, and for an undecided account the Mina account that another connection of the same bank suggests.
 - Add the read of the suggested first day for a Mina account, with what it is based on. Its first branch, the account's newest posted bank line, has nothing to read until Task 5 and is proven in Task 7.
@@ -211,7 +211,7 @@ Makes true: `docs/import-semantics.md#mapping`.
   - `docs/import-semantics.md#operations`: name the read of the suggested first day.
   - `docs/PLAID-TESTING.md`, Provider configuration group: the last scenario becomes "a mapping whose Mina account is gone".
 
-- [x] App-tests: each rule of the section that refuses a mapping, and each that accepts one; a mapped bank account unlinked, and another one mapped to the Mina account it fed; a mapping to a Mina account that is still fed, which unlinks the other bank account and names it; a mapping whose Mina account is gone, waiting with its reason until the bank account is mapped again; the suggested first day for an account with posted records and for one without; a suggestion from another connection of the same bank, not applied until asked.
+- [x] App-tests: each rule of the section that refuses a mapping, and each that accepts one; a mapping without a first day; a mapped bank account unlinked, and another one mapped to the Mina account it fed; a mapping to a Mina account that is still fed, which unlinks the other bank account and names it; a mapping whose Mina account is gone, waiting with its reason until the bank account is mapped again; the suggested first day for an account with posted records and for one without; a suggestion from another connection of the same bank, not applied until asked.
 - [x] App-tests: a second client on the same database and config directory reads the same mappings; a one-shot session sets a mapping and the file holds it.
 - [x] The audit-log test of Task 2 gains a mapping change and a refused one, and finds no handle, Plaid id, or mapping in the log.
 - [x] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
@@ -243,9 +243,9 @@ Makes true: the run order, the skipping rules, and the schedule of `docs/import-
 
 ### Task 5: A load keeps the books equal to what the bank says
 
-Makes true: `docs/import-semantics.md#bank-lines`, `#bank-changes`, `#deletions`, and `#replacements-the-bank-names`; the batch and snapshot rules of `#loading`; of `#reading-position`, when a position is written, read, and refused.
+Makes true: `docs/import-semantics.md#bank-lines`, `#bank-changes`, `#deletions`, and `#replacements-the-bank-names`; the batch rules of `#loading`; of `#reading-position`, when a position is written, read, and not accepted.
 
-- The import service applies a connection's read as one batch in one database transaction that also stores the new reading position with its digest: replacements the bank names, then changes, then deletions, then new lines. It compares the mapping snapshot again just before that transaction and discards the read when it changed.
+- The import service applies a connection's read as one batch in one database transaction that also stores the new reading position with its digest: replacements the bank names, then changes, then deletions, then new lines.
 - A read from the start applies the history alone in this task; Task 6 adds the changes since a stored position.
 - The transaction service gains the capabilities of Decisions. The import finds a known line among bank lines only.
 - Reconciling a bank line marks every active record of its transaction reconciled, through bulk reconciliation and through a replacement.
@@ -254,12 +254,12 @@ Makes true: `docs/import-semantics.md#bank-lines`, `#bank-changes`, `#deletions`
 - Harness: a scripted answer can run a step of the test before it is given, which is how a mapping changes while a load reads.
 - Document edits:
   - `docs/import-semantics.md#bank-lines`: "Every provider id belongs to exactly one bank line, counting tombstoned ones", and the sentence on a collision goes.
-  - `docs/PLAID-TESTING.md`, Reading position group: remove "a connection with no position, where a deletion made before the read stays in the books", and the last scenario becomes "a mapping changed while a load is reading".
+  - `docs/PLAID-TESTING.md`, Reading position group: remove "a connection with no position, where a deletion made before the read stays in the books", and the last scenario.
 
 - [x] App-tests: the recorded import scenarios on scripted answers, with a credit account, pending and posted lines, and a line before the first day; a one-shot load.
 - [x] App-tests from the **Reading** group: a line that cannot be booked. The Trouble scenarios of Task 4 now also find the other connection's lines in the books.
 - [x] App-tests for the **Bank changes** group apart from the approved transfer, the **Deletions** group apart from the merged entry and the approved transfer, and the whole **Replacements** group, where pending to posted is proven with the same amount in one load and with a tip across two.
-- [x] App-tests from the **Reading position** group: no position written until the history is complete; a position Plaid does not accept, kept, then replaced by a start that reads from the start; a mapping changed while a load is reading, which discards that read.
+- [x] App-tests from the **Reading position** group: no position written until the history is complete; a position Plaid does not accept, replaced by a read from the start in the same run.
 - [x] App-tests: reconciling the bank record alone, through bulk reconciliation and through a replacement, reconciles every active record of its transaction; a disconnect after a load keeps the imported transactions and deletes the reading position.
 - [x] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
 - [x] Commit as `feat(plaid): import bank lines and follow bank changes`.
@@ -296,13 +296,13 @@ Makes true: `docs/import-semantics.md#review`, and `bank_line` in `docs/transact
 
 - Add the `bank_line` filter field.
 - On request the transaction list adds a category suggestion to each plain import.
-- Bulk account replacement accepts `system:suspense` on plain imports, with the category and settlement rules of Decisions. Account search stays as it is, so no picker of the web UI offers `system:suspense`.
+- Bulk account replacement accepts `system:suspense` on transactions that hold exactly one bank line, with the category and settlement rules of Decisions. Account search stays as it is, so no picker of the web UI offers `system:suspense`.
 - The status read compares each mapped bank account's balance with the Mina account's posted balance and its balance with pending records.
 - Document edit, `docs/import-semantics.md#review`: an owned or party replacement of `system:suspense` takes the bank record's settlement, and the category is required only for a `flow` replacement.
 
 - [x] App-tests for the **Review and balance** group.
 - [x] App-tests: the review filter lists unreconciled bank lines and leaves out reconciled ones; accepting a suggestion through the two operations takes a line off the list; a line categorized and not reconciled stays on it until it is reconciled.
-- [x] App-tests for the bulk replacement: `system:suspense` refused on a transaction that is not a plain import; a `flow` replacement of it refused without a category; an owned replacement of it leaving a record with the bank record's settlement, and full validation passing.
+- [x] App-tests for the bulk replacement: `system:suspense` replaced beside other records, and refused on a transaction that holds two bank lines; a `flow` replacement of it refused without a category; an owned replacement of it leaving a record with the bank record's settlement, and full validation passing.
 - [x] An app-test in which a connection's balance read succeeds and its read of changes fails: its accounts read as not compared, while another connection's still compare.
 - [x] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
 - [x] Commit as `feat(review): list unreconciled bank lines with category suggestions`.
@@ -314,7 +314,7 @@ Makes true: `docs/import-semantics.md#match-links` and `#recurring-transactions`
 - The import notes what a complete history left out, as Decisions says.
 - The matcher runs at the end of every load and on a find-links request, after recurring catch-up, and reads only records and import details. A run's detail carries how many links were proposed, and the Status module shows it.
 - Add the operations: list by state, kind, or account, paged with its total like the other lists and with what approving would discard; find links; link two records by hand; approve, for one link and for several as `#approval` says; reject; split apart. Expose them in `api/client-surfaces.yaml`.
-- An approval is one database transaction with the revision checks of `#approval`. An expected-bill approval confirms through the recurring service inside it.
+- An approval is one database transaction with the checks of `#approval`. An expected-bill approval confirms through the recurring service inside it.
 - An entry that carries an outside id of its own is never a candidate, and a link to it made by hand is refused, as Decisions says.
 - Document edits:
   - `docs/import-semantics.md#terms` and `#proposals`: import details hold when a complete history last left the line out, and that fact is what the second kind of earlier line in a possible duplicate rests on.

@@ -39,11 +39,7 @@ func (s *strictServer) FindMatchLinks(ctx context.Context, _ openapi.FindMatchLi
 }
 
 func (s *strictServer) ApproveMatchLinks(ctx context.Context, request openapi.ApproveMatchLinksRequestObject) (openapi.ApproveMatchLinksResponseObject, error) {
-	approvals := make([]matchlinks.Approval, 0, len(request.Body.Approvals))
-	for _, approval := range request.Body.Approvals {
-		approvals = append(approvals, matchlinks.Approval{LinkID: approval.MatchLinkId, Revision: approval.Revision})
-	}
-	result, err := s.deps.MatchLinks.Approve(ctx, approvals)
+	result, err := s.deps.MatchLinks.Approve(ctx, request.Body.MatchLinkIds)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +88,7 @@ func matchLinkResponse(link matchlinks.View) openapi.MatchLink {
 			TagIds: append([]int64{}, link.Discards.TagIDs...), MemberIds: append([]int64{}, link.Discards.MemberIDs...),
 			Memos: append([]string{}, link.Discards.Memos...),
 		},
-		Revision: link.Revision, CreatedAt: link.CreatedAt, UpdatedAt: link.UpdatedAt,
+		CreatedAt: link.CreatedAt, UpdatedAt: link.UpdatedAt,
 	}
 	if link.Absorbed != nil {
 		response.AbsorbedRecordId = &link.Absorbed.RecordID

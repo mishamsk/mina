@@ -33,6 +33,22 @@ func plainImport(transaction Transaction) (bank *JournalRecord, suspense *Journa
 	return bank, suspense, bank != nil && suspense != nil
 }
 
+// onlyBankLine returns the one bank record of a transaction, or nil when it holds none or several.
+func onlyBankLine(transaction Transaction) *JournalRecord {
+	var bank *JournalRecord
+	for index := range transaction.Records {
+		if transaction.Records[index].Import == nil {
+			continue
+		}
+		if bank != nil {
+			return nil
+		}
+		bank = &transaction.Records[index]
+	}
+
+	return bank
+}
+
 // suggestCategories sets the suggestion of each plain import that has one.
 func (s *Service) suggestCategories(ctx context.Context, listed []Transaction) error {
 	var imports []int64

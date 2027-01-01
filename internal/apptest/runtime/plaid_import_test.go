@@ -199,7 +199,6 @@ func TestPlaidNamesLinesThatCannotBeBooked(t *testing.T) {
 	want := []httpclient.ConnectionLoadLeftOutLine{
 		{Day: apptest.Date("2026-08-03"), Description: "Boulangerie", Amount: "-9.00000000", Currency: apptest.StringPtr("EUR"), Reason: httpclient.ConnectionLoadLeftOutLineReasonAccountCurrency},
 		{Day: apptest.Date("2026-08-04"), Description: "Points", Amount: "-300.00000000", Reason: httpclient.ConnectionLoadLeftOutLineReasonNoCurrency},
-		{Day: apptest.Date("2026-08-05"), Description: "Waived fee", Amount: "0.00000000", Currency: apptest.StringPtr("USD"), Reason: httpclient.ConnectionLoadLeftOutLineReasonNoAmount},
 	}
 	if !reflect.DeepEqual(load.LeftOut, want) {
 		t.Fatalf("left out = %+v, want %+v", load.LeftOut, want)

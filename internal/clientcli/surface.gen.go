@@ -25,7 +25,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/match-links/approve",
 			Summary:     "Approve one or several proposed match links.",
-			Description: "Merges the records of each link in one database transaction. A request with one link approves any kind. A request with several approves only exact links of kind `expected_bill` and `typed_entry` whose bank line is posted and a plain import. Every other link is skipped, and the answer names the reason.",
+			Description: "Merges the records of each link as they are now, in one database transaction. A transfer whose amounts differ keeps the difference on `system:suspense`. A request with one link approves any kind. A request with several approves only exact links of kind `expected_bill` and `typed_entry` whose bank line is posted and a plain import. Every other link is skipped, and the answer names the reason.",
 			CLI:         CLIOperation{Area: "match-links", Name: "approve"},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -34,16 +34,16 @@ func Operations() []Operation {
 					Type:     "object",
 					Properties: []BodyPropertyDescriptor{
 						{
-							Name:        "approvals",
+							Name:        "match_link_ids",
 							Type:        "array",
 							Description: "",
 							Required:    true,
 							Array:       true,
-							ItemType:    "object",
+							ItemType:    "integer",
 						},
 					},
-					RequiredProperties: []string{"approvals"},
-					Simple:             false,
+					RequiredProperties: []string{"match_link_ids"},
+					Simple:             true,
 				},
 			},
 			Invoke: invokeApproveMatchLinks,
@@ -127,7 +127,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/transactions/bulk/account-replace",
 			Summary:     "Replace one common account across selected transactions.",
-			Description: "Replaces every active journal record using the source account across all selected active transactions. Source and replacement accounts must be non-system and compatible: owned and party accounts are mutually compatible, while flow accounts replace only flow accounts. The one system source is `system:suspense`, on plain imports only, which are active transactions of one bank line and one `system:suspense` record: a flow replacement of it needs `category_id`, and an owned or party replacement takes the bank record's settlement. A single-currency replacement account must match every affected source record's currency.",
+			Description: "Replaces every active journal record using the source account across all selected active transactions. Source and replacement accounts must be non-system and compatible: owned and party accounts are mutually compatible, while flow accounts replace only flow accounts. The one system source is `system:suspense`, on transactions that hold exactly one bank line: a flow replacement of it needs `category_id`, and an owned or party replacement takes the bank line's settlement. A single-currency replacement account must match every affected source record's currency.",
 			CLI:         CLIOperation{Area: "transactions", Name: "account-replace"},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -138,7 +138,7 @@ func Operations() []Operation {
 						{
 							Name:        "category_id",
 							Type:        "integer",
-							Description: "Category of the records that a flow account takes over from `system:suspense`; no other replacement has one.",
+							Description: "Category of the records that a flow account takes over from `system:suspense`; ignored in any other replacement.",
 							Required:    false,
 						},
 						{
@@ -150,7 +150,7 @@ func Operations() []Operation {
 						{
 							Name:        "source_account_id",
 							Type:        "integer",
-							Description: "Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on plain imports.",
+							Description: "Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on transactions that hold exactly one bank line.",
 							Required:    true,
 						},
 						{
@@ -903,7 +903,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/match-links",
 			Summary:     "Propose a match link between two chosen records.",
-			Description: "The records may be given either way round, and what they are decides the kind. The rules of the kind hold, but the days may lie apart, and the amounts may differ except for a transfer. The link is only proposed. A rejected pair is proposed again, and a proposed one is returned as it is.",
+			Description: "The records may be given either way round, and what they are decides the kind. The rules of the kind hold, but the days may lie apart and the amounts may differ. The link is only proposed. A rejected pair is proposed again, and a proposed one is returned as it is.",
 			CLI:         CLIOperation{Area: "match-links", Name: "link"},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -1386,7 +1386,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/providers/{provider_id}/sign-ins/decide",
 			Summary:     "Accept or decline a sign-in that looks like an existing connection.",
-			Description: "Accepting makes a second connection at the bank, which uses one more connection of the provider's plan. Declining makes none.",
+			Description: "Accepting makes a second connection at the bank, which uses one more connection of the provider's plan. Declining makes none. A sign-in that waits for no answer is returned as it is.",
 			CLI:         CLIOperation{Area: "providers", Name: "decide-sign-in"},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -2494,7 +2494,7 @@ func Operations() []Operation {
 			Method:      "GET",
 			Path:        "/api/providers/{provider_id}/suggested-first-day",
 			Summary:     "Suggest the first bank day to import for a Mina account.",
-			Description: "The day after the account's newest posted bank line; without one, the day after its newest posted record; without posted records, two years before today. Nothing applies it.",
+			Description: "The day after the account's newest posted bank line; without one, the day after its newest posted record; without posted records, two years before today. A mapping without a first day takes it.",
 			CLI:         CLIOperation{Area: "providers", Name: "suggest-first-day"},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -3930,7 +3930,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/match-links/{match_link_id}/reject",
 			Summary:     "Reject a proposed match link.",
-			Description: "The pair is remembered and never proposed again by itself.",
+			Description: "The pair is remembered and never proposed again by itself. Rejecting a rejected link changes nothing. It is a conflict for an approved one, which is split apart instead.",
 			CLI:         CLIOperation{Area: "match-links", Name: "reject"},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -5142,7 +5142,7 @@ func Operations() []Operation {
 			Method:      "PUT",
 			Path:        "/api/providers/{provider_id}/mapping",
 			Summary:     "Choose what a bank account feeds.",
-			Description: "Maps a bank account to an active owned or party Mina account from a first bank day on, leaves it out, or makes it undecided again. A Mina account is fed by one bank account, so another one that fed it becomes undecided and is named in the answer. Lines imported earlier stay where they are and are still followed. Setting a mapping again confirms one that waits. The next load reads the connection from the start.",
+			Description: "Maps a bank account to an active owned or party Mina account from a first bank day on, leaves it out, or makes it undecided again. A Mina account is fed by one bank account, so another one that fed it becomes undecided and is named in the answer. Lines imported earlier stay where they are and are still followed. Without a first day the mapping takes the suggested one, and the answer shows it. Setting a mapping again confirms one that waits. The next load reads the connection from the start.",
 			CLI:         CLIOperation{Area: "providers", Name: "set-mapping"},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -5162,7 +5162,7 @@ func Operations() []Operation {
 						{
 							Name:        "account_id",
 							Type:        "integer",
-							Description: "Active owned or party Mina account; required for `mapped` and refused otherwise.",
+							Description: "Active owned or party Mina account; required for `mapped` and ignored otherwise.",
 							Required:    false,
 						},
 						{
@@ -5180,7 +5180,7 @@ func Operations() []Operation {
 						{
 							Name:        "first_day",
 							Type:        "string",
-							Description: "First bank day to import; required for `mapped` and refused otherwise.",
+							Description: "First bank day to import; the suggested first day when `mapped` comes without one, and ignored otherwise.",
 							Required:    false,
 						},
 						{
@@ -5234,7 +5234,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/match-links/{match_link_id}/split",
 			Summary:     "Split an approved match link apart.",
-			Description: "The bank line that the approval absorbed returns as a plain import with the bank's current facts, open for review. The other record keeps everything it has now, a confirmed bill stays confirmed, and both then count. The pair is marked rejected. It is a conflict when the merged entry was deleted or cancelled, or when a record took part in a later approval.",
+			Description: "The bank line that the approval absorbed returns as a plain import with the bank's current facts, open for review. The other record keeps everything it has now, a confirmed bill stays confirmed, and both then count. The pair is marked rejected. A link that is not approved is returned as it is. It is a conflict when the merged entry was deleted or cancelled, when a transfer holds more than its two bank lines and suspense, or when a record took part in a later approval.",
 			CLI:         CLIOperation{Area: "match-links", Name: "split"},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{

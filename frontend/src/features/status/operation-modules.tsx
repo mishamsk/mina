@@ -172,13 +172,9 @@ const InflationIndexLoadingRunDetail = ({
 
 const skipReasons: Record<ConnectionLoadSkipReason, string> = {
   bank_unavailable: "the bank or Plaid could not be reached",
-  disconnected: "the bank was disconnected while it was read",
   history_not_ready: "Plaid has not read the bank yet",
-  mapping_changed: "a mapping changed while the bank was read",
   needs_repair: "the bank asks for a new sign-in",
   not_configured: "Plaid did not accept its keys",
-  position_not_accepted:
-    "Plaid cannot continue from the last load; read from the start",
   try_later: "Plaid asks to try later",
 };
 
@@ -186,11 +182,11 @@ const fromStartReasons: Record<ConnectionLoadFromStartReason, string> = {
   asked: "asked for",
   mapping_changed: "a mapping or a first day changed",
   no_position: "no earlier load read the whole history",
+  position_not_accepted: "Plaid could not continue from the last load",
 };
 
 const leftOutReasons: Record<ConnectionLoadLeftOutLine["reason"], string> = {
   account_currency: "the Mina account does not take this currency",
-  no_amount: "the line moves no money",
   no_currency: "the bank gives no currency code",
 };
 

@@ -343,7 +343,7 @@ paths:
       tags:
         - providers
       summary: Accept or decline a sign-in that looks like an existing connection.
-      description: Accepting makes a second connection at the bank, which uses one more connection of the provider's plan. Declining makes none.
+      description: Accepting makes a second connection at the bank, which uses one more connection of the provider's plan. Declining makes none. A sign-in that waits for no answer is returned as it is.
       parameters:
         - $ref: "#/components/parameters/ProviderID"
       requestBody:
@@ -415,7 +415,7 @@ paths:
       tags:
         - providers
       summary: Choose what a bank account feeds.
-      description: Maps a bank account to an active owned or party Mina account from a first bank day on, leaves it out, or makes it undecided again. A Mina account is fed by one bank account, so another one that fed it becomes undecided and is named in the answer. Lines imported earlier stay where they are and are still followed. Setting a mapping again confirms one that waits. The next load reads the connection from the start.
+      description: Maps a bank account to an active owned or party Mina account from a first bank day on, leaves it out, or makes it undecided again. A Mina account is fed by one bank account, so another one that fed it becomes undecided and is named in the answer. Lines imported earlier stay where they are and are still followed. Without a first day the mapping takes the suggested one, and the answer shows it. Setting a mapping again confirms one that waits. The next load reads the connection from the start.
       parameters:
         - $ref: "#/components/parameters/ProviderID"
       requestBody:
@@ -449,7 +449,7 @@ paths:
       tags:
         - providers
       summary: Suggest the first bank day to import for a Mina account.
-      description: The day after the account's newest posted bank line; without one, the day after its newest posted record; without posted records, two years before today. Nothing applies it.
+      description: The day after the account's newest posted bank line; without one, the day after its newest posted record; without posted records, two years before today. A mapping without a first day takes it.
       parameters:
         - $ref: "#/components/parameters/ProviderID"
         - name: account_id
@@ -536,7 +536,7 @@ paths:
       tags:
         - match-links
       summary: Propose a match link between two chosen records.
-      description: The records may be given either way round, and what they are decides the kind. The rules of the kind hold, but the days may lie apart, and the amounts may differ except for a transfer. The link is only proposed. A rejected pair is proposed again, and a proposed one is returned as it is.
+      description: The records may be given either way round, and what they are decides the kind. The rules of the kind hold, but the days may lie apart and the amounts may differ. The link is only proposed. A rejected pair is proposed again, and a proposed one is returned as it is.
       requestBody:
         required: true
         content:
@@ -584,7 +584,7 @@ paths:
       tags:
         - match-links
       summary: Approve one or several proposed match links.
-      description: Merges the records of each link in one database transaction. A request with one link approves any kind. A request with several approves only exact links of kind `expected_bill` and `typed_entry` whose bank line is posted and a plain import. Every other link is skipped, and the answer names the reason.
+      description: Merges the records of each link as they are now, in one database transaction. A transfer whose amounts differ keeps the difference on `system:suspense`. A request with one link approves any kind. A request with several approves only exact links of kind `expected_bill` and `typed_entry` whose bank line is posted and a plain import. Every other link is skipped, and the answer names the reason.
       requestBody:
         required: true
         content:
@@ -614,7 +614,7 @@ paths:
       tags:
         - match-links
       summary: Reject a proposed match link.
-      description: The pair is remembered and never proposed again by itself.
+      description: The pair is remembered and never proposed again by itself. Rejecting a rejected link changes nothing. It is a conflict for an approved one, which is split apart instead.
       parameters:
         - $ref: "#/components/parameters/MatchLinkID"
       responses:
@@ -642,7 +642,7 @@ paths:
       tags:
         - match-links
       summary: Split an approved match link apart.
-      description: The bank line that the approval absorbed returns as a plain import with the bank's current facts, open for review. The other record keeps everything it has now, a confirmed bill stays confirmed, and both then count. The pair is marked rejected. It is a conflict when the merged entry was deleted or cancelled, or when a record took part in a later approval.
+      description: The bank line that the approval absorbed returns as a plain import with the bank's current facts, open for review. The other record keeps everything it has now, a confirmed bill stays confirmed, and both then count. The pair is marked rejected. A link that is not approved is returned as it is. It is a conflict when the merged entry was deleted or cancelled, when a transfer holds more than its two bank lines and suspense, or when a record took part in a later approval.
       parameters:
         - $ref: "#/components/parameters/MatchLinkID"
       responses:
@@ -5029,7 +5029,7 @@ paths:
       tags:
         - transactions
       summary: Replace one common account across selected transactions.
-      description: "Replaces every active journal record using the source account across all selected active transactions. Source and replacement accounts must be non-system and compatible: owned and party accounts are mutually compatible, while flow accounts replace only flow accounts. The one system source is `system:suspense`, on plain imports only, which are active transactions of one bank line and one `system:suspense` record: a flow replacement of it needs `category_id`, and an owned or party replacement takes the bank record's settlement. A single-currency replacement account must match every affected source record's currency."
+      description: "Replaces every active journal record using the source account across all selected active transactions. Source and replacement accounts must be non-system and compatible: owned and party accounts are mutually compatible, while flow accounts replace only flow accounts. The one system source is `system:suspense`, on transactions that hold exactly one bank line: a flow replacement of it needs `category_id`, and an owned or party replacement takes the bank line's settlement. A single-currency replacement account must match every affected source record's currency."
       requestBody:
         required: true
         content:
@@ -6617,7 +6617,7 @@ components:
             format: int64
             minimum: 1
         source_account_id:
-          description: Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on plain imports.
+          description: Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on transactions that hold exactly one bank line.
           type: integer
           format: int64
           minimum: 1
@@ -6627,7 +6627,7 @@ components:
           format: int64
           minimum: 1
         category_id:
-          description: Category of the records that a flow account takes over from `system:suspense`; no other replacement has one.
+          description: Category of the records that a flow account takes over from `system:suspense`; ignored in any other replacement.
           type: integer
           format: int64
           minimum: 1
@@ -8464,41 +8464,37 @@ components:
           description: Bank lines in the books that the bank took back.
         left_out:
           type: array
-          description: Bank lines that could not be booked. A later read from the start brings one once its cause is gone.
+          description: Bank lines that could not be booked. A later read from the start brings one once its cause is gone. A line that moves no money is not named.
           items:
             $ref: "#/components/schemas/ConnectionLoadLeftOutLine"
     ConnectionLoadSkipReason:
       type: string
-      description: "`needs_repair`: the bank asks for a new sign-in, or the provider no longer knows the connection. `bank_unavailable`, `try_later`, and `not_configured` are the provider's errors. `position_not_accepted`: the provider cannot continue from the last load, and a load from the start can. `history_not_ready`: the provider has not read the bank yet. `mapping_changed` and `disconnected`: that happened while the connection was read. The next load tries every one of them again."
+      description: "`needs_repair`: the bank asks for a new sign-in, or the provider no longer knows the connection. `bank_unavailable`, `try_later`, and `not_configured` are the provider's errors. `history_not_ready`: the provider has not read the bank yet. The next load tries every one of them again."
       enum:
         - needs_repair
         - bank_unavailable
         - try_later
         - not_configured
-        - position_not_accepted
         - history_not_ready
-        - mapping_changed
-        - disconnected
       x-enum-varnames:
         - ConnectionLoadSkipReasonNeedsRepair
         - ConnectionLoadSkipReasonBankUnavailable
         - ConnectionLoadSkipReasonTryLater
         - ConnectionLoadSkipReasonNotConfigured
-        - ConnectionLoadSkipReasonPositionNotAccepted
         - ConnectionLoadSkipReasonHistoryNotReady
-        - ConnectionLoadSkipReasonMappingChanged
-        - ConnectionLoadSkipReasonDisconnected
     ConnectionLoadFromStartReason:
       type: string
-      description: "`asked`: the start of the load asked for it. `no_position`: no earlier load read the bank's whole history. `mapping_changed`: a mapping or a first day changed since the last load."
+      description: "`asked`: the start of the load asked for it. `no_position`: no earlier load read the bank's whole history. `mapping_changed`: a mapping or a first day changed since the last load. `position_not_accepted`: the provider could not continue from where the last load ended."
       enum:
         - asked
         - no_position
         - mapping_changed
+        - position_not_accepted
       x-enum-varnames:
         - ConnectionLoadFromStartReasonAsked
         - ConnectionLoadFromStartReasonNoPosition
         - ConnectionLoadFromStartReasonMappingChanged
+        - ConnectionLoadFromStartReasonPositionNotAccepted
     ConnectionLoadLeftOutLine:
       type: object
       additionalProperties: false
@@ -8524,15 +8520,13 @@ components:
           description: Null when the bank gives no official currency code.
         reason:
           type: string
-          description: "`no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency. `no_amount`: the line moves no money."
+          description: "`no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency."
           enum:
             - no_currency
             - account_currency
-            - no_amount
           x-enum-varnames:
             - ConnectionLoadLeftOutLineReasonNoCurrency
             - ConnectionLoadLeftOutLineReasonAccountCurrency
-            - ConnectionLoadLeftOutLineReasonNoAmount
     BackgroundOperationRunListResponse:
       type: object
       additionalProperties: false
@@ -10801,17 +10795,15 @@ components:
         - ProviderConnectionRepairReasonConnectionGone
     ProviderConnectionErrorKind:
       type: string
-      description: "`bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys. `position_not_accepted`: the provider cannot continue from where the last load ended."
+      description: "`bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys."
       enum:
         - bank_unavailable
         - try_later
         - not_configured
-        - position_not_accepted
       x-enum-varnames:
         - ProviderConnectionErrorKindBankUnavailable
         - ProviderConnectionErrorKindTryLater
         - ProviderConnectionErrorKindNotConfigured
-        - ProviderConnectionErrorKindPositionNotAccepted
     ProviderConnectionError:
       type: object
       additionalProperties: false
@@ -10904,11 +10896,11 @@ components:
         account_id:
           type: integer
           format: int64
-          description: Active owned or party Mina account; required for `mapped` and refused otherwise.
+          description: Active owned or party Mina account; required for `mapped` and ignored otherwise.
         first_day:
           type: string
           format: date
-          description: First bank day to import; required for `mapped` and refused otherwise.
+          description: First bank day to import; the suggested first day when `mapped` comes without one, and ignored otherwise.
     ProviderUnlinkedBankAccount:
       type: object
       additionalProperties: false
@@ -11044,7 +11036,6 @@ components:
         - transaction
         - other_transaction
         - discards
-        - revision
         - created_at
         - updated_at
       properties:
@@ -11083,9 +11074,6 @@ components:
           description: The transaction of `other_record_id`, also when it is deleted. It is `transaction` again for an approved transfer.
         discards:
           $ref: "#/components/schemas/MatchLinkDiscards"
-        revision:
-          type: string
-          description: Changes when either transaction changes. An approval names it.
         created_at:
           type: string
           format: date-time
@@ -11140,34 +11128,21 @@ components:
       type: object
       additionalProperties: false
       required:
-        - approvals
+        - match_link_ids
       properties:
-        approvals:
+        match_link_ids:
           type: array
           minItems: 1
           maxItems: 500
           items:
-            $ref: "#/components/schemas/MatchLinkApproval"
-    MatchLinkApproval:
-      type: object
-      additionalProperties: false
-      required:
-        - match_link_id
-        - revision
-      properties:
-        match_link_id:
-          type: integer
-          format: int64
-          minimum: 1
-        revision:
-          type: string
-          description: The revision that the link had when it was decided on.
+            type: integer
+            format: int64
+            minimum: 1
     MatchLinkSkipReason:
       type: string
-      description: "`not_proposed` when the link is decided already or its proposal was withdrawn, `changed` when a transaction changed after the named revision, and `no_longer_matches` when the records no longer qualify. The other reasons hold only for a request with several links: `needs_own_request` for the kinds that are approved one at a time, `not_exact`, `pending` when the bank line is not posted yet, and `not_plain_import` when the bank line carries work that would be discarded."
+      description: "`not_proposed` when the link is decided already or its proposal was withdrawn, and `no_longer_matches` when the records no longer qualify. The other reasons hold only for a request with several links: `needs_own_request` for the kinds that are approved one at a time, `not_exact`, `pending` when the bank line is not posted yet, and `not_plain_import` when the bank line carries work that would be discarded."
       enum:
         - not_proposed
-        - changed
         - no_longer_matches
         - needs_own_request
         - not_exact
@@ -11175,7 +11150,6 @@ components:
         - not_plain_import
       x-enum-varnames:
         - MatchLinkSkippedNotProposed
-        - MatchLinkSkippedChanged
         - MatchLinkSkippedNoLongerMatches
         - MatchLinkSkippedNeedsOwnRequest
         - MatchLinkSkippedNotExact

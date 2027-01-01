@@ -170,7 +170,7 @@ export const checkProviderSignIn = <ThrowOnError extends boolean = false>(option
 /**
  * Accept or decline a sign-in that looks like an existing connection.
  *
- * Accepting makes a second connection at the bank, which uses one more connection of the provider's plan. Declining makes none.
+ * Accepting makes a second connection at the bank, which uses one more connection of the provider's plan. Declining makes none. A sign-in that waits for no answer is returned as it is.
  */
 export const decideProviderSignIn = <ThrowOnError extends boolean = false>(options: Options<DecideProviderSignInData, ThrowOnError>): RequestResult<DecideProviderSignInResponses, DecideProviderSignInErrors, ThrowOnError> => (options.client ?? client).post<DecideProviderSignInResponses, DecideProviderSignInErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -208,7 +208,7 @@ export const disconnectProvider = <ThrowOnError extends boolean = false>(options
 /**
  * Choose what a bank account feeds.
  *
- * Maps a bank account to an active owned or party Mina account from a first bank day on, leaves it out, or makes it undecided again. A Mina account is fed by one bank account, so another one that fed it becomes undecided and is named in the answer. Lines imported earlier stay where they are and are still followed. Setting a mapping again confirms one that waits. The next load reads the connection from the start.
+ * Maps a bank account to an active owned or party Mina account from a first bank day on, leaves it out, or makes it undecided again. A Mina account is fed by one bank account, so another one that fed it becomes undecided and is named in the answer. Lines imported earlier stay where they are and are still followed. Without a first day the mapping takes the suggested one, and the answer shows it. Setting a mapping again confirms one that waits. The next load reads the connection from the start.
  */
 export const setProviderMapping = <ThrowOnError extends boolean = false>(options: Options<SetProviderMappingData, ThrowOnError>): RequestResult<SetProviderMappingResponses, SetProviderMappingErrors, ThrowOnError> => (options.client ?? client).put<SetProviderMappingResponses, SetProviderMappingErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -227,7 +227,7 @@ export const setProviderMapping = <ThrowOnError extends boolean = false>(options
 /**
  * Suggest the first bank day to import for a Mina account.
  *
- * The day after the account's newest posted bank line; without one, the day after its newest posted record; without posted records, two years before today. Nothing applies it.
+ * The day after the account's newest posted bank line; without one, the day after its newest posted record; without posted records, two years before today. A mapping without a first day takes it.
  */
 export const getProviderSuggestedFirstDay = <ThrowOnError extends boolean = false>(options: Options<GetProviderSuggestedFirstDayData, ThrowOnError>): RequestResult<GetProviderSuggestedFirstDayResponses, GetProviderSuggestedFirstDayErrors, ThrowOnError> => (options.client ?? client).get<GetProviderSuggestedFirstDayResponses, GetProviderSuggestedFirstDayErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -257,7 +257,7 @@ export const listMatchLinks = <ThrowOnError extends boolean = false>(options?: O
 /**
  * Propose a match link between two chosen records.
  *
- * The records may be given either way round, and what they are decides the kind. The rules of the kind hold, but the days may lie apart, and the amounts may differ except for a transfer. The link is only proposed. A rejected pair is proposed again, and a proposed one is returned as it is.
+ * The records may be given either way round, and what they are decides the kind. The rules of the kind hold, but the days may lie apart and the amounts may differ. The link is only proposed. A rejected pair is proposed again, and a proposed one is returned as it is.
  */
 export const createMatchLink = <ThrowOnError extends boolean = false>(options: Options<CreateMatchLinkData, ThrowOnError>): RequestResult<CreateMatchLinkResponses, CreateMatchLinkErrors, ThrowOnError> => (options.client ?? client).post<CreateMatchLinkResponses, CreateMatchLinkErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -291,7 +291,7 @@ export const findMatchLinks = <ThrowOnError extends boolean = false>(options?: O
 /**
  * Approve one or several proposed match links.
  *
- * Merges the records of each link in one database transaction. A request with one link approves any kind. A request with several approves only exact links of kind `expected_bill` and `typed_entry` whose bank line is posted and a plain import. Every other link is skipped, and the answer names the reason.
+ * Merges the records of each link as they are now, in one database transaction. A transfer whose amounts differ keeps the difference on `system:suspense`. A request with one link approves any kind. A request with several approves only exact links of kind `expected_bill` and `typed_entry` whose bank line is posted and a plain import. Every other link is skipped, and the answer names the reason.
  */
 export const approveMatchLinks = <ThrowOnError extends boolean = false>(options: Options<ApproveMatchLinksData, ThrowOnError>): RequestResult<ApproveMatchLinksResponses, ApproveMatchLinksErrors, ThrowOnError> => (options.client ?? client).post<ApproveMatchLinksResponses, ApproveMatchLinksErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -310,7 +310,7 @@ export const approveMatchLinks = <ThrowOnError extends boolean = false>(options:
 /**
  * Reject a proposed match link.
  *
- * The pair is remembered and never proposed again by itself.
+ * The pair is remembered and never proposed again by itself. Rejecting a rejected link changes nothing. It is a conflict for an approved one, which is split apart instead.
  */
 export const rejectMatchLink = <ThrowOnError extends boolean = false>(options: Options<RejectMatchLinkData, ThrowOnError>): RequestResult<RejectMatchLinkResponses, RejectMatchLinkErrors, ThrowOnError> => (options.client ?? client).post<RejectMatchLinkResponses, RejectMatchLinkErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -325,7 +325,7 @@ export const rejectMatchLink = <ThrowOnError extends boolean = false>(options: O
 /**
  * Split an approved match link apart.
  *
- * The bank line that the approval absorbed returns as a plain import with the bank's current facts, open for review. The other record keeps everything it has now, a confirmed bill stays confirmed, and both then count. The pair is marked rejected. It is a conflict when the merged entry was deleted or cancelled, or when a record took part in a later approval.
+ * The bank line that the approval absorbed returns as a plain import with the bank's current facts, open for review. The other record keeps everything it has now, a confirmed bill stays confirmed, and both then count. The pair is marked rejected. A link that is not approved is returned as it is. It is a conflict when the merged entry was deleted or cancelled, when a transfer holds more than its two bank lines and suspense, or when a record took part in a later approval.
  */
 export const splitMatchLink = <ThrowOnError extends boolean = false>(options: Options<SplitMatchLinkData, ThrowOnError>): RequestResult<SplitMatchLinkResponses, SplitMatchLinkErrors, ThrowOnError> => (options.client ?? client).post<SplitMatchLinkResponses, SplitMatchLinkErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -2207,7 +2207,7 @@ export const bulkReassignJournalRecordAccount = <ThrowOnError extends boolean = 
 /**
  * Replace one common account across selected transactions.
  *
- * Replaces every active journal record using the source account across all selected active transactions. Source and replacement accounts must be non-system and compatible: owned and party accounts are mutually compatible, while flow accounts replace only flow accounts. The one system source is `system:suspense`, on plain imports only, which are active transactions of one bank line and one `system:suspense` record: a flow replacement of it needs `category_id`, and an owned or party replacement takes the bank record's settlement. A single-currency replacement account must match every affected source record's currency.
+ * Replaces every active journal record using the source account across all selected active transactions. Source and replacement accounts must be non-system and compatible: owned and party accounts are mutually compatible, while flow accounts replace only flow accounts. The one system source is `system:suspense`, on transactions that hold exactly one bank line: a flow replacement of it needs `category_id`, and an owned or party replacement takes the bank line's settlement. A single-currency replacement account must match every affected source record's currency.
  */
 export const bulkReplaceTransactionAccount = <ThrowOnError extends boolean = false>(options: Options<BulkReplaceTransactionAccountData, ThrowOnError>): RequestResult<BulkReplaceTransactionAccountResponses, BulkReplaceTransactionAccountErrors, ThrowOnError> => (options.client ?? client).post<BulkReplaceTransactionAccountResponses, BulkReplaceTransactionAccountErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

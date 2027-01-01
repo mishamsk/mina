@@ -105,23 +105,29 @@ func TestPlaidReplacesSuspenseByTheOtherSideOfATransfer(t *testing.T) {
 		{ID: "posted", AccountID: bankChecking, Amount: "100", Date: "2026-08-03", Name: "Transfer"},
 		{ID: "pending", AccountID: bankChecking, Amount: "200", Date: "2026-08-12", Name: "Transfer", Pending: true},
 	}})
+	household.categorize("posted", httpclient.Unreconciled, "",
+		side{account: household.grocer, category: &household.food, amount: "30"}, side{account: household.systemAccount("system:suspense"), amount: "70"},
+	)
 	household.replaceSuspense(http.StatusOK, savings, nil, "posted", "pending")
 	household.restart(database)
 	household.requireBooks(
-		"2026-08-03: checking:Everyday -100 posted 2026-08-03 #posted | savings:Rainy Day 100 posted 2026-08-03",
+		"2026-08-03: checking:Everyday -100 posted 2026-08-03 #posted | expense:Grocer 30 [Food] | savings:Rainy Day 70 posted 2026-08-03",
 		"2026-08-12: checking:Everyday -200 pending 2026-08-12 #pending | savings:Rainy Day 200 pending 2026-08-12",
 	)
 }
 
-func TestPlaidReplacesSuspenseOnPlainImportsOnly(t *testing.T) {
+func TestPlaidReplacesSuspenseBesideExactlyOneBankLine(t *testing.T) {
 	household := newPlaidHousehold(t)
+	out := bankLine("out", bankChecking, "200", "2026-08-10")
 	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{
-		{ID: "plain", AccountID: bankChecking, Amount: "10", Date: "2026-08-01", Name: "Grocer"},
-		{ID: "split", AccountID: bankChecking, Amount: "20", Date: "2026-08-02", Name: "Grocer"},
+		bankLine("plain", bankChecking, "10", "2026-08-01"), bankLine("split", bankChecking, "20", "2026-08-02"), out, bankLine("in", bankCard, "-200", "2026-08-10"),
 	}})
 	household.categorize("split", httpclient.Unreconciled, "",
 		side{account: household.grocer, category: &household.food, amount: "5"}, side{account: household.systemAccount("system:suspense"), amount: "15"},
 	)
+	household.requireMerged(household.linkOf("out"))
+	out.Amount = "210"
+	household.load(changed(out))
 	before := booksOf(t, household.Client)
 
 	for name, refused := range map[string]struct {
@@ -129,21 +135,21 @@ func TestPlaidReplacesSuspenseOnPlainImportsOnly(t *testing.T) {
 		ids      []string
 		want     string
 	}{
-		"one of them is no plain import":  {category: &household.food, ids: []string{"plain", "split"}, want: "plain imports"},
-		"a flow account and no category":  {ids: []string{"plain"}, want: "requires a category"},
-		"no suspense in the transaction ": {category: &household.food, ids: []string{"split"}, want: "plain imports"},
+		"one of them holds two bank lines": {category: &household.food, ids: []string{"plain", "out"}, want: "exactly one bank line"},
+		"a flow account and no category":   {ids: []string{"plain"}, want: "requires a category"},
 	} {
 		if response := household.replaceSuspense(http.StatusBadRequest, household.grocer, refused.category, refused.ids...); !strings.Contains(string(response.Body), refused.want) {
 			t.Fatalf("%s: refusal = %s, want it to say %q", name, response.Body, refused.want)
 		}
 	}
-	split, _ := household.line("split")
-	response, err := household.REST().BulkReplaceTransactionAccountWithResponse(context.Background(), httpclient.BulkReplaceTransactionAccountRequest{
-		TransactionIds: []int64{split.TransactionId}, SourceAccountId: household.grocer.AccountId,
-		ReplacementAccountId: household.Scenario().Account("expense:Market").AccountId, CategoryId: &household.food.CategoryId,
-	})
-	requireClientResponse(t, "give a category to another replacement", err, response.StatusCode(), http.StatusBadRequest, response.Body)
 	household.requireBooks(before...)
+
+	household.replaceSuspense(http.StatusOK, household.Scenario().Account("expense:Market"), &household.food, "plain", "split")
+	household.requireBooks(
+		"2026-08-01: checking:Everyday -10 posted 2026-08-01 #plain | expense:Market 10 [Food]",
+		"2026-08-02: checking:Everyday -20 posted 2026-08-02 #split | expense:Grocer 5 [Food] | expense:Market 15 [Food]",
+		"2026-08-10: checking:Everyday -210 posted 2026-08-10 #out | card:Travel 200 posted 2026-08-10 #in | system:suspense 10",
+	)
 }
 
 func TestPlaidComparesBalances(t *testing.T) {

@@ -34,40 +34,24 @@ func TestPlaidReadsAHistoryThatArrivesInTwoParts(t *testing.T) {
 	)
 }
 
-func TestPlaidKeepsAPositionThatIsNotAccepted(t *testing.T) {
+func TestPlaidReplacesAPositionThatIsNotAccepted(t *testing.T) {
 	household := newPlaidHousehold(t)
 	line := apptest.PlaidLine{ID: "bakery", AccountID: bankChecking, Amount: "12.50", Date: "2026-08-02", Name: "Corner Bakery"}
 	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{line}})
 	household.plaid.AnswerChanges(household.bank, "position-1", apptest.PlaidError(http.StatusBadRequest, "INVALID_REQUEST", "INVALID_FIELD"))
 
-	for range 2 {
-		requireSkipped(t, household.LoadPlaid(), "bank", httpclient.ConnectionLoadSkipReasonPositionNotAccepted)
-	}
+	line.Amount = "13"
 	household.answer("", apptest.PlaidPage{Added: []apptest.PlaidLine{line}})
-	household.requireCounts(connectionLoad(t, household.LoadPlaidFromStart(), "bank"), 0, 0, 0)
+	replaced := connectionLoad(t, household.LoadPlaid(), "bank")
+	household.requireCounts(replaced, 0, 1, 0)
+	requireFromStart(t, replaced, httpclient.ConnectionLoadFromStartReasonPositionNotAccepted)
 	if connection := getPlaid(t, household.Client).Connections[0]; connection.LastError != nil {
 		t.Fatalf("connection = %+v, want no error after a load that replaced the position", connection)
 	}
 	household.requireCounts(household.load(apptest.PlaidPage{}), 0, 0, 0)
 
-	requirePlaidPositions(t, household.plaid, household.bank, "", "position-1", "position-1", "position-1", "", "position-2")
-}
-
-func TestPlaidDiscardsAReadWhenAMappingChangesMeanwhile(t *testing.T) {
-	household := newPlaidHousehold(t)
-	page := apptest.PlaidPage{Added: []apptest.PlaidLine{{ID: "bakery", AccountID: bankChecking, Amount: "12.50", Date: "2026-08-02", Name: "Corner Bakery"}}, Next: "read"}
-	answer, hold := apptest.PlaidChanges(page).Held()
-	household.plaid.AnswerChanges(household.bank, "", answer, apptest.PlaidChanges(page))
-
-	run := household.StartPlaidLoad(false)
-	hold.WaitUntilReached(t)
-	setPlaidMapping(t, household.Client, mapTo("bank", bankChecking+"-handle", household.checking.AccountId, "2026-08-01"))
-	hold.Release()
-
-	requireSkipped(t, household.AwaitPlaidLoad(run), "bank", httpclient.ConnectionLoadSkipReasonMappingChanged)
-	household.requireBooks()
-	household.requireCounts(connectionLoad(t, household.LoadPlaid(), "bank"), 1, 0, 0)
-	requirePlaidPositions(t, household.plaid, household.bank, "", "")
+	requirePlaidPositions(t, household.plaid, household.bank, "", "position-1", "", "position-2")
+	household.requireBooks("2026-08-02: checking:Everyday -13 posted 2026-08-02 #bakery | system:suspense 13")
 }
 
 // twoLines are one line on each account of the household.

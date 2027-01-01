@@ -25,11 +25,11 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/match-links/approve",
 			Summary:     "Approve one or several proposed match links.",
-			Description: "Merge the two records of proposed match links, naming each link with the revision that the list gave. The bank line's own transaction is deleted and what discards lists is lost, so read both transactions and ask the person first. Name one link to approve any kind; with several, only exact expected bills and typed entries with a posted plain import are merged. The answer lists what was merged and what was skipped with the reason.",
+			Description: "Merge the two records of proposed match links by their exact IDs, as the records are now. The bank line's own transaction is deleted and what discards lists is lost, so read both transactions and ask the person first. Name one link to approve any kind; with several, only exact expected bills and typed entries with a posted plain import are merged. The answer lists what was merged and what was skipped with the reason.",
 			MCP: MCPOperation{
 				Group: "match_links", Name: "approve",
 				ReadOnly: false, Destructive: true, Idempotent: false, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"approvals\":{\"items\":{\"additionalProperties\":false,\"properties\":{\"match_link_id\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"description\":\"The revision that the link had when it was decided on.\",\"type\":\"string\"}},\"required\":[\"match_link_id\",\"revision\"],\"type\":\"object\"},\"maxItems\":500,\"minItems\":1,\"type\":\"array\"}},\"required\":[\"approvals\"],\"type\":\"object\"}},\"required\":[\"body\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"match_link_ids\":{\"items\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"maxItems\":500,\"minItems\":1,\"type\":\"array\"}},\"required\":[\"match_link_ids\"],\"type\":\"object\"}},\"required\":[\"body\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -38,16 +38,16 @@ func Operations() []Operation {
 					Type:     "object",
 					Properties: []BodyPropertyDescriptor{
 						{
-							Name:        "approvals",
+							Name:        "match_link_ids",
 							Type:        "array",
 							Description: "",
 							Required:    true,
 							Array:       true,
-							ItemType:    "object",
+							ItemType:    "integer",
 						},
 					},
-					RequiredProperties: []string{"approvals"},
-					Simple:             false,
+					RequiredProperties: []string{"match_link_ids"},
+					Simple:             true,
 				},
 			},
 			Invoke: invokeApproveMatchLinks,
@@ -143,7 +143,7 @@ func Operations() []Operation {
 			MCP: MCPOperation{
 				Group: "transactions", Name: "account_replace",
 				ReadOnly: false, Destructive: true, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"category_id\":{\"description\":\"Category of the records that a flow account takes over from `system:suspense`; no other replacement has one.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"replacement_account_id\":{\"description\":\"Distinct non-system account compatible with the source account.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"source_account_id\":{\"description\":\"Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on plain imports.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"transaction_ids\":{\"description\":\"Active transaction identifiers whose matching source-account records will change.\",\"items\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true}},\"required\":[\"replacement_account_id\",\"source_account_id\",\"transaction_ids\"],\"type\":\"object\"}},\"required\":[\"body\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"category_id\":{\"description\":\"Category of the records that a flow account takes over from `system:suspense`; ignored in any other replacement.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"replacement_account_id\":{\"description\":\"Distinct non-system account compatible with the source account.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"source_account_id\":{\"description\":\"Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on transactions that hold exactly one bank line.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"transaction_ids\":{\"description\":\"Active transaction identifiers whose matching source-account records will change.\",\"items\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true}},\"required\":[\"replacement_account_id\",\"source_account_id\",\"transaction_ids\"],\"type\":\"object\"}},\"required\":[\"body\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -154,7 +154,7 @@ func Operations() []Operation {
 						{
 							Name:        "category_id",
 							Type:        "integer",
-							Description: "Category of the records that a flow account takes over from `system:suspense`; no other replacement has one.",
+							Description: "Category of the records that a flow account takes over from `system:suspense`; ignored in any other replacement.",
 							Required:    false,
 						},
 						{
@@ -166,7 +166,7 @@ func Operations() []Operation {
 						{
 							Name:        "source_account_id",
 							Type:        "integer",
-							Description: "Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on plain imports.",
+							Description: "Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on transactions that hold exactly one bank line.",
 							Required:    true,
 						},
 						{
@@ -1498,7 +1498,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/providers/{provider_id}/sign-ins/decide",
 			Summary:     "Accept or decline a sign-in that looks like an existing connection.",
-			Description: "Accept or decline a sign-in whose state is looks_like_existing. Accept only when the person wants a second connection at that bank, because it uses one more connection of the provider's plan.",
+			Description: "Accept or decline a sign-in whose state is looks_like_existing. Accept only when the person wants a second connection at that bank, because it uses one more connection of the provider's plan. Any other sign-in is returned as it is.",
 			MCP: MCPOperation{
 				Group: "providers", Name: "decide_sign_in",
 				ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: true,
@@ -3757,7 +3757,7 @@ func Operations() []Operation {
 			Method:      "GET",
 			Path:        "/api/match-links",
 			Summary:     "List match links, newest first.",
-			Description: "List match links, which join two journal records that may be one event, newest first. Use state proposed to see what waits for a decision, and narrow by kind or account_id. Each link holds both transactions, what approving would discard, and the revision that an approval names. Keep results bounded with limit (1-500) and offset.",
+			Description: "List match links, which join two journal records that may be one event, newest first. Use state proposed to see what waits for a decision, and narrow by kind or account_id. Each link holds both transactions and what approving would discard. Keep results bounded with limit (1-500) and offset.",
 			MCP: MCPOperation{
 				Group: "match_links", Name: "list",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
@@ -4349,7 +4349,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/match-links/{match_link_id}/reject",
 			Summary:     "Reject a proposed match link.",
-			Description: "Reject one proposed match link by its exact ID. The pair is not proposed again unless someone links it by hand.",
+			Description: "Reject one proposed match link by its exact ID. The pair is not proposed again unless someone links it by hand. An approved link has to be split apart instead.",
 			MCP: MCPOperation{
 				Group: "match_links", Name: "reject",
 				ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false,
@@ -5632,11 +5632,11 @@ func Operations() []Operation {
 			Method:      "PUT",
 			Path:        "/api/providers/{provider_id}/mapping",
 			Summary:     "Choose what a bank account feeds.",
-			Description: "Choose what a bank account feeds, named by the handles that the provider status lists. State mapped needs account_id, an active owned or party Mina account, and first_day, the first bank day to import; do_not_import and undecided take neither. Another bank account that fed the same Mina account becomes undecided and is returned as unlinked. Earlier imported lines stay. Set a waiting mapping again to confirm it. Read the suggested first day before mapping, and let the person choose.",
+			Description: "Choose what a bank account feeds, named by the handles that the provider status lists. State mapped needs account_id, an active owned or party Mina account, and takes first_day, the first bank day to import, or the suggested one without it. Another bank account that fed the same Mina account becomes undecided and is returned as unlinked. Earlier imported lines stay. Set a waiting mapping again to confirm it. Read the suggested first day before mapping, and let the person choose.",
 			MCP: MCPOperation{
 				Group: "providers", Name: "set_mapping",
 				ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"account_id\":{\"description\":\"Active owned or party Mina account; required for `mapped` and refused otherwise.\",\"format\":\"int64\",\"type\":\"integer\"},\"bank_account_handle\":{\"type\":\"string\"},\"connection_handle\":{\"type\":\"string\"},\"first_day\":{\"description\":\"First bank day to import; required for `mapped` and refused otherwise.\",\"format\":\"date\",\"type\":\"string\"},\"state\":{\"enum\":[\"undecided\",\"do_not_import\",\"mapped\"],\"type\":\"string\"}},\"required\":[\"bank_account_handle\",\"connection_handle\",\"state\"],\"type\":\"object\"},\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"body\",\"provider_id\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"account_id\":{\"description\":\"Active owned or party Mina account; required for `mapped` and ignored otherwise.\",\"format\":\"int64\",\"type\":\"integer\"},\"bank_account_handle\":{\"type\":\"string\"},\"connection_handle\":{\"type\":\"string\"},\"first_day\":{\"description\":\"First bank day to import; the suggested first day when `mapped` comes without one, and ignored otherwise.\",\"format\":\"date\",\"type\":\"string\"},\"state\":{\"enum\":[\"undecided\",\"do_not_import\",\"mapped\"],\"type\":\"string\"}},\"required\":[\"bank_account_handle\",\"connection_handle\",\"state\"],\"type\":\"object\"},\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"body\",\"provider_id\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -5656,7 +5656,7 @@ func Operations() []Operation {
 						{
 							Name:        "account_id",
 							Type:        "integer",
-							Description: "Active owned or party Mina account; required for `mapped` and refused otherwise.",
+							Description: "Active owned or party Mina account; required for `mapped` and ignored otherwise.",
 							Required:    false,
 						},
 						{
@@ -5674,7 +5674,7 @@ func Operations() []Operation {
 						{
 							Name:        "first_day",
 							Type:        "string",
-							Description: "First bank day to import; required for `mapped` and refused otherwise.",
+							Description: "First bank day to import; the suggested first day when `mapped` comes without one, and ignored otherwise.",
 							Required:    false,
 						},
 						{
@@ -5732,7 +5732,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/match-links/{match_link_id}/split",
 			Summary:     "Split an approved match link apart.",
-			Description: "Undo one approved match link by its exact ID. The bank line returns as its own unreconciled import and the other entry keeps its current amount, so both count afterwards. It is refused when a later change leaves no clean cut.",
+			Description: "Undo one approved match link by its exact ID. The bank line returns as its own unreconciled import and the other entry keeps its current amount, so both count afterwards. It is refused when a later change leaves no clean cut. A link that is not approved is returned as it is.",
 			MCP: MCPOperation{
 				Group: "match_links", Name: "split",
 				ReadOnly: false, Destructive: true, Idempotent: false, OpenWorld: false,
@@ -5811,7 +5811,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/background-operations/plaid-transaction-loading/runs",
 			Summary:     "Start a load of bank lines through Plaid.",
-			Description: "Bring recurring transactions up to today and load what every connected bank changed since the last load, and return the observable run ID. Use the typed get-run tool to poll that run, whose detail says what happened to each connection. Ask to read from the start only when lines are missing or a run says that a position was not accepted.",
+			Description: "Bring recurring transactions up to today and load what every connected bank changed since the last load, and return the observable run ID. Use the typed get-run tool to poll that run, whose detail says what happened to each connection. Ask to read from the start only when lines are missing.",
 			MCP: MCPOperation{
 				Group: "operations", Name: "start_plaid_transaction_loading",
 				ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: true,

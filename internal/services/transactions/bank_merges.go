@@ -89,7 +89,8 @@ func (s *Service) UnmergeBankLine(ctx context.Context, line RecordRef, entry Rec
 }
 
 // JoinTransfer puts the incoming line in place of the system:suspense record of the outgoing one, a plain import, and deletes the
-// transaction that the incoming line had of its own. It returns the record that is the incoming line now.
+// transaction that the incoming line had of its own. A difference between the two stays in suspense and leaves both open for review.
+// It returns the record that is the incoming line now.
 func (s *Service) JoinTransfer(ctx context.Context, outgoing RecordRef, incoming RecordRef) (int64, error) {
 	own, err := s.Get(ctx, incoming.TransactionID, false)
 	if err != nil {
@@ -117,18 +118,27 @@ func (s *Service) JoinTransfer(ctx context.Context, outgoing RecordRef, incoming
 	records := retainedRecords(current.Records)
 	for index := range records {
 		if *records[index].RecordID == joined {
-			records[index].AccountID = line.AccountID
+			records[index].AccountID, records[index].Amount = line.AccountID, line.Amount
 			records[index].Settlement = recordSettlement(line)
 			records[index].ReconciliationStatus = line.ReconciliationStatus
 		}
 	}
-	_, err = s.replaceCurrent(ctx, current, UpdateInput{InitiatedDate: current.InitiatedDate, Records: records})
+	balanced, err := s.balanceWithSuspense(ctx, records, line.Currency)
+	if err != nil {
+		return 0, err
+	}
+	if len(balanced) > len(records) {
+		for index := range balanced {
+			balanced[index].ReconciliationStatus = ReconciliationStatusUnreconciled
+		}
+	}
+	_, err = s.replaceCurrent(ctx, current, UpdateInput{InitiatedDate: current.InitiatedDate, Records: balanced})
 
 	return joined, err
 }
 
 // SplitTransfer undoes JoinTransfer: joined is suspense again, own is the record that the incoming line had, and both lines are plain
-// imports. The transaction must hold nothing but the two lines and suspense.
+// imports. The transaction must hold nothing but the two lines and suspense, which goes with the split.
 func (s *Service) SplitTransfer(ctx context.Context, outgoing RecordRef, joined int64, own RecordRef) error {
 	if err := s.repo.MoveBankLines(ctx, map[int64]int64{joined: own.RecordID}); err != nil {
 		return err

@@ -25,13 +25,11 @@ func TestPlaidMapsBankAccounts(t *testing.T) {
 		request httpclient.ProviderMappingRequest
 		status  int
 	}{
-		"unknown connection":         {request: mapTo("other", "first-checking-handle", owned.AccountId, "2026-06-01"), status: http.StatusNotFound},
-		"unknown bank account":       {request: mapTo("first", "other", owned.AccountId, "2026-06-01"), status: http.StatusNotFound},
-		"flow account":               {request: mapTo("first", "first-checking-handle", flow.AccountId, "2026-06-01"), status: http.StatusBadRequest},
-		"deleted account":            {request: mapTo("first", "first-checking-handle", deleted.AccountId, "2026-06-01"), status: http.StatusNotFound},
-		"mapped without first day":   {request: httpclient.ProviderMappingRequest{ConnectionHandle: "first", BankAccountHandle: "first-checking-handle", State: httpclient.ProviderBankAccountMappingStateMapped, AccountId: &owned.AccountId}, status: http.StatusBadRequest},
-		"left out with an account":   {request: httpclient.ProviderMappingRequest{ConnectionHandle: "first", BankAccountHandle: "first-checking-handle", State: httpclient.ProviderBankAccountMappingStateDoNotImport, AccountId: &owned.AccountId}, status: http.StatusBadRequest},
-		"undecided with a first day": {request: httpclient.ProviderMappingRequest{ConnectionHandle: "first", BankAccountHandle: "first-checking-handle", State: httpclient.ProviderBankAccountMappingStateUndecided, FirstDay: apptest.DatePtr("2026-06-01")}, status: http.StatusBadRequest},
+		"unknown connection":        {request: mapTo("other", "first-checking-handle", owned.AccountId, "2026-06-01"), status: http.StatusNotFound},
+		"unknown bank account":      {request: mapTo("first", "other", owned.AccountId, "2026-06-01"), status: http.StatusNotFound},
+		"flow account":              {request: mapTo("first", "first-checking-handle", flow.AccountId, "2026-06-01"), status: http.StatusBadRequest},
+		"deleted account":           {request: mapTo("first", "first-checking-handle", deleted.AccountId, "2026-06-01"), status: http.StatusNotFound},
+		"mapped without an account": {request: httpclient.ProviderMappingRequest{ConnectionHandle: "first", BankAccountHandle: "first-checking-handle", State: httpclient.ProviderBankAccountMappingStateMapped, FirstDay: apptest.DatePtr("2026-06-01")}, status: http.StatusBadRequest},
 	} {
 		response, err := client.REST().SetProviderMappingWithResponse(context.Background(), httpclient.ProviderIdPlaid, test.request)
 		requireClientResponse(t, name, err, response.StatusCode(), test.status, response.Body)
@@ -47,7 +45,11 @@ func TestPlaidMapsBankAccounts(t *testing.T) {
 	if mapped.Unlinked != nil || mapped.BankAccount.Handle != "first-checking-handle" || !reflect.DeepEqual(mapped.BankAccount.Mapping, wantMapping) {
 		t.Fatalf("mapping = %+v, want %+v with nothing unlinked", mapped, wantMapping)
 	}
-	setPlaidMapping(t, client, mapTo("first", "first-card-handle", party.AccountId, "2026-07-01"))
+	withoutFirstDay := mapTo("first", "first-card-handle", party.AccountId, "2026-07-01")
+	withoutFirstDay.FirstDay = nil
+	if got := setPlaidMapping(t, client, withoutFirstDay).BankAccount.Mapping.FirstDay; got == nil || *got != apptest.Date("2024-08-14") {
+		t.Fatalf("first day of a mapping that named none = %v, want the suggested one, two years back", got)
+	}
 	accounts := getPlaid(t, client).Connections[0].BankAccounts
 	if !reflect.DeepEqual(accounts[0].Mapping, wantMapping) || *accounts[1].Mapping.AccountId != party.AccountId {
 		t.Fatalf("bank accounts = %+v, want both mapped", accounts)

@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"time"
@@ -85,9 +84,7 @@ type View struct {
 	// Transaction holds Record and OtherTransaction holds Other. Both are the same for an approved transfer.
 	Transaction      transactions.Transaction
 	OtherTransaction transactions.Transaction
-	// Revision changes with either transaction. An approval names the one it was decided on.
-	Revision string
-	Discards Discards
+	Discards         Discards
 }
 
 // Discards is what an approval would lose: everything on the import it deletes that a plain import does not have.
@@ -109,20 +106,12 @@ type ListOptions struct {
 	Offset    int
 }
 
-// Approval names a proposed match link and the revision of it that a person saw.
-type Approval struct {
-	LinkID   int64
-	Revision string
-}
-
 // SkipReason says why an approval left a match link alone.
 type SkipReason string
 
 const (
 	// SkippedNotProposed means that the link is decided already, or that its proposal was withdrawn.
 	SkippedNotProposed SkipReason = "not_proposed"
-	// SkippedChanged means that one of the transactions changed after the link was read.
-	SkippedChanged SkipReason = "changed"
 	// SkippedNoLongerMatches means that the records no longer qualify for the kind.
 	SkippedNoLongerMatches SkipReason = "no_longer_matches"
 	// SkippedNeedsOwnRequest means that this kind is approved one link at a time. It and the reasons below hold only for a
@@ -334,15 +323,18 @@ func (s *Service) Create(ctx context.Context, recordID int64, otherID int64) (Vi
 	return s.get(ctx, id)
 }
 
-// Reject keeps a proposed pair from being proposed again.
+// Reject keeps a proposed pair from being proposed again. A rejected one stays as it is.
 func (s *Service) Reject(ctx context.Context, id int64) (View, error) {
 	if err := s.atomically(ctx, func(ctx context.Context, books Books) error {
 		link, err := existing(ctx, books.Repository, id)
 		if err != nil {
 			return err
 		}
-		if link.State != StateProposed {
-			return services.Conflict("only a proposed match link can be rejected")
+		switch link.State {
+		case StateRejected:
+			return nil
+		case StateApproved:
+			return services.Conflict("an approved match link cannot be rejected; split it apart instead")
 		}
 		link.State = StateRejected
 
@@ -394,7 +386,6 @@ func views(ctx context.Context, reader Transactions, links []Link) ([]View, erro
 	built := make([]View, 0, len(links))
 	for _, link := range links {
 		view := View{Link: link, Transaction: byID[link.Record.TransactionID], OtherTransaction: byID[link.Other.TransactionID]}
-		view.Revision = fmt.Sprintf("%d-%d", view.Transaction.UpdatedAt.UnixMicro(), view.OtherTransaction.UpdatedAt.UnixMicro())
 		if link.State == StateProposed {
 			view.Discards = discardsOf(view)
 		}

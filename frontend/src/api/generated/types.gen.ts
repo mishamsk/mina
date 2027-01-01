@@ -630,7 +630,7 @@ export type BulkReplaceTransactionAccountRequest = {
      */
     transaction_ids: Array<number>;
     /**
-     * Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on plain imports.
+     * Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on transactions that hold exactly one bank line.
      */
     source_account_id: number;
     /**
@@ -638,7 +638,7 @@ export type BulkReplaceTransactionAccountRequest = {
      */
     replacement_account_id: number;
     /**
-     * Category of the records that a flow account takes over from `system:suspense`; no other replacement has one.
+     * Category of the records that a flow account takes over from `system:suspense`; ignored in any other replacement.
      */
     category_id?: number;
 };
@@ -1574,20 +1574,20 @@ export type ConnectionLoad = {
      */
     deleted: number;
     /**
-     * Bank lines that could not be booked. A later read from the start brings one once its cause is gone.
+     * Bank lines that could not be booked. A later read from the start brings one once its cause is gone. A line that moves no money is not named.
      */
     left_out: Array<ConnectionLoadLeftOutLine>;
 };
 
 /**
- * `needs_repair`: the bank asks for a new sign-in, or the provider no longer knows the connection. `bank_unavailable`, `try_later`, and `not_configured` are the provider's errors. `position_not_accepted`: the provider cannot continue from the last load, and a load from the start can. `history_not_ready`: the provider has not read the bank yet. `mapping_changed` and `disconnected`: that happened while the connection was read. The next load tries every one of them again.
+ * `needs_repair`: the bank asks for a new sign-in, or the provider no longer knows the connection. `bank_unavailable`, `try_later`, and `not_configured` are the provider's errors. `history_not_ready`: the provider has not read the bank yet. The next load tries every one of them again.
  */
-export type ConnectionLoadSkipReason = 'needs_repair' | 'bank_unavailable' | 'try_later' | 'not_configured' | 'position_not_accepted' | 'history_not_ready' | 'mapping_changed' | 'disconnected';
+export type ConnectionLoadSkipReason = 'needs_repair' | 'bank_unavailable' | 'try_later' | 'not_configured' | 'history_not_ready';
 
 /**
- * `asked`: the start of the load asked for it. `no_position`: no earlier load read the bank's whole history. `mapping_changed`: a mapping or a first day changed since the last load.
+ * `asked`: the start of the load asked for it. `no_position`: no earlier load read the bank's whole history. `mapping_changed`: a mapping or a first day changed since the last load. `position_not_accepted`: the provider could not continue from where the last load ended.
  */
-export type ConnectionLoadFromStartReason = 'asked' | 'no_position' | 'mapping_changed';
+export type ConnectionLoadFromStartReason = 'asked' | 'no_position' | 'mapping_changed' | 'position_not_accepted';
 
 export type ConnectionLoadLeftOutLine = {
     /**
@@ -1604,9 +1604,9 @@ export type ConnectionLoadLeftOutLine = {
      */
     currency: string | null;
     /**
-     * `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency. `no_amount`: the line moves no money.
+     * `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency.
      */
-    reason: 'no_currency' | 'account_currency' | 'no_amount';
+    reason: 'no_currency' | 'account_currency';
 };
 
 export type BackgroundOperationRunListResponse = {
@@ -3179,9 +3179,9 @@ export type ProviderConnectionHealth = 'not_checked' | 'healthy' | 'needs_repair
 export type ProviderConnectionRepairReason = 'sign_in_required' | 'connection_gone';
 
 /**
- * `bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys. `position_not_accepted`: the provider cannot continue from where the last load ended.
+ * `bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys.
  */
-export type ProviderConnectionErrorKind = 'bank_unavailable' | 'try_later' | 'not_configured' | 'position_not_accepted';
+export type ProviderConnectionErrorKind = 'bank_unavailable' | 'try_later' | 'not_configured';
 
 export type ProviderConnectionError = {
     kind: ProviderConnectionErrorKind;
@@ -3228,11 +3228,11 @@ export type ProviderMappingRequest = {
     bank_account_handle: string;
     state: ProviderBankAccountMappingState;
     /**
-     * Active owned or party Mina account; required for `mapped` and refused otherwise.
+     * Active owned or party Mina account; required for `mapped` and ignored otherwise.
      */
     account_id?: number;
     /**
-     * First bank day to import; required for `mapped` and refused otherwise.
+     * First bank day to import; the suggested first day when `mapped` comes without one, and ignored otherwise.
      */
     first_day?: string;
 };
@@ -3325,10 +3325,6 @@ export type MatchLink = {
      */
     other_transaction: Transaction;
     discards: MatchLinkDiscards;
-    /**
-     * Changes when either transaction changes. An approval names it.
-     */
-    revision: string;
     created_at: string;
     /**
      * When the link was last proposed or decided.
@@ -3363,21 +3359,13 @@ export type MatchLinkFindResult = {
 };
 
 export type ApproveMatchLinksRequest = {
-    approvals: Array<MatchLinkApproval>;
-};
-
-export type MatchLinkApproval = {
-    match_link_id: number;
-    /**
-     * The revision that the link had when it was decided on.
-     */
-    revision: string;
+    match_link_ids: Array<number>;
 };
 
 /**
- * `not_proposed` when the link is decided already or its proposal was withdrawn, `changed` when a transaction changed after the named revision, and `no_longer_matches` when the records no longer qualify. The other reasons hold only for a request with several links: `needs_own_request` for the kinds that are approved one at a time, `not_exact`, `pending` when the bank line is not posted yet, and `not_plain_import` when the bank line carries work that would be discarded.
+ * `not_proposed` when the link is decided already or its proposal was withdrawn, and `no_longer_matches` when the records no longer qualify. The other reasons hold only for a request with several links: `needs_own_request` for the kinds that are approved one at a time, `not_exact`, `pending` when the bank line is not posted yet, and `not_plain_import` when the bank line carries work that would be discarded.
  */
-export type MatchLinkSkipReason = 'not_proposed' | 'changed' | 'no_longer_matches' | 'needs_own_request' | 'not_exact' | 'pending' | 'not_plain_import';
+export type MatchLinkSkipReason = 'not_proposed' | 'no_longer_matches' | 'needs_own_request' | 'not_exact' | 'pending' | 'not_plain_import';
 
 export type SkippedMatchLink = {
     match_link_id: number;

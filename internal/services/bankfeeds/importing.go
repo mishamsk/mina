@@ -51,14 +51,18 @@ func (s *Service) apply(ctx context.Context, books Books, feed Feed, changes Cha
 
 	var followed, unknown []Line
 	for _, line := range changes.Lines {
+		if line.Amount.IsZero() {
+			// It moves no money, as a fee that the bank waived does.
+			continue
+		}
 		_, isKnown := known[line.ID]
 		replaced, replacesKnown := known[line.Replaces]
 		if !isKnown && !replacesKnown {
 			unknown = append(unknown, line)
 			continue
 		}
-		if reason := cannotBook(line); reason != "" {
-			result.leaveOut(line, reason)
+		if line.Currency == "" {
+			result.leaveOut(line, LeftOutNoCurrency)
 			continue
 		}
 		if !isKnown {
@@ -159,17 +163,6 @@ func knownLines(ctx context.Context, books BankLines, provider string, changes C
 	return known, nil
 }
 
-func cannotBook(line Line) LeftOutReason {
-	switch {
-	case line.Currency == "":
-		return LeftOutNoCurrency
-	case line.Amount.IsZero():
-		return LeftOutNoAmount
-	default:
-		return ""
-	}
-}
-
 func (c *ConnectionLoad) leaveOut(line Line, reason LeftOutReason) {
 	c.LeftOut = append(c.LeftOut, LeftOutLine{Day: line.Day, Description: line.Description, Amount: line.Amount, Currency: line.Currency, Reason: reason})
 }
@@ -201,12 +194,12 @@ func (s *Service) add(ctx context.Context, books BankLines, line Line, destinati
 	if !isMapped || line.Day.Time().Before(to.firstDay.Time()) {
 		return nil
 	}
-	reason := cannotBook(line)
-	if reason == "" && to.account.Currency != nil && *to.account.Currency != line.Currency {
-		reason = LeftOutAccountCurrency
-	}
-	if reason != "" {
-		result.leaveOut(line, reason)
+	switch {
+	case line.Currency == "":
+		result.leaveOut(line, LeftOutNoCurrency)
+		return nil
+	case to.account.Currency != nil && *to.account.Currency != line.Currency:
+		result.leaveOut(line, LeftOutAccountCurrency)
 		return nil
 	}
 	result.Added++

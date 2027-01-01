@@ -107,7 +107,10 @@ func TestMatchLinksMergeBothSidesOfARecurringTransfer(t *testing.T) {
 		"expected_bill proposed exact equal_amount: card:Travel 200 #in ~ card:Travel 200 of 2026-08-10",
 	)
 
-	household.requireMerged(household.links()[0])
+	// The first approval confirms the bill, and the second line has a typed entry to match from then on.
+	proposed := household.links()
+	result := household.approve(proposed[0], proposed[2])
+	household.requireSkipped(result, httpclient.MatchLinkSkippedNoLongerMatches)
 	household.requireBooks(
 		"2026-08-10: checking:Everyday -200 posted 2026-08-10 reconciled #out | card:Travel 200 posted 2026-08-10 reconciled",
 		"2026-08-11: card:Travel 200 posted 2026-08-11 #in | system:suspense -200",
@@ -334,8 +337,7 @@ func TestMatchLinksApproveWhatIsStillTrue(t *testing.T) {
 		apptest.ExistingTransactionRecord(transaction.Records[0].RecordId, spent), apptest.ExistingTransactionRecord(transaction.Records[1].RecordId, other),
 	})
 
-	household.requireSkipped(household.approve(seen...), httpclient.MatchLinkSkippedNotExact, httpclient.MatchLinkSkippedChanged)
-	household.requireSkipped(household.approve(household.linkOf("edited")), httpclient.MatchLinkSkippedNoLongerMatches)
+	household.requireSkipped(household.approve(seen...), httpclient.MatchLinkSkippedNotExact, httpclient.MatchLinkSkippedNoLongerMatches)
 	household.findLinks()
 	household.requireLinks(
 		"typed_entry approved exact equal_amount: card:Travel -10 of 2026-08-03 ~ card:Travel -10 #clear",

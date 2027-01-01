@@ -124,16 +124,14 @@ func (p *Provider) CheckSignIn(ctx context.Context, handle string) (bankfeeds.Si
 	return p.connect(ctx, checked)
 }
 
-// DecideSignIn answers for a sign-in that looks like an existing connection. Declining exchanges nothing.
+// DecideSignIn answers for a sign-in that looks like an existing connection. Declining exchanges nothing, and a sign-in that waits
+// for no answer stays as it is.
 func (p *Provider) DecideSignIn(ctx context.Context, handle string, accept bool) (bankfeeds.SignIn, error) {
 	p.completing.Lock()
 	defer p.completing.Unlock()
 	decided, err := p.signIn(handle)
-	if err != nil {
-		return bankfeeds.SignIn{}, err
-	}
-	if decided.view.State != bankfeeds.SignInLooksLikeExisting {
-		return bankfeeds.SignIn{}, services.Conflict("this sign-in does not wait to be accepted or declined")
+	if err != nil || decided.view.State != bankfeeds.SignInLooksLikeExisting {
+		return decided.view, err
 	}
 	if accept {
 		return p.connect(ctx, decided)

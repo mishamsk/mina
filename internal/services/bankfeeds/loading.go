@@ -3,10 +3,8 @@ package bankfeeds
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 
-	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
@@ -39,10 +37,6 @@ type SkipReason string
 const (
 	// SkippedHistoryNotReady means that the source has not read the bank yet; the next load tries again.
 	SkippedHistoryNotReady SkipReason = "history_not_ready"
-	// SkippedMappingChanged means that a mapping changed while the connection was read.
-	SkippedMappingChanged SkipReason = "mapping_changed"
-	// SkippedDisconnected means that the connection was removed while it was read.
-	SkippedDisconnected SkipReason = "disconnected"
 )
 
 // FromStartReason says why a read began at the start of the bank's history.
@@ -55,6 +49,8 @@ const (
 	FromStartNoPosition FromStartReason = "no_position"
 	// FromStartMappingChanged means that a mapping or a first day differs from the one the position was read under.
 	FromStartMappingChanged FromStartReason = "mapping_changed"
+	// FromStartPositionNotAccepted means that the source could not continue from the stored position.
+	FromStartPositionNotAccepted FromStartReason = "position_not_accepted"
 )
 
 // LeftOutLine is a bank line that could not be booked.
@@ -75,8 +71,6 @@ const (
 	LeftOutNoCurrency LeftOutReason = "no_currency"
 	// LeftOutAccountCurrency means that the Mina account does not take the line's currency.
 	LeftOutAccountCurrency LeftOutReason = "account_currency"
-	// LeftOutNoAmount means that the line moves no money, as a fee the bank waived does.
-	LeftOutNoAmount LeftOutReason = "no_amount"
 )
 
 // loaded is what this process remembers of a connection's loads.
@@ -95,8 +89,8 @@ func (s *Service) RequireLoading() error {
 	return s.requireReady("loading")
 }
 
-// Load brings recurring transactions up to today, then reads each connection, and then proposes match links. A connection that cannot
-// be read is skipped and the others go on. Report gets the detail again after each step.
+// Load brings recurring transactions up to today, then reads each connection under the mapping it had at the start, and then
+// proposes match links. A connection that cannot be read is skipped and the others go on. Report gets the detail again after each step.
 func (s *Service) Load(ctx context.Context, readFromStart bool, report func(LoadDetail)) error {
 	if err := s.RequireLoading(); err != nil {
 		return err
@@ -129,12 +123,6 @@ func (s *Service) loadConnection(ctx context.Context, feed Feed, readFromStart b
 	if err := s.provider.Refresh(ctx, feed.ConnectionHandle); err != nil {
 		return result.skippedBy(ctx, err)
 	}
-	feed, isConnected := s.feed(feed.ConnectionHandle)
-	if !isConnected {
-		result.Skipped = SkippedDisconnected
-		return result, nil, nil
-	}
-	mapping := feed.digest()
 	stored, err := s.repo.ReadingPosition(ctx, s.provider.ID(), feed.ConnectionHandle)
 	if err != nil {
 		return ConnectionLoad{}, nil, err
@@ -144,55 +132,36 @@ func (s *Service) loadConnection(ctx context.Context, feed Feed, readFromStart b
 		result.FromStart = FromStartAsked
 	case stored == nil:
 		result.FromStart = FromStartNoPosition
-	case stored.MappingDigest != mapping:
+	case stored.MappingDigest != feed.digest():
 		result.FromStart = FromStartMappingChanged
 	}
-	changes, err := s.readChanges(ctx, feed.ConnectionHandle, stored, result.FromStart)
+	changes, err := s.readChanges(ctx, feed.ConnectionHandle, stored, &result.FromStart)
 	if err != nil {
 		return result.skippedBy(ctx, err)
 	}
-	current, isConnected := s.feed(feed.ConnectionHandle)
-	switch {
-	case changes.History == HistoryNotReady:
+	if changes.History == HistoryNotReady {
 		result.Skipped = SkippedHistoryNotReady
-	case !isConnected:
-		result.Skipped = SkippedDisconnected
-	case current.digest() != mapping:
-		result.Skipped = SkippedMappingChanged
-	default:
-		err = s.atomically(ctx, func(ctx context.Context, books Books) error {
-			return s.apply(ctx, books, feed, changes, &result)
-		})
-	}
-	if err != nil {
+	} else if err := s.atomically(ctx, func(ctx context.Context, books Books) error {
+		return s.apply(ctx, books, feed, changes, &result)
+	}); err != nil {
 		return ConnectionLoad{}, nil, err
 	}
 
 	return result, changes.Period, nil
 }
 
-func (s *Service) feed(connectionHandle string) (Feed, bool) {
-	feeds := s.provider.Feeds()
-	index := slices.IndexFunc(feeds, func(feed Feed) bool { return feed.ConnectionHandle == connectionHandle })
-	if index < 0 {
-		return Feed{}, false
-	}
-
-	return feeds[index], true
-}
-
 // readChanges reads what changed since the stored position. A read from the start adds the bank's history, in which the changes
-// have the last word, because the history alone cannot tell what the bank took back.
-func (s *Service) readChanges(ctx context.Context, connectionHandle string, stored *ReadingPosition, fromStart FromStartReason) (Changes, error) {
+// have the last word, because the history alone cannot tell what the bank took back. A position that the source does not accept
+// leaves the history alone and becomes the reason in fromStart.
+func (s *Service) readChanges(ctx context.Context, connectionHandle string, stored *ReadingPosition, fromStart *FromStartReason) (Changes, error) {
 	var since Changes
 	if stored != nil {
 		var err error
 		since, err = s.provider.ReadChanges(ctx, connectionHandle, stored.Position)
 		switch {
-		case fromStart == FromStartAsked && errors.Is(err, SourceError{Kind: ErrorPositionNotAccepted}):
-			// Only a person's request replaces a position that the source refuses.
-			stored = nil
-		case err != nil || fromStart == "":
+		case errors.Is(err, ErrPositionNotAccepted):
+			stored, *fromStart = nil, FromStartPositionNotAccepted
+		case err != nil || *fromStart == "":
 			return since, err
 		}
 	}
@@ -212,15 +181,10 @@ func (c ConnectionLoad) skippedBy(ctx context.Context, err error) (ConnectionLoa
 		return ConnectionLoad{}, nil, ctx.Err()
 	}
 	var source SourceError
-	var refusal *services.Error
-	switch {
-	case errors.As(err, &source):
-		c.Skipped = SkipReason(source.Kind)
-	case errors.As(err, &refusal) && refusal.Code == services.ErrorCodeNotFound:
-		c.Skipped = SkippedDisconnected
-	default:
+	if !errors.As(err, &source) {
 		return ConnectionLoad{}, nil, err
 	}
+	c.Skipped = SkipReason(source.Kind)
 
 	return c, nil, nil
 }

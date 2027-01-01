@@ -33,8 +33,12 @@ func (p *Provider) ReadChanges(ctx context.Context, connectionHandle string, pos
 			return changesOf(pages, position == "", values.LocalCivilDateFromTime(p.clock.Now()))
 		}
 		answer := plaidAnswer(err)
-		if answer.GetErrorCode() == "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION" {
+		switch answer.GetErrorCode() {
+		case "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION":
 			continue
+		case "INVALID_FIELD":
+			// Of everything the request holds, only the position comes from an earlier answer.
+			return bankfeeds.Changes{}, bankfeeds.ErrPositionNotAccepted
 		}
 		return bankfeeds.Changes{}, p.observe(ctx, stored.Handle, func(seen *observation) error { return seen.fail(answer, p.clock.Now()) })
 	}

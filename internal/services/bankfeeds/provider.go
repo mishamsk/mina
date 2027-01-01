@@ -2,6 +2,7 @@ package bankfeeds
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"time"
 
@@ -22,7 +23,8 @@ type Provider interface {
 	// A failure is kept there too and returned as a SourceError.
 	Refresh(ctx context.Context, connectionHandle string) error
 	// ReadChanges reads what the bank changed on a connection since position, or its whole history when position is empty.
-	// It keeps nothing of what it reads. A failure is kept for Status to report and returned as a SourceError.
+	// It keeps nothing of what it reads. A failure is kept for Status to report and returned as a SourceError; only
+	// ErrPositionNotAccepted is no failure.
 	ReadChanges(ctx context.Context, connectionHandle string, position string) (Changes, error)
 	// StartSignIn prepares a sign-in and returns the address where the person completes it. It repairs the connection with that
 	// handle, or connects a bank when the handle is empty.
@@ -153,11 +155,12 @@ const (
 	ErrorTryLater ErrorKind = "try_later"
 	// ErrorNotConfigured means that the source rejected the provider's keys.
 	ErrorNotConfigured ErrorKind = "not_configured"
-	// ErrorPositionNotAccepted means that the source cannot continue from the position it was given.
-	ErrorPositionNotAccepted ErrorKind = "position_not_accepted"
 	// ErrorNeedsRepair means that the connection needs repair. A status reports it as the connection's health.
 	ErrorNeedsRepair ErrorKind = "needs_repair"
 )
+
+// ErrPositionNotAccepted means that the source cannot continue from the position it was given. The connection itself is fine.
+var ErrPositionNotAccepted = errors.New("bank feed: position not accepted")
 
 // SourceError is a failure at the source with nothing left of the source's own answer.
 type SourceError struct {

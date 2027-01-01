@@ -1534,7 +1534,8 @@ func (s *Service) BulkReassignAccount(ctx context.Context, recordIDs []int64, ac
 }
 
 // BulkReplaceAccount replaces one common account across selected active transactions. The only system account it replaces is
-// system:suspense, and only on plain imports; such a record takes replacementCategoryID, or the bank record's settlement.
+// system:suspense, and only where one bank line can lend its settlement; such a record takes replacementCategoryID, or that
+// settlement. Any other record keeps its own category.
 func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64, sourceAccountID int64, replacementAccountID int64, replacementCategoryID *int64) (BulkAccountReplaceResponse, error) {
 	if err := validatePositiveUniqueIDs("transaction_ids", transactionIDs); err != nil {
 		return BulkAccountReplaceResponse{}, err
@@ -1579,11 +1580,11 @@ func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64
 		if !isSuspense && !accountReplaceTypesCompatible(source.AccountType, replacement.AccountType) {
 			return services.InvalidRequest("source and replacement accounts must both be balance accounts or both be flow accounts")
 		}
+		if !isSuspense {
+			replacementCategoryID = nil
+		}
 		var category categories.Reference
 		if replacementCategoryID != nil {
-			if !isSuspense {
-				return services.InvalidRequest("category_id belongs to a replacement of system:suspense only")
-			}
 			category, err = s.categories.ValidateActiveReference(ctx, *replacementCategoryID, categories.ReferenceOptions{AllowHidden: true})
 			if errors.Is(err, services.ErrInvalidReference) {
 				return services.InvalidRequest("category missing or inactive resource")
@@ -1612,11 +1613,10 @@ func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64
 			}
 			target := BulkAccountReplaceTarget{TransactionID: transaction.ID, UpdatedAt: transaction.UpdatedAt}
 			if isSuspense {
-				bank, suspense, isPlain := plainImport(transaction)
-				if !isPlain {
-					return services.InvalidRequest("system:suspense can only be replaced on plain imports, which hold one bank line and nothing else")
+				bank := onlyBankLine(transaction)
+				if bank == nil {
+					return services.InvalidRequest("system:suspense can only be replaced on transactions that hold exactly one bank line; edit any other by hand")
 				}
-				suspense.CategoryID, suspense.EconomicIntent = replacementCategoryID, category.EconomicIntent
 				if replacement.AccountType != accounts.AccountTypeFlow {
 					target.PendingDate, target.PostedDate = bank.PendingDate, bank.PostedDate
 				}
@@ -1640,6 +1640,9 @@ func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64
 				record.AccountID = replacementAccountID
 				record.AccountFQN = replacement.FQN
 				record.AccountType = replacement.AccountType
+				if isSuspense {
+					record.CategoryID, record.EconomicIntent = replacementCategoryID, category.EconomicIntent
+				}
 			}
 			if !matched {
 				return accountReplaceSourceNotCommonError()

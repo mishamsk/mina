@@ -88,7 +88,7 @@ operations:
     mcp:
       state: exposed
       name: decide_sign_in
-      description: Accept or decline a sign-in whose state is looks_like_existing. Accept only when the person wants a second connection at that bank, because it uses one more connection of the provider's plan.
+      description: Accept or decline a sign-in whose state is looks_like_existing. Accept only when the person wants a second connection at that bank, because it uses one more connection of the provider's plan. Any other sign-in is returned as it is.
       annotations: {read_only: false, destructive: false, idempotent: false, open_world: true}
   disconnectProvider:
     cli: {state: exposed, name: disconnect}
@@ -102,7 +102,7 @@ operations:
     mcp:
       state: exposed
       name: set_mapping
-      description: 'Choose what a bank account feeds, named by the handles that the provider status lists. State mapped needs account_id, an active owned or party Mina account, and first_day, the first bank day to import; do_not_import and undecided take neither. Another bank account that fed the same Mina account becomes undecided and is returned as unlinked. Earlier imported lines stay. Set a waiting mapping again to confirm it. Read the suggested first day before mapping, and let the person choose.'
+      description: 'Choose what a bank account feeds, named by the handles that the provider status lists. State mapped needs account_id, an active owned or party Mina account, and takes first_day, the first bank day to import, or the suggested one without it. Another bank account that fed the same Mina account becomes undecided and is returned as unlinked. Earlier imported lines stay. Set a waiting mapping again to confirm it. Read the suggested first day before mapping, and let the person choose.'
       annotations: {read_only: false, destructive: false, idempotent: true, open_world: false}
   getProviderSuggestedFirstDay:
     cli: {state: exposed, name: suggest-first-day}
@@ -116,7 +116,7 @@ operations:
     mcp:
       state: exposed
       name: list
-      description: List match links, which join two journal records that may be one event, newest first. Use state proposed to see what waits for a decision, and narrow by kind or account_id. Each link holds both transactions, what approving would discard, and the revision that an approval names. Keep results bounded with limit (1-500) and offset.
+      description: List match links, which join two journal records that may be one event, newest first. Use state proposed to see what waits for a decision, and narrow by kind or account_id. Each link holds both transactions and what approving would discard. Keep results bounded with limit (1-500) and offset.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   createMatchLink:
     cli: {state: exposed, name: link}
@@ -137,21 +137,21 @@ operations:
     mcp:
       state: exposed
       name: approve
-      description: Merge the two records of proposed match links, naming each link with the revision that the list gave. The bank line's own transaction is deleted and what discards lists is lost, so read both transactions and ask the person first. Name one link to approve any kind; with several, only exact expected bills and typed entries with a posted plain import are merged. The answer lists what was merged and what was skipped with the reason.
+      description: Merge the two records of proposed match links by their exact IDs, as the records are now. The bank line's own transaction is deleted and what discards lists is lost, so read both transactions and ask the person first. Name one link to approve any kind; with several, only exact expected bills and typed entries with a posted plain import are merged. The answer lists what was merged and what was skipped with the reason.
       annotations: {read_only: false, destructive: true, idempotent: false, open_world: false}
   rejectMatchLink:
     cli: {state: exposed, name: reject}
     mcp:
       state: exposed
       name: reject
-      description: Reject one proposed match link by its exact ID. The pair is not proposed again unless someone links it by hand.
+      description: Reject one proposed match link by its exact ID. The pair is not proposed again unless someone links it by hand. An approved link has to be split apart instead.
       annotations: {read_only: false, destructive: false, idempotent: false, open_world: false}
   splitMatchLink:
     cli: {state: exposed, name: split}
     mcp:
       state: exposed
       name: split
-      description: Undo one approved match link by its exact ID. The bank line returns as its own unreconciled import and the other entry keeps its current amount, so both count afterwards. It is refused when a later change leaves no clean cut.
+      description: Undo one approved match link by its exact ID. The bank line returns as its own unreconciled import and the other entry keeps its current amount, so both count afterwards. It is refused when a later change leaves no clean cut. A link that is not approved is returned as it is.
       annotations: {read_only: false, destructive: true, idempotent: false, open_world: false}
   listHouseholdConfig:
     cli: {state: exposed, name: list}
@@ -504,7 +504,7 @@ operations:
     mcp:
       state: exposed
       name: start_plaid_transaction_loading
-      description: Bring recurring transactions up to today and load what every connected bank changed since the last load, and return the observable run ID. Use the typed get-run tool to poll that run, whose detail says what happened to each connection. Ask to read from the start only when lines are missing or a run says that a position was not accepted.
+      description: Bring recurring transactions up to today and load what every connected bank changed since the last load, and return the observable run ID. Use the typed get-run tool to poll that run, whose detail says what happened to each connection. Ask to read from the start only when lines are missing.
       annotations: {read_only: false, destructive: false, idempotent: true, open_world: true}
   getPlaidTransactionLoadingRun:
     cli: {state: exposed, name: get-plaid-transaction-loading-run}

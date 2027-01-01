@@ -51,7 +51,7 @@ This document is the ground truth for Mina's Plaid provider: what it asks of Pla
 ## Reading Changes
 
 - A read pages `/transactions/sync` for the whole Item with `count` 500 and the original description included, from the position it is given, until `has_more` is false. The next position is the last page's `next_cursor`, which Plaid keeps valid for at least a year.
-- Plaid's answer to a cursor it no longer accepts is reported as position not accepted. No other error, and no age, makes Mina give up a position.
+- Plaid's answer to a cursor it no longer accepts is position not accepted, and the load then reads from the start. No other error, and no age, makes Mina give up a position.
 - `TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION` restarts the read from the position it began with.
 - `TRANSACTIONS_SYNC_ITEM_LIMIT_EXCEEDED` is reported on the connection and never retried automatically.
 - `added` and `modified` are added and changed lines, and `removed` gives removed ids. `pending_transaction_id` is the id a line replaces.
