@@ -18,7 +18,7 @@
 - A load proposes match links after its last connection, so what several banks say about one transfer meets in one run.
 - A connection that its source cannot read is skipped and reported; only the end of the load itself or a failure of Mina's own ends the run.
 - A connection's read is applied by one batch inside the database transaction that runtime supplies, and the batch stores the reading position with the lines it covers. The service writes to the journal only through the transaction service's bank-line methods.
-- A known line is followed whatever the mapping says by then; only a new line needs a mapped account and its first day.
+- A known line is followed whatever the mapping says by then; only a new line needs a mapped account and its first day. A line that the bank took back from an account deleted since is not known any more.
 - A read from the start asks for the changes since the stored position before it asks for the history. What the bank changes between the two calls is settled by the next load, because the position kept is the one the changes ended at.
 - Only a complete history can say that a line was left out, and any read that lists the line takes that back; possible duplicates rest on it.
 - The mapping digest covers a mapping that waits for confirmation too, although no new line has a place under it.

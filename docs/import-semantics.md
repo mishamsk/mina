@@ -109,6 +109,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - A bank line whose transaction a person deleted or cancelled stays as it is, also when the bank had taken the line back before. Removals, changes, and relistings do not touch it.
 - Any other line with the mark that the bank lists again with an amount comes back: the record is restored, the mark is cleared, and bank changes apply.
 - Another record of its transaction whose category, tag, member or account was deleted meanwhile does not come back; `system:suspense` takes its amount.
+- When the line's own Mina account was deleted meanwhile, the line is no longer known: listed again, it is a new line like any other.
 - An approved match link makes one record of two, so a merged entry is deleted with its bank line.
 
 ## Replacements the Bank Names

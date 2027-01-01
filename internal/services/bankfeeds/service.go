@@ -41,6 +41,7 @@ type BankLines interface {
 	MoveBankLine(ctx context.Context, line transactions.BankLine, id string) error
 	DeleteBankLine(ctx context.Context, line transactions.BankLine) error
 	RestoreBankLine(ctx context.Context, line transactions.BankLine) error
+	ForgetBankLinesWithoutAccount(ctx context.Context) error
 }
 
 // Books is what one batch works with, all of it inside the batch's database transaction.

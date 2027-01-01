@@ -44,6 +44,9 @@ func (s *Service) apply(ctx context.Context, books Books, feed Feed, changes Cha
 	if err != nil {
 		return err
 	}
+	if err := books.Transactions.ForgetBankLinesWithoutAccount(ctx); err != nil {
+		return err
+	}
 	known, err := knownLines(ctx, books.Transactions, s.provider.ID(), changes)
 	if err != nil {
 		return err

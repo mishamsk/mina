@@ -236,6 +236,25 @@ func TestPlaidPostsAPendingLineWhoseCategoryIsGone(t *testing.T) {
 	household.requireReopens()
 }
 
+func TestPlaidListsALineAgainWhoseAccountIsGone(t *testing.T) {
+	household := newMatchLinkHousehold(t)
+	pending, posted := pendingAndPosted()
+	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{pending}})
+	household.load(apptest.PlaidPage{Removed: []string{"pending"}})
+	deleteAccount(t, household.Client, household.card.AccountId)
+	shop := bankLine("shop", bankChecking, "9", "2026-08-09")
+	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{posted, shop}}), 1, 0, 0)
+	other := "2026-08-09: checking:Everyday -9 posted 2026-08-09 #shop | system:suspense 9"
+	household.requireBooks(other)
+
+	household.card = household.Scenario().AccountWithCurrency("card:Next", "USD")
+	setPlaidMapping(t, household.Client, mapTo("bank", bankCard+"-handle", household.card.AccountId, "2026-06-01"))
+	household.answerHistory(apptest.PlaidPage{Added: []apptest.PlaidLine{posted, shop}}, apptest.PlaidPage{})
+	household.requireCounts(connectionLoad(t, household.LoadPlaid(), "bank"), 1, 0, 0)
+	household.requireBooks("2026-08-08: card:Next -40 posted 2026-08-10 #posted | system:suspense 40", other)
+	household.requireReopens()
+}
+
 func TestPlaidDropsAPendingTimeAfterThePostedOne(t *testing.T) {
 	household := newPlaidHousehold(t)
 	pending, posted := pendingAndPosted()

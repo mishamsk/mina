@@ -280,6 +280,12 @@ func (s *Service) DeleteBankLine(ctx context.Context, line BankLine) error {
 	return s.rebalance(ctx, line.TransactionID, func(record JournalRecord) bool { return record.Import != nil })
 }
 
+// ForgetBankLinesWithoutAccount lets go of each line that the bank took back from an account that was deleted since. It has no place to
+// return to, so the bank can list it again only as a new one.
+func (s *Service) ForgetBankLinesWithoutAccount(ctx context.Context) error {
+	return s.repo.ForgetBankDeletedWithoutAccount(ctx)
+}
+
 // RestoreBankLine brings back what DeleteBankLine deleted. A transaction that went on without the line, or that returns without a record
 // whose category, tag, member or account is gone, is balanced again.
 func (s *Service) RestoreBankLine(ctx context.Context, line BankLine) error {

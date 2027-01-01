@@ -443,6 +443,8 @@ type Repository interface {
 	RestoreBankDeleted(ctx context.Context, transactionID int64, recordID int64) error
 	// ForgetBankDeleted makes the lines that the bank took back from a transaction unknown: their records are no bank lines any more.
 	ForgetBankDeleted(ctx context.Context, transactionID int64) error
+	// ForgetBankDeletedWithoutAccount does the same for the lines that the bank took back from an account that was deleted since.
+	ForgetBankDeletedWithoutAccount(ctx context.Context) error
 	// BankLinesByRecord reads the bank lines that records are, whatever their state, keyed by record.
 	BankLinesByRecord(ctx context.Context, recordIDs []int64) (map[int64]BankLine, error)
 	// MoveBankLines gives each bank line, id and import details, to another record, all at once. A record that gives one away and

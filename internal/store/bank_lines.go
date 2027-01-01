@@ -185,14 +185,28 @@ func (s *TransactionStore) MarkBankDeleted(ctx context.Context, recordID int64) 
 
 // ForgetBankDeleted takes the id and the import details from the lines that the bank took back from a transaction.
 func (s *TransactionStore) ForgetBankDeleted(ctx context.Context, transactionID int64) error {
+	return s.forgetBankLines(ctx, `details.bank_deleted_at IS NOT NULL AND jr.transaction_id = ?`, transactionID)
+}
+
+// ForgetBankDeletedWithoutAccount does the same for the lines that the bank took back from an account that was deleted since.
+func (s *TransactionStore) ForgetBankDeletedWithoutAccount(ctx context.Context) error {
+	return s.forgetBankLines(ctx, s.db.isBankDeleted()+` AND jr.account_id IN (`+s.db.deletedIDs("account")+`)`)
+}
+
+// forgetBankLines selects by the aliases that isBankDeleted names.
+func (s *TransactionStore) forgetBankLines(ctx context.Context, condition string, args ...any) error {
+	forgotten := `record_id IN (
+	SELECT details.record_id FROM ` + s.db.accountingName("import_details") + ` details
+	JOIN ` + s.db.accountingName("journal_record") + ` jr ON jr.record_id = details.record_id
+	JOIN ` + s.db.accountingName("transaction") + ` tx ON tx.transaction_id = jr.transaction_id
+	WHERE ` + condition + `)`
+
 	return s.db.withTx(ctx, nil, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName("journal_record")+`
-SET external_system = NULL, external_id = NULL, updated_at = CURRENT_TIMESTAMP
-WHERE transaction_id = ? AND record_id IN (SELECT record_id FROM `+s.db.accountingName("import_details")+` WHERE bank_deleted_at IS NOT NULL)`, transactionID); err != nil {
+SET external_system = NULL, external_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE `+forgotten, args...); err != nil {
 			return fmt.Errorf("free the ids of bank-deleted lines: %w", err)
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM `+s.db.accountingName("import_details")+`
-WHERE bank_deleted_at IS NOT NULL AND record_id IN (SELECT record_id FROM `+s.db.accountingName("journal_record")+` WHERE transaction_id = ?)`, transactionID); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+s.db.accountingName("import_details")+` WHERE `+forgotten, args...); err != nil {
 			return fmt.Errorf("delete the import details of bank-deleted lines: %w", err)
 		}
 		return nil
