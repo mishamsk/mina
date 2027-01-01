@@ -127,7 +127,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/transactions/bulk/account-replace",
 			Summary:     "Replace one common account across selected transactions.",
-			Description: "Replaces every active journal record using the source account across all selected active transactions. Source and replacement accounts must be non-system and compatible: owned and party accounts are mutually compatible, while flow accounts replace only flow accounts. The one system source is `system:suspense`, on transactions that hold exactly one bank line: a flow replacement of it needs `category_id`, and an owned or party replacement takes the bank line's settlement. A single-currency replacement account must match every affected source record's currency.",
+			Description: "Replaces every active journal record using the source account across all selected active transactions. Source and replacement accounts must be non-system and compatible: owned and party accounts are mutually compatible, while flow accounts replace only flow accounts. The one system source is `system:suspense`: a flow replacement of it needs `category_id`, and an owned or party replacement takes the bank line's settlement, so every selected transaction must then hold exactly one bank line. A single-currency replacement account must match every affected source record's currency.",
 			CLI:         CLIOperation{Area: "transactions", Name: "account-replace"},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -150,7 +150,7 @@ func Operations() []Operation {
 						{
 							Name:        "source_account_id",
 							Type:        "integer",
-							Description: "Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on transactions that hold exactly one bank line.",
+							Description: "Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense`.",
 							Required:    true,
 						},
 						{

@@ -630,7 +630,7 @@ export type BulkReplaceTransactionAccountRequest = {
      */
     transaction_ids: Array<number>;
     /**
-     * Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on transactions that hold exactly one bank line.
+     * Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense`.
      */
     source_account_id: number;
     /**

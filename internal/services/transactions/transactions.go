@@ -1617,14 +1617,12 @@ func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64
 				return services.InvalidRequest("accounts can only change on active transactions")
 			}
 			target := BulkAccountReplaceTarget{TransactionID: transaction.ID, UpdatedAt: transaction.UpdatedAt}
-			if isSuspense {
+			if isSuspense && replacement.AccountType != accounts.AccountTypeFlow {
 				bank := onlyBankLine(transaction)
 				if bank == nil {
-					return services.InvalidRequest("system:suspense can only be replaced on transactions that hold exactly one bank line; edit any other by hand")
+					return services.InvalidRequest("an owned or party account can only replace system:suspense on transactions that hold exactly one bank line, because it takes that line's settlement")
 				}
-				if replacement.AccountType != accounts.AccountTypeFlow {
-					target.PendingDate, target.PostedDate = bank.PendingDate, bank.PostedDate
-				}
+				target.PendingDate, target.PostedDate = bank.PendingDate, bank.PostedDate
 			}
 			targets = append(targets, target)
 

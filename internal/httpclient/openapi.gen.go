@@ -3877,7 +3877,7 @@ type BulkReplaceTransactionAccountRequest struct {
 	// ReplacementAccountId Distinct non-system account compatible with the source account.
 	ReplacementAccountId int64 `json:"replacement_account_id"`
 
-	// SourceAccountId Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on transactions that hold exactly one bank line.
+	// SourceAccountId Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense`.
 	SourceAccountId int64 `json:"source_account_id"`
 
 	// TransactionIds Active transaction identifiers whose matching source-account records will change.

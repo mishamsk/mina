@@ -143,7 +143,7 @@ func Operations() []Operation {
 			MCP: MCPOperation{
 				Group: "transactions", Name: "account_replace",
 				ReadOnly: false, Destructive: true, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"category_id\":{\"description\":\"Category of the records that a flow account takes over from `system:suspense`; ignored in any other replacement.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"replacement_account_id\":{\"description\":\"Distinct non-system account compatible with the source account.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"source_account_id\":{\"description\":\"Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on transactions that hold exactly one bank line.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"transaction_ids\":{\"description\":\"Active transaction identifiers whose matching source-account records will change.\",\"items\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true}},\"required\":[\"replacement_account_id\",\"source_account_id\",\"transaction_ids\"],\"type\":\"object\"}},\"required\":[\"body\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"category_id\":{\"description\":\"Category of the records that a flow account takes over from `system:suspense`; ignored in any other replacement.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"replacement_account_id\":{\"description\":\"Distinct non-system account compatible with the source account.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"source_account_id\":{\"description\":\"Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense`.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"transaction_ids\":{\"description\":\"Active transaction identifiers whose matching source-account records will change.\",\"items\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true}},\"required\":[\"replacement_account_id\",\"source_account_id\",\"transaction_ids\"],\"type\":\"object\"}},\"required\":[\"body\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -166,7 +166,7 @@ func Operations() []Operation {
 						{
 							Name:        "source_account_id",
 							Type:        "integer",
-							Description: "Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense` on transactions that hold exactly one bank line.",
+							Description: "Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense`.",
 							Required:    true,
 						},
 						{

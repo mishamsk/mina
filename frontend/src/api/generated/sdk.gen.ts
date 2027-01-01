@@ -2207,7 +2207,7 @@ export const bulkReassignJournalRecordAccount = <ThrowOnError extends boolean = 
 /**
  * Replace one common account across selected transactions.
  *
- * Replaces every active journal record using the source account across all selected active transactions. Source and replacement accounts must be non-system and compatible: owned and party accounts are mutually compatible, while flow accounts replace only flow accounts. The one system source is `system:suspense`, on transactions that hold exactly one bank line: a flow replacement of it needs `category_id`, and an owned or party replacement takes the bank line's settlement. A single-currency replacement account must match every affected source record's currency.
+ * Replaces every active journal record using the source account across all selected active transactions. Source and replacement accounts must be non-system and compatible: owned and party accounts are mutually compatible, while flow accounts replace only flow accounts. The one system source is `system:suspense`: a flow replacement of it needs `category_id`, and an owned or party replacement takes the bank line's settlement, so every selected transaction must then hold exactly one bank line. A single-currency replacement account must match every affected source record's currency.
  */
 export const bulkReplaceTransactionAccount = <ThrowOnError extends boolean = false>(options: Options<BulkReplaceTransactionAccountData, ThrowOnError>): RequestResult<BulkReplaceTransactionAccountResponses, BulkReplaceTransactionAccountErrors, ThrowOnError> => (options.client ?? client).post<BulkReplaceTransactionAccountResponses, BulkReplaceTransactionAccountErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

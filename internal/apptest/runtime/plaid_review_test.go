@@ -116,7 +116,7 @@ func TestPlaidReplacesSuspenseByTheOtherSideOfATransfer(t *testing.T) {
 	)
 }
 
-func TestPlaidReplacesSuspenseBesideExactlyOneBankLine(t *testing.T) {
+func TestPlaidReplacesSuspenseByACounterparty(t *testing.T) {
 	household := newPlaidHousehold(t)
 	out := bankLine("out", bankChecking, "200", "2026-08-10")
 	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{
@@ -131,24 +131,23 @@ func TestPlaidReplacesSuspenseBesideExactlyOneBankLine(t *testing.T) {
 	before := booksOf(t, household.Client)
 
 	for name, refused := range map[string]struct {
-		category *httpclient.Category
-		ids      []string
-		want     string
+		account httpclient.Account
+		want    string
 	}{
-		"one of them holds two bank lines": {category: &household.food, ids: []string{"plain", "out"}, want: "exactly one bank line"},
-		"a flow account and no category":   {ids: []string{"plain"}, want: "requires a category"},
+		"an owned account where one of them holds two bank lines": {account: household.Scenario().AccountWithCurrency("savings:Rainy Day", "USD"), want: "exactly one bank line"},
+		"a flow account and no category":                          {account: household.grocer, want: "requires a category"},
 	} {
-		if response := household.replaceSuspense(http.StatusBadRequest, household.grocer, refused.category, refused.ids...); !strings.Contains(string(response.Body), refused.want) {
+		if response := household.replaceSuspense(http.StatusBadRequest, refused.account, nil, "plain", "out"); !strings.Contains(string(response.Body), refused.want) {
 			t.Fatalf("%s: refusal = %s, want it to say %q", name, response.Body, refused.want)
 		}
 	}
 	household.requireBooks(before...)
 
-	household.replaceSuspense(http.StatusOK, household.Scenario().Account("expense:Market"), &household.food, "plain", "split")
+	household.replaceSuspense(http.StatusOK, household.Scenario().Account("expense:Market"), &household.food, "plain", "split", "out")
 	household.requireBooks(
 		"2026-08-01: checking:Everyday -10 posted 2026-08-01 #plain | expense:Market 10 [Food]",
 		"2026-08-02: checking:Everyday -20 posted 2026-08-02 #split | expense:Grocer 5 [Food] | expense:Market 15 [Food]",
-		"2026-08-10: checking:Everyday -210 posted 2026-08-10 #out | card:Travel 200 posted 2026-08-10 #in | system:suspense 10",
+		"2026-08-10: checking:Everyday -210 posted 2026-08-10 #out | card:Travel 200 posted 2026-08-10 #in | expense:Market 10 [Food]",
 	)
 }
 
