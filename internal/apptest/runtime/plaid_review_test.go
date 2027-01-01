@@ -154,9 +154,9 @@ func TestPlaidReplacesSuspenseByACounterparty(t *testing.T) {
 		}
 	}
 	household.requireBooks(before...)
-	household.requireSuspenseSource(false, "out")
-	household.requireSuspenseSource(false, "plain", "out")
-	household.requireSuspenseSource(true, "plain", "split")
+	household.requireSuspenseReplacements(false, "out")
+	household.requireSuspenseReplacements(false, "plain", "out")
+	household.requireSuspenseReplacements(true, "plain", "split")
 
 	household.replaceSuspense(http.StatusOK, household.Scenario().Account("expense:Market"), &household.food, "plain", "split", "out")
 	household.requireBooks(
@@ -299,9 +299,9 @@ func (h *plaidHousehold) replaceSuspense(wantStatus int, account httpclient.Acco
 	return response
 }
 
-// requireSuspenseSource compares whether account search offers system:suspense to replace on the transactions of the bank lines,
-// and then a flow, an owned and a party account in its place.
-func (h *plaidHousehold) requireSuspenseSource(want bool, ids ...string) {
+// requireSuspenseReplacements requires that account search offers system:suspense to replace on the transactions of the bank
+// lines, with a flow account in its place, and compares whether it also offers an owned one.
+func (h *plaidHousehold) requireSuspenseReplacements(wantOwned bool, ids ...string) {
 	h.t.Helper()
 	transactionIDs := make([]int64, 0, len(ids))
 	for _, id := range ids {
@@ -319,17 +319,14 @@ func (h *plaidHousehold) requireSuspenseSource(want bool, ids ...string) {
 		}
 		return found
 	}
-	if sources := search(httpclient.SearchAccountsParams{Context: httpclient.SearchAccountsParamsContextBulkSource}); slices.Contains(sources, "system:suspense") != want {
-		h.t.Fatalf("accounts to replace on %v = %v, want system:suspense among them: %t", ids, sources, want)
-	}
-	if !want {
-		return
+	if sources := search(httpclient.SearchAccountsParams{Context: httpclient.SearchAccountsParamsContextBulkSource}); !slices.Contains(sources, "system:suspense") {
+		h.t.Fatalf("accounts to replace on %v = %v, want system:suspense among them", ids, sources)
 	}
 	source := h.accountNamed("system:suspense").AccountId
 	replacements := search(httpclient.SearchAccountsParams{Context: httpclient.SearchAccountsParamsContextBulkReplacement, SourceAccountId: &source})
-	for _, account := range []httpclient.Account{h.grocer, h.card} {
-		if !slices.Contains(replacements, account.Fqn) {
-			h.t.Fatalf("accounts in place of system:suspense = %v, want %s among them", replacements, account.Fqn)
+	for fqn, want := range map[string]bool{h.grocer.Fqn: true, h.card.Fqn: wantOwned} {
+		if slices.Contains(replacements, fqn) != want {
+			h.t.Fatalf("accounts in place of system:suspense on %v = %v, want %s among them: %t", ids, replacements, fqn, want)
 		}
 	}
 	if slices.ContainsFunc(replacements, func(fqn string) bool { return strings.HasPrefix(fqn, "system") }) {

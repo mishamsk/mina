@@ -1681,8 +1681,8 @@ func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64
 	return response, nil
 }
 
-// BulkAccountSearchFacts returns transaction-owned common-source and affected-currency facts for account search. The only
-// system account that can be a source is system:suspense of a transaction that holds exactly one bank line.
+// BulkAccountSearchFacts returns transaction-owned common-source, affected-currency and bank-line facts for account search.
+// The only system account that can be a source is system:suspense.
 func (s *Service) BulkAccountSearchFacts(ctx context.Context, transactionIDs []int64, sourceAccountID *int64) (accounts.BulkSearchFacts, error) {
 	if err := validatePositiveUniqueIDs("transaction_ids", transactionIDs); err != nil {
 		return accounts.BulkSearchFacts{}, err
@@ -1703,6 +1703,7 @@ func (s *Service) BulkAccountSearchFacts(ctx context.Context, transactionIDs []i
 	}
 
 	var common map[int64]bool
+	oneBankLine := true
 	affectedCurrencies := map[string]bool{}
 	for _, transaction := range selectedTransactions {
 		if transaction.LifecycleStatus == LifecycleStatusExpected {
@@ -1713,9 +1714,9 @@ func (s *Service) BulkAccountSearchFacts(ctx context.Context, transactionIDs []i
 		}
 
 		current := map[int64]bool{}
-		oneBankLine := onlyBankLine(transaction) != nil
+		oneBankLine = oneBankLine && onlyBankLine(transaction) != nil
 		for _, record := range transaction.Records {
-			if record.AccountType == accounts.AccountTypeSystem && (record.AccountFQN != SuspenseFQN || !oneBankLine) {
+			if record.AccountType == accounts.AccountTypeSystem && record.AccountFQN != SuspenseFQN {
 				continue
 			}
 			current[record.AccountID] = true
@@ -1747,7 +1748,7 @@ func (s *Service) BulkAccountSearchFacts(ctx context.Context, transactionIDs []i
 		currencies = append(currencies, currency)
 	}
 	slices.Sort(currencies)
-	return accounts.BulkSearchFacts{CommonSourceIDs: commonIDs, AffectedCurrencies: currencies}, nil
+	return accounts.BulkSearchFacts{CommonSourceIDs: commonIDs, AffectedCurrencies: currencies, OneBankLine: oneBankLine}, nil
 }
 
 // BulkSetSettlement changes settlement on selected active balance records.

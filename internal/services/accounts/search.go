@@ -67,6 +67,8 @@ type BulkSearchFacts struct {
 	// CommonSourceIDs are the accounts that every selected transaction holds and a bulk replacement can take records off.
 	CommonSourceIDs    []int64
 	AffectedCurrencies []string
+	// OneBankLine tells that every selected transaction holds exactly one bank line.
+	OneBankLine bool
 }
 
 // SearchTransactionFacts loads transaction-owned bulk-account facts without taking over account eligibility.
@@ -112,7 +114,7 @@ func (s *Service) Search(ctx context.Context, opts SearchOptions) (SearchResult,
 	leaves := make([]Reference, 0, len(states))
 	for _, state := range states {
 		exactFQNQuery := opts.Query == state.reference.FQN
-		if !state.active || !accountEligibleForSearch(state.reference, opts, commonSources, source, bulkFacts.AffectedCurrencies) {
+		if !state.active || !accountEligibleForSearch(state.reference, opts, commonSources, source, bulkFacts) {
 			continue
 		}
 		if !opts.IncludeHidden && state.reference.IsHidden && !exactFQNQuery {
@@ -197,7 +199,7 @@ func validateSearchOptions(opts SearchOptions) error {
 	return nil
 }
 
-func accountEligibleForSearch(account Reference, opts SearchOptions, commonSources set.Set[int64], source *Reference, affectedCurrencies []string) bool {
+func accountEligibleForSearch(account Reference, opts SearchOptions, commonSources set.Set[int64], source *Reference, bulkFacts BulkSearchFacts) bool {
 	switch opts.Context {
 	case SearchContextRecordAssignment, SearchContextTransactionFilter, SearchContextNavigation:
 		return true
@@ -214,7 +216,7 @@ func accountEligibleForSearch(account Reference, opts SearchOptions, commonSourc
 		if source == nil || account.ID == source.ID || account.AccountType == AccountTypeSystem {
 			return false
 		}
-		return searchAccountTypesCompatible(source.AccountType, account.AccountType) && searchReplacementCurrencyCompatible(account, affectedCurrencies)
+		return searchAccountTypesCompatible(source.AccountType, account.AccountType, bulkFacts.OneBankLine) && searchReplacementCurrencyCompatible(account, bulkFacts.AffectedCurrencies)
 	default:
 		return false
 	}
@@ -277,13 +279,13 @@ func searchSourceReference(states map[int64]accountReferenceState, sourceID int6
 	return state.reference, nil
 }
 
-// searchAccountTypesCompatible lets the other side of a bank line, which waits on a system account, become any side of the books.
-func searchAccountTypesCompatible(source AccountType, replacement AccountType) bool {
+// searchAccountTypesCompatible lets the records of a system account go to a flow account and, beside exactly one bank line, to an owned or party one.
+func searchAccountTypesCompatible(source AccountType, replacement AccountType, oneBankLine bool) bool {
 	switch source {
 	case AccountTypeFlow:
 		return replacement == AccountTypeFlow
 	case AccountTypeSystem:
-		return true
+		return replacement == AccountTypeFlow || oneBankLine
 	default:
 		return replacement == AccountTypeOwned || replacement == AccountTypeParty
 	}
