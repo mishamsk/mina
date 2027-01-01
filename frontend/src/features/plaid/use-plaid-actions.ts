@@ -6,6 +6,8 @@ import { refreshProviderStatus } from "@/features/provider-status";
 interface ActionResult<Data> {
   readonly data?: Data;
   readonly error?: unknown;
+  /** What kept the call from asking the server at all. */
+  readonly failure?: string;
 }
 
 export interface PlaidAction<Data> {
@@ -55,7 +57,8 @@ export const usePlaidActions = (): PlaidActions => {
       if (!result.data) {
         setFailure({
           at: action.at,
-          message: apiErrorMessage(result.error, action.failure),
+          message:
+            result.failure ?? apiErrorMessage(result.error, action.failure),
         });
         return false;
       }

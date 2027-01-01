@@ -145,13 +145,17 @@ const Connections = ({
     window.requestAnimationFrame(() => restoreOverlayOpener(dialog?.opener));
   };
 
-  const signIn = (at: string, connectionHandle?: string) => {
-    // Opened in the click itself: a browser blocks a tab that opens after a wait.
-    const page = window.open("", "_blank");
-    return actions.run({
+  const signIn = (at: string, connectionHandle?: string) =>
+    actions.run({
       at,
       call: async () => {
-        if (!page) return {};
+        // Opened in the click itself: a browser blocks a tab that opens after a wait.
+        const page = window.open("", "_blank");
+        if (!page)
+          return {
+            failure:
+              "The browser blocked the new tab. Allow Mina to open tabs, then try again.",
+          };
         const result = await plaid.startSignIn(connectionHandle);
         if (result.data) {
           page.opener = null;
@@ -161,12 +165,9 @@ const Connections = ({
         }
         return result;
       },
-      failure: page
-        ? "The sign-in could not be started."
-        : "The browser blocked the new tab. Allow Mina to open tabs, then try again.",
+      failure: "The sign-in could not be started.",
       notice: () => undefined,
     });
-  };
   const load = (readFromStart: boolean) =>
     void actions.run({
       call: () => startPlaidTransactionLoad(readFromStart),
