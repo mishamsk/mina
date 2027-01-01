@@ -139,7 +139,7 @@ Each names its indexed field, and the same decoder checks a page on read.
 
 ## Tests
 
-[Testing](../TESTING.md) owns how tests are written. This is the whole list. No test covers the old form, an upgrade or a request nobody sends.
+[Testing](../../TESTING.md) owns how tests are written. This is the whole list. No test covers the old form, an upgrade or a request nobody sends.
 
 App tests, new file `internal/apptest/runtime/page_periods_test.go`, Task 1:
 
@@ -200,16 +200,16 @@ Each row is one change. Task 1 takes the sentences about the variable, its figur
 
 ## Success Criteria
 
-- [ ] Through REST, CLI or MCP an agent declares a period, points a control, reports and a browse table at it, and reads it by name from SQL, a measure, a filter and live text, with and without a session input.
-- [ ] The Spending review page in the new form looks and behaves as it does on `main`, a big number on it follows the slider, and a page with a rolling period and no control loads on a fresh visit.
-- [ ] A save refuses each row of [What a save refuses](#what-a-save-refuses) by its field, and nothing in the code reads or mentions the old form.
-- [ ] Everything under [Removals](#removals) is gone, not bypassed.
-- [ ] Each task's commit passes, run one after another in this order: `just pre-commit`, `just test-integration`, `just test-frontend-e2e`, `just test`.
-- [ ] One pull request, opened ready for review once both tasks are done, with a conventional-commit title, the intent and the validation run.
-- [ ] Its description states `UI impact: yes` with 1440x900 screenshots of demo data served by `just ui-evidence 18095`: the Spending review page's control and reports, its browse table with the window's dates in the caption, and its big number before and after the slider moves.
-- [ ] Its description lists every ground-truth document sentence it changes, before and after, the three marked `added` among them.
-- [ ] The pull request is reported to the PR owner, who records it on mina#6kbs and closes the issue after the merge. The implementer does not write to Kata.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
+- [x] Through REST, CLI or MCP an agent declares a period, points a control, reports and a browse table at it, and reads it by name from SQL, a measure, a filter and live text, with and without a session input.
+- [x] The Spending review page in the new form looks and behaves as it does on `main`, a big number on it follows the slider, and a page with a rolling period and no control loads on a fresh visit.
+- [x] A save refuses each row of [What a save refuses](#what-a-save-refuses) by its field, and nothing in the code reads or mentions the old form.
+- [x] Everything under [Removals](#removals) is gone, not bypassed.
+- [x] Each task's commit passes, run one after another in this order: `just pre-commit`, `just test-integration`, `just test-frontend-e2e`, `just test`.
+- [x] One pull request, opened ready for review once both tasks are done, with a conventional-commit title, the intent and the validation run.
+- [x] Its description states `UI impact: yes` with 1440x900 screenshots of demo data served by `just ui-evidence 18095`: the Spending review page's control and reports, its browse table with the window's dates in the caption, and its big number before and after the slider moves.
+- [x] Its description lists every ground-truth document sentence it changes, before and after, the three marked `added` among them.
+- [x] The pull request is reported to the PR owner, who records it on mina#6kbs and closes the issue after the merge. The implementer does not write to Kata.
+- [x] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
 ## Tasks
 
@@ -217,17 +217,17 @@ Each row is one change. Task 1 takes the sentences about the variable, its figur
 
 Adds the `period` kind with its one window rule, its figures and its session input, on the server and in the contract. Nothing about the control or `reads` changes yet, so the commit only adds: the browser gains the regenerated types and no behaviour.
 
-- [ ] A saved or previewed page reads a period from SQL, a query or filter variable, a measure, live text and a list's filter, and an input replaces it for one read.
-- [ ] The three new app tests pass, and an existing test changes only where it pins a contract text this task rewrites.
-- [ ] The Task 1 rows of [Documents](#documents) are applied.
-- [ ] Commit as `feat(pages): period variables that page names read`.
+- [x] A saved or previewed page reads a period from SQL, a query or filter variable, a measure, live text and a list's filter, and an input replaces it for one read.
+- [x] The three new app tests pass, and an existing test changes only where it pins a contract text this task rewrites.
+- [x] The Task 1 rows of [Documents](#documents) are applied.
+- [x] Commit as `feat(pages): period variables that page names read`.
 
 ### Task 2: The control and its readers name the period
 
 Switches `period_control` and `reads.period` to the variable on the server, in the contract and in the browser, and carries out every removal. Server and browser change in one commit, because the old form stops being accepted the moment the new one is.
 
-- [ ] The control sets the variable for the session, its readers follow it, and blocks that read it by name follow the slider.
-- [ ] The page answer's `reads` lists the period for each control and each `reads.period` reader.
-- [ ] The rewritten app tests and the browser journey pass.
-- [ ] The Task 2 rows of [Documents](#documents) are applied and `just prose-fmt` leaves no change.
-- [ ] Commit as `feat(pages): period controls set a period variable`.
+- [x] The control sets the variable for the session, its readers follow it, and blocks that read it by name follow the slider.
+- [x] The page answer's `reads` lists the period for each control and each `reads.period` reader.
+- [x] The rewritten app tests and the browser journey pass.
+- [x] The Task 2 rows of [Documents](#documents) are applied and `just prose-fmt` leaves no change.
+- [x] Commit as `feat(pages): period controls set a period variable`.
