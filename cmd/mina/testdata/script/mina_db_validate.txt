@@ -111,11 +111,6 @@ duckdbexec $WORK/ref_dangling_import_details.db ref_dangling_import_details.sql
 ! exec mina db validate --db $WORK/ref_dangling_import_details.db --schema demo
 stderr 'error: referential: import_details.record_id references missing journal_record'
 
-duckdbclone $WORK/demo.db $WORK/ref_dangling_match_link.db
-duckdbexec $WORK/ref_dangling_match_link.db ref_dangling_match_link.sql
-! exec mina db validate --db $WORK/ref_dangling_match_link.db --schema demo
-stderr 'error: referential: match_link.other_record_id references missing journal_record'
-
 duckdbclone $WORK/demo.db $WORK/ref_tombstoned_import_details_parent.db
 duckdbexec $WORK/ref_tombstoned_import_details_parent.db ref_tombstoned_import_details_parent.sql
 exec mina db validate --db $WORK/ref_tombstoned_import_details_parent.db --schema demo

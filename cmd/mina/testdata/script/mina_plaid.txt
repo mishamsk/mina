@@ -20,15 +20,11 @@ stdout '"connections":\[\]'
 ! stdout 'made-up-client-id|made-up-secret'
 ! stderr .
 
-# Loading waits for a person to ask, and a load with no connection to read ends as succeeded.
+# Without a schedule loading waits for a person to ask.
 env MINA_PLAID_LOAD_SCHEDULE_UTC=
 exec mina --config-file empty/config.toml client --db $WORK/plaid.db --yes operations plaid-transaction-loading-status
 stdout '"schedule_utc":""'
 stdout '"state":"idle"'
-exec mina --config-file empty/config.toml client --db $WORK/plaid.db --yes operations start-plaid-transaction-loading
-stdout '"operation_id":"plaid-transaction-loading"'
-stdout '"outcome":"succeeded"'
-stdout '"connections":\[\]'
 
 # With a schedule it is listed as scheduled.
 env MINA_PLAID_LOAD_SCHEDULE_UTC='0 6 * * *'

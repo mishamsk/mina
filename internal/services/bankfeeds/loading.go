@@ -92,9 +92,6 @@ func (s *Service) RequireLoading() error {
 // Load brings recurring transactions up to today, then reads each connection under the mapping it had at the start, and then
 // proposes match links. A connection that cannot be read is skipped and the others go on. Report gets the detail again after each step.
 func (s *Service) Load(ctx context.Context, readFromStart bool, report func(LoadDetail)) error {
-	if err := s.RequireLoading(); err != nil {
-		return err
-	}
 	if err := s.recurring.CatchUp(ctx, values.LocalCivilDateFromTime(s.clock.Now())); err != nil {
 		return err
 	}
