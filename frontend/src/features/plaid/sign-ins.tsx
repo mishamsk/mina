@@ -30,6 +30,7 @@ const SignIn = ({
       call: () => plaid.decideSignIn(signIn.handle, accept),
       failure: "The answer could not be saved.",
       notice: ({ state }) => signInWords[state],
+      signIn: signIn.handle,
     });
   const asks = signIn.state === "looks_like_existing";
   return (
@@ -113,6 +114,7 @@ export const SignIns = ({
         state === "looks_like_existing" || (state === "pending" && !asked)
           ? undefined
           : signInWords[state],
+      signIn: signIn.handle,
     });
   const onReturn = useEffectEvent(async () => {
     for (const signIn of status.sign_ins) {

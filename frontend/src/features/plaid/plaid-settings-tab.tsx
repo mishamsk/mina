@@ -1,4 +1,11 @@
-import { ExternalLink, Inbox, Play, Plus, Reload } from "pixelarticons/react";
+import {
+  Close,
+  ExternalLink,
+  Inbox,
+  Play,
+  Plus,
+  Reload,
+} from "pixelarticons/react";
 import { type ReactNode, type RefObject, useState } from "react";
 import { Link } from "react-router";
 
@@ -260,6 +267,24 @@ const Connections = ({
                 </Button>
               </div>
               <ActionFailure message={actions.failureAt()} />
+              {[...actions.signInFailures].map(([signIn, message]) => (
+                <div key={signIn} className="flex items-start gap-3">
+                  <div className="min-w-0 flex-1">
+                    <ActionFailure message={message} />
+                  </div>
+                  <ActionButton
+                    pending={false}
+                    onClick={() => {
+                      actions.dismissSignInFailure(signIn);
+                      // The pressed button goes with its line.
+                      focusTargetRef.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    <Close aria-hidden="true" />
+                    Dismiss
+                  </ActionButton>
+                </div>
+              ))}
             </>
           )}
         </StatusCard>
