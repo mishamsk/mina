@@ -6,9 +6,9 @@
 
 ## Implicit Contracts
 
-- The tab reads the [shared status](../provider-status/PACKAGE.md) on entry and after each of its actions, which run one at a time. An action's error stands in the block or dialog it was started from.
+- The tab reads the [shared status](../provider-status/PACKAGE.md) on entry and after each of its actions, which run one at a time. An action's error stands in the block or dialog it was started from, and a sign-in's in the head, because a failed check can take the sign-in away.
 - Connect and Repair open the browser tab in the click itself, none while another action runs, and send it to Plaid's page once the start answers, because a browser blocks a tab opened after a wait. That tab loses its link to Mina first, and closes when the start fails.
-- The sign-in address is used once and kept nowhere. A waiting sign-in is drawn from the status, so it survives a reload, and is checked once each time the browser returns to the tab.
+- The sign-in address is used once and kept nowhere. A waiting sign-in is drawn from the status, so it survives a reload. Each time the browser returns to the tab, the waiting ones are checked once in turn, up to one that fails, whose error stays.
 - A mapping editor holds its draft while it lends its place to the [accounts](../accounts/PACKAGE.md) creation panel, which answers with the account to choose.
 - The first-day field shows what a person typed, else the day of an unchanged mapping, else the suggested day. Only a typed day counts as a change to protect.
 - In demo every action but mapping is shown as unavailable. Without both keys the tab shows no host settings and no actions.

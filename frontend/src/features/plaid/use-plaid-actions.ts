@@ -11,7 +11,7 @@ interface ActionResult<Data> {
 }
 
 export interface PlaidAction<Data> {
-  /** The block that shows the action's error: a connection's or a sign-in's handle, or the head without one. */
+  /** What shows the action's error: a connection's handle or a dialog's id, or the head without one. */
   readonly at?: string;
   readonly call: () => Promise<ActionResult<Data>>;
   /** Names what was not done, when the server gives no sentence of its own. */

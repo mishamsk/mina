@@ -2,7 +2,7 @@ import { Check, Close } from "pixelarticons/react";
 import { useEffect, useEffectEvent } from "react";
 
 import type { ProviderResponse, ProviderSignIn } from "@/api";
-import { ActionButton, ActionFailure } from "@/components/action-button";
+import { ActionButton } from "@/components/action-button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { bankAccountTitle } from "@/features/provider-status";
 import { SettingsCardHeading } from "@/features/setting-fields";
@@ -27,7 +27,6 @@ const SignIn = ({
 }) => {
   const decide = (accept: boolean) =>
     void actions.run({
-      at: signIn.handle,
       call: () => plaid.decideSignIn(signIn.handle, accept),
       failure: "The answer could not be saved.",
       notice: ({ state }) => signInWords[state],
@@ -92,13 +91,15 @@ const SignIn = ({
             </ActionButton>
           )}
         </div>
-        <ActionFailure message={actions.failureAt(signIn.handle)} />
       </CardContent>
     </Card>
   );
 };
 
-/** The sign-ins in progress. Each waiting one is checked once whenever the browser returns to this tab. */
+/**
+ * The sign-ins in progress. Whenever the browser returns to this tab, the waiting ones are checked once in turn, up to one that
+ * fails, because the next check would clear its error.
+ */
 export const SignIns = ({
   actions,
   status,
@@ -108,7 +109,6 @@ export const SignIns = ({
 }) => {
   const check = (signIn: ProviderSignIn, asked: boolean) =>
     actions.run({
-      at: signIn.handle,
       call: () => plaid.checkSignIn(signIn.handle),
       failure: "The sign-in could not be checked.",
       notice: ({ state }) =>
@@ -118,7 +118,7 @@ export const SignIns = ({
     });
   const onReturn = useEffectEvent(async () => {
     for (const signIn of status.sign_ins) {
-      if (signIn.state === "pending") await check(signIn, false);
+      if (signIn.state === "pending" && !(await check(signIn, false))) return;
     }
   });
   useEffect(() => {
