@@ -1,10 +1,14 @@
-import type { ComponentProps } from "react";
+import { type ComponentProps, Fragment, type ReactNode } from "react";
 
 import type { MatchLink } from "@/api";
 import { ActionButton } from "@/components/action-button";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { Badge } from "@/components/ui/badge";
-import { type LookupMaps, TransactionSummaryLine } from "@/features/ledger";
+import {
+  AccountDisplayLabel,
+  type LookupMaps,
+  TransactionSummaryLine,
+} from "@/features/ledger";
 import { cn } from "@/lib/utils";
 
 import type { MatchLinkActions } from "./use-match-link-actions";
@@ -115,16 +119,18 @@ const DiscardedWork = ({
   const names = <T,>(
     ids: readonly number[],
     byId: ReadonlyMap<number, T>,
-    name: (entity: T) => string,
-  ) =>
+    name: (entity: T) => ReactNode,
+  ): readonly ReactNode[] =>
     ids.map((id) => {
       const entity = byId.get(id);
       return entity ? name(entity) : "deleted";
     });
-  const lost = [
+  const lost: readonly (readonly [string, readonly ReactNode[]])[] = [
     [
       "Accounts",
-      names(discards.account_ids, maps.accountsById, ({ fqn }) => fqn),
+      names(discards.account_ids, maps.accountsById, (account) => (
+        <AccountDisplayLabel account={account} className="align-bottom" />
+      )),
     ],
     [
       "Categories",
@@ -136,7 +142,7 @@ const DiscardedWork = ({
       names(discards.member_ids, maps.membersById, ({ name }) => name),
     ],
     ["Memos", discards.memos],
-  ] as const;
+  ];
   return (
     <>
       <p>
@@ -146,7 +152,13 @@ const DiscardedWork = ({
         {lost.map(([label, values]) =>
           values.length > 0 ? (
             <li key={label} className="wrap-anywhere">
-              {label}: {values.join(", ")}
+              {label}:{" "}
+              {values.map((value, index) => (
+                <Fragment key={index}>
+                  {index > 0 ? ", " : null}
+                  {value}
+                </Fragment>
+              ))}
             </li>
           ) : null,
         )}

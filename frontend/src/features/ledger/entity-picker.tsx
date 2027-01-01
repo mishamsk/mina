@@ -27,6 +27,8 @@ export interface EntityOption {
   readonly accountType?: string;
   readonly currency?: string | null;
   readonly detail?: string;
+  /** What the detail shortens, in full. */
+  readonly detailTooltip?: string;
   readonly hidden?: boolean;
   readonly id: number;
   readonly label: string;
@@ -1719,7 +1721,9 @@ const EntityPickerContent = forwardRef<
                               <Tooltip
                                 className="text-muted-foreground block min-w-0 flex-1 truncate font-mono text-xs"
                                 focusable={false}
-                                label={row.option.detail}
+                                label={
+                                  row.option.detailTooltip ?? row.option.detail
+                                }
                               >
                                 {row.option.detail}
                               </Tooltip>

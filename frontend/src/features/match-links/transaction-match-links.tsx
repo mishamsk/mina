@@ -65,11 +65,13 @@ const recordLoader =
           )
             return [];
           const label = `${formatInitiatedDate(transaction.initiated_date)} · ${transaction.display_title}`;
+          const amount = `${formatDecimalAmount(record.amount, record.currency)} ${currencyDisplayMarker(record.currency)}`;
           return [
             {
               kind: "leaf" as const,
               option: {
-                detail: `${formatDecimalAmount(record.amount, record.currency)} ${currencyDisplayMarker(record.currency)} on ${account.fqn}`,
+                detail: `${amount} on ${account.display_label}`,
+                detailTooltip: `${amount} on ${account.fqn}`,
                 id: record.record_id,
                 label,
                 searchLabel: label,

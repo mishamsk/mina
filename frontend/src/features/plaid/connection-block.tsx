@@ -13,7 +13,12 @@ import { ActionButton, ActionFailure } from "@/components/action-button";
 import { type RowAction, RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { AmountText, FqnPath } from "@/features/ledger";
+import {
+  AccountDisplayLabel,
+  AmountText,
+  FqnPath,
+  useLedgerLookupsResource,
+} from "@/features/ledger";
 import {
   BalanceComparison,
   bankAccountTitle,
@@ -175,24 +180,29 @@ const MinaAccount = ({
 }: {
   readonly bankAccount: ProviderBankAccount;
 }) => {
+  const { snapshot } = useLedgerLookupsResource();
   if (mapping.state === "undecided") {
     return <span className="text-muted-foreground">Undecided</span>;
   }
   if (mapping.state === "do_not_import") {
     return <span>Do not import</span>;
   }
+  const fqn = mapping.account_name ?? "";
   if (!mapping.waiting_reason) {
+    const account = snapshot?.accounts.find(
+      ({ account_id: id }) => id === mapping.account_id,
+    );
     return (
-      <FqnPath
-        className="max-w-full"
+      <AccountDisplayLabel
+        account={account ?? { display_label: fqn, fqn }}
         to={`/accounts/${mapping.account_id}`}
-        value={mapping.account_name ?? ""}
       />
     );
   }
+  // A waiting mapping remembers the name of an account that is not there to label it.
   return (
     <span className="grid gap-1">
-      <FqnPath value={mapping.account_name ?? ""} />
+      <FqnPath value={fqn} />
       <span className="font-sans text-xs text-[var(--color-class-adjustment-ink)]">
         {waitingReasonWords[mapping.waiting_reason]}
       </span>
