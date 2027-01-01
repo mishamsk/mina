@@ -108,7 +108,7 @@ func TestPlaidReplacesSuspenseByTheOtherSideOfATransfer(t *testing.T) {
 	household.categorize("posted", httpclient.Unreconciled, "",
 		side{account: household.grocer, category: &household.food, amount: "30"}, side{account: household.systemAccount("system:suspense"), amount: "70"},
 	)
-	household.replaceSuspense(http.StatusOK, savings, nil, "posted", "pending")
+	household.replaceSuspense(http.StatusOK, savings, &household.food, "posted", "pending")
 	household.restart(database)
 	household.requireBooks(
 		"2026-08-03: checking:Everyday -100 posted 2026-08-03 #posted | expense:Grocer 30 [Food] | savings:Rainy Day 70 posted 2026-08-03",

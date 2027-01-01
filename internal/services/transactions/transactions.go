@@ -1580,7 +1580,7 @@ func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64
 		if !isSuspense && !accountReplaceTypesCompatible(source.AccountType, replacement.AccountType) {
 			return services.InvalidRequest("source and replacement accounts must both be balance accounts or both be flow accounts")
 		}
-		if !isSuspense {
+		if !isSuspense || replacement.AccountType != accounts.AccountTypeFlow {
 			replacementCategoryID = nil
 		}
 		var category categories.Reference
