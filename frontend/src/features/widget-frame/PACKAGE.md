@@ -6,7 +6,7 @@
 
 ## Implicit Contracts
 
-- The host supplies `show_header`, `show_add` and the widget's `title` through `WidgetSwitchesContext`. Kinds pass their own heading text, trailing items and an add action. The period control also reads `title` from the context to label its group, defaulting to “Period”.
+- The host supplies `show_header`, `show_add` and the widget's `title` through `WidgetSwitchesContext`. Kinds pass their own heading text, trailing items and an add action. The period control also reads `title` from the context to label its group, defaulting to its period's label.
 - The heading is the `title`, else the kind's own, and its text names the section, its compact Controls group and its saved-reference warnings, even while hidden or inside the content.
 - A stored page's `title` and a `heading` node built from an entity keep their [own case](../../../../docs/webui-theme-arcade-cabinet.md#typography), in the frame and as the Controls group's label; the kind's own heading and a default page's `title` are uppercase.
 - A widget that can sit in a group draws its result in `WidgetCard`, which is flat inside one: the group draws the only card. Its heading there is a smaller `h3` in the card's ink, so trailing content inherits its color.

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-- Holds what the browser itself knows of a page's names: its variables as the stored definition writes them and the session inputs that replace their values.
+- Holds what the browser itself knows of a page's names: its variables as the stored definition writes them and the session inputs that replace their values, periods' windows among them.
 
 ## Implicit Contracts
 

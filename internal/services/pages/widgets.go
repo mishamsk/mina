@@ -34,12 +34,13 @@ type widgetKind struct {
 	binds []string
 	// fixedHint says how the kind fixes a selection when it rejects a fixed scope.
 	fixedHint string
-	// providesPeriod marks a window that reads.period may name.
-	providesPeriod bool
 }
 
 // controlsKind is where a table that names it draws its search and filter row; it holds no state of its own.
 const controlsKind = "controls"
+
+// periodControlKind sets a period variable of its page.
+const periodControlKind = "period_control"
 
 // groupKind is a card that holds the widgets naming it in their group field.
 const groupKind = "group"
@@ -98,11 +99,11 @@ var widgetKinds = map[string]*widgetKind{
 		decode: decodeEmptyConfig, takes: headingFields,
 		binds: []string{entityAccount}, needsScope: true, readOnly: true,
 	},
-	controlsKind:     {decode: decodeEmptyConfig, takes: slices.Concat(headingFields, []string{"area"})},
-	"period_control": {decode: decodePeriodConfig, takes: slices.Concat(headingFields, []string{"area"}), providesPeriod: true},
-	"input":          {decode: decodeInputConfig, takes: headingFields},
-	"divider":        {decode: decodeEmptyConfig},
-	groupKind:        {decode: decodeGroupConfig, takes: headingFields},
+	controlsKind:      {decode: decodeEmptyConfig, takes: slices.Concat(headingFields, []string{"area"})},
+	periodControlKind: {decode: decodePeriodControlConfig, takes: slices.Concat(headingFields, []string{"area"})},
+	"input":           {decode: decodeInputConfig, takes: headingFields},
+	"divider":         {decode: decodeEmptyConfig},
+	groupKind:         {decode: decodeGroupConfig, takes: headingFields},
 	"flow_report": {
 		decode: decodeFlowReportConfig, takes: slices.Concat(headingFields, []string{"reads"}),
 		inherits:  []string{entityCategory, entityTag},
@@ -168,14 +169,6 @@ func decodeMarkdownConfig(config object, at surroundings) (widgetConfig, error) 
 	decoded := textConfig{}
 	err = decoded.quote(at.names, config.field("text"), *text)
 	return decoded, err
-}
-
-// A control stores just the window of a report request, including its save-only anchor check.
-func decodePeriodConfig(config object, at surroundings) (widgetConfig, error) {
-	if err := config.only(periodFields...); err != nil {
-		return nil, err
-	}
-	return decodeFlowReportConfig(config, at)
 }
 
 // flowReportConfig is a stored flow report request for the household, narrowed by a filter variable when it names one,

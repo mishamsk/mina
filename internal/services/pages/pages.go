@@ -81,7 +81,7 @@ type Widget struct {
 	Config     json.RawMessage `json:"config"`
 }
 
-// Reads names the controls a widget follows by widget ID on the same page.
+// Reads names the period variable of its page that gives a widget its window.
 type Reads struct {
 	Period string `json:"period"`
 }

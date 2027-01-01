@@ -21,7 +21,7 @@
 - `arrange` is the one step between a query's rows and its display. It checks the shape, puts a trend over dates in their order and works out every total and share, so the browser computes none.
 - Every built-in page has a default in `builtinDefinitions`, detail templates included. A stored row replaces the default whole and stays until deleted, even when identical.
 - `widgetKinds` owns each kind's configuration, binding, envelope fields and editor capabilities. The decoder resolves `config.form` before checking scope and resolves capabilities from `config.read_only` for placement, header actions and profiles.
-- Every controls widget is named by exactly one table's `controls`, checked before placement, which admits it wherever its table sits; a table's query never reads its controls widget. A period control serves one or more widgets through `reads.period`. Multiple period controls require distinct titles.
+- Every controls widget is named by exactly one table's `controls`, checked before placement, which admits it wherever its table sits; a table's query never reads its controls widget. A period control sets one period variable, and a flow report or browse table reads one through `reads.period`. Multiple period controls require distinct titles.
 - A `group` widget holds only its columns' shares; `markdown`, `sql` and `stat` widgets name it in `group`. Every named group exists.
 - Profiles give the shell each readable page's scope, editor and URL inputs. The page scope wins over a widget reading the same URL key. The shell checks a prepared write's profile before storage.
 - A rejected stored document, including an override, is absent from both catalogs and counts as missing for shell references. Reading it directly returns a server error with the decoder diagnostic. Full validation reports the row. Default views, replacement and deletion remain available.
@@ -55,7 +55,7 @@
 
 - Account summaries and registers require `config.read_only` true unless they follow the page.
 - A management list with `config.read_only` omitted or false and a full browser are the editors. Both preview styles take an optional filter.
-- Reports following a period control omit its three window fields. Only unbound reports take selectors and `filter`, the ID of a filter variable. A report following a Category leaf needs the Accounts breakdown. For a Category group it names children by group and child path.
+- Reports that read a period omit the three window fields. Only unbound reports take selectors and `filter`, the ID of a filter variable. A report following a Category leaf needs the Accounts breakdown. For a Category group it names children by group and child path.
 
 ## Boundaries
 

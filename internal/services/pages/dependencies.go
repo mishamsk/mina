@@ -66,6 +66,9 @@ func (s *Service) pageReads(ctx context.Context, page decodedPage, now time.Time
 		if problem == nil {
 			problem = err
 		}
+		if follows := page.Widgets[index].Reads; follows != nil {
+			used[follows.Period] = true
+		}
 		add(reads.Widgets, page.Widgets[index].ID, used)
 	}
 	return reads, problem

@@ -184,7 +184,6 @@ export {
   sendDefinitionWrite,
   setHouseholdFlowWidgetSession,
   setPageInput,
-  setPeriodWindow,
   setWidgetControlSession,
   setWidgetResource,
   setWidgetResourceError,

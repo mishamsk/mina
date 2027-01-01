@@ -1852,7 +1852,7 @@ export type PageLinkActionTarget = {
 export type PageWidgetWidth = 'full' | 'narrow' | 'wide';
 
 /**
- * Month or Year and a sliding window in the page or, with `area` set to `header`, the header band. At least one flow report or browse table must name it in `reads.period`. Multiple period controls each need a distinct title. The window stays in memory across page and entity changes and resets on reload.
+ * Month or Year and a sliding window that sets one `period` variable of the page for the session, in the page or, with `area` set to `header`, the header band. Multiple period controls each need a distinct title. The window stays in memory across page and entity changes and resets on reload.
  */
 export type PeriodControlPageWidget = {
     id: PageWidgetId;
@@ -1865,25 +1865,20 @@ export type PeriodControlPageWidget = {
 };
 
 /**
- * Starting report window. Defaults to 12 months through the current month.
+ * Example: `{"variable":"review"}`.
  */
 export type PeriodControlWidgetConfig = {
-    grain?: HouseholdFlowGrain;
     /**
-     * Month accepts 2–24 (default 12); year accepts 3 or more (default 6).
+     * The ID of the `period` variable it sets.
      */
-    period_count?: number;
-    /**
-     * Date whose month or year is the final visible period; cannot be in the future when saved.
-     */
-    anchor_date?: string;
+    variable: string;
 };
 
 /**
- * The period control on this page that supplies the window. Flow reports omit grain, period_count and anchor_date from config. Browse tables narrow transactions by initiated date through the window's last day, including dates after today, alongside their scope and filters.
+ * The `period` variable of this page that supplies the window. Flow reports omit grain, period_count and anchor_date from config. Browse tables narrow transactions by initiated date through the window's last day, including dates after today, alongside their scope and filters.
  */
 export type PageWidgetReads = {
-    period: PageWidgetId;
+    period: PageVariableId;
 };
 
 /**

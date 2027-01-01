@@ -5,43 +5,30 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WidgetFrame, WidgetSwitchesContext } from "@/features/widget-frame";
 import type { WidgetProps } from "@/models/page-definition";
-import { setPeriodWindow, useWidgetsStore, widgetStateKey } from "@/store";
 
-import { useHistoryRange } from "./use-period-window";
-import { defaultCount, FlowWindowControl } from "./window-control";
+import { useHistoryRange, usePeriodInput } from "./use-period-window";
+import { FlowWindowControl } from "./window-control";
 
 export const PeriodControlWidget = ({
   config,
   pageRead,
-  widgetId,
 }: WidgetProps<PeriodControlWidgetConfig>) => {
   const { title } = useContext(WidgetSwitchesContext);
   const history = useHistoryRange();
-  const key = widgetStateKey(pageRead, widgetId);
-  const window = useWidgetsStore((state) => state.periods[key]) ?? config;
-  const grain = window.grain ?? "month";
+  const period = usePeriodInput(pageRead, config.variable);
+  if (!period) return null;
   return (
     <WidgetFrame className="@container flex min-w-0 flex-col gap-3">
       <div
         role="group"
-        aria-label={title ?? "Period"}
+        aria-label={title ?? period.label}
         className="bg-card text-foreground border-2 border-[var(--border-ink)] p-3 shadow-[var(--shadow-pixel)]"
       >
         {history.snapshot ? (
           <FlowWindowControl
             historyRange={history.snapshot}
-            selection={{
-              grain,
-              periodCount: window.period_count ?? defaultCount(grain),
-              anchorDate: window.anchor_date,
-            }}
-            onSelectionChange={(next) =>
-              setPeriodWindow(pageRead, widgetId, {
-                grain: next.grain,
-                period_count: next.periodCount,
-                anchor_date: next.anchorDate,
-              })
-            }
+            selection={period.selection}
+            onSelectionChange={period.set}
           />
         ) : history.errorMessage ? null : (
           <Skeleton
