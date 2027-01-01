@@ -42,7 +42,7 @@ type Figures struct {
 	Failures []Failure
 }
 
-// figure is a value, a figure of a query's row or today, written with an optional format after a bar.
+// figure is a value, a figure of a query or a period, or today, written with an optional format after a bar.
 var figurePattern = regexp.MustCompile(`^\s*(` + writtenName + `)\s*(?:\|\s*(\S+)\s*)?$`)
 
 // figures reads the {{name}} and {{name | format}} of one live text. It has no escape for {{.
@@ -150,7 +150,7 @@ func decodeStatConfig(config object, at surroundings) (widgetConfig, error) {
 }
 
 // WidgetFigures reads what the live text of one widget of the stored page quotes. A variable that cannot be worked out
-// fails only the figures that need it. Each input, written id=value, replaces a value variable for this read.
+// fails only the figures that need it. Each input, written id=value, replaces a value or a period for this read.
 func (s *Service) WidgetFigures(ctx context.Context, pageID, widgetID string, inputs []string) (Figures, error) {
 	now := s.clock.Now()
 	page, err := s.loadStored(ctx, pageID, now)

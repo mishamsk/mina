@@ -1264,6 +1264,21 @@ func (e PageMeasure) Valid() bool {
 	}
 }
 
+// Defines values for PagePeriodVariableKind.
+const (
+	PagePeriodVariableKindPeriod PagePeriodVariableKind = "period"
+)
+
+// Valid indicates whether the value is a known member of the PagePeriodVariableKind enum.
+func (e PagePeriodVariableKind) Valid() bool {
+	switch e {
+	case PagePeriodVariableKindPeriod:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PageQueryVariableColumns.
 const (
 	PageFigureDate    PageQueryVariableColumns = "date"
@@ -4819,7 +4834,7 @@ type JournalRecordSearchResponse struct {
 	TotalCount int64 `json:"total_count"`
 }
 
-// LiveText Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
+// LiveText Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns or of a period and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
 type LiveText = string
 
 // LoginRequest defines model for LoginRequest.
@@ -5032,7 +5047,7 @@ type PageEditorActionTargetEditor string
 
 // PageFilterVariable One filter over transactions or records. SQL reads it as the table named by its ID, with transaction_id, and record_id too over records. Example: `{"id":"travel","kind":"filter","label":"Travel","over":"records","expression":"category:$(trips) and initiated<=$(today)"}`.
 type PageFilterVariable struct {
-	// Expression The transaction filter language. `$(name)` reads a value or list of the page, `$(query.column)` a query's figure and `$(today)` the server's date, as a term's whole value: after `:` on account, category, tag, recurring_definition and member a text or text list, on transaction and record an integer or integer list; on memo a text; in a comparison on initiated, pending and posted a date, and on amount and amount_usd a decimal or an integer. A named text on account, category, tag and recurring_definition is a path that also matches everything under it; on member it is one exact name, which must exist. An empty list or a missing figure matches nothing and its negation everything. A filter names no other filter.
+	// Expression The transaction filter language. `$(name)` reads a value or list of the page, `$(query.column)` a query's or a period's figure and `$(today)` the server's date, as a term's whole value: after `:` on account, category, tag, recurring_definition and member a text or text list, on transaction and record an integer or integer list; on memo a text; in a comparison on initiated, pending and posted a date, and on amount and amount_usd a decimal or an integer. A named text on account, category, tag and recurring_definition is a path that also matches everything under it; on member it is one exact name, which must exist. An empty list or a missing figure matches nothing and its negation everything. A filter names no other filter.
 	Expression string `json:"expression"`
 
 	// Id Unique among the page's variables. Not `today`, `records` or `cpi`.
@@ -5165,6 +5180,26 @@ type PageNotice struct {
 	WidgetId  string `json:"widget_id"`
 }
 
+// PagePeriodVariable One window of calendar months or years, the last 12 months when it sets nothing. It holds three figures: `first_day` and `last_day`, the dates of its first and last day, and `grain`, `month` or `year`. SQL reads them from the one-row table named by its ID and a filter as `$(id.first_day)`. Example: `{"id":"review","kind":"period","label":"Review window","grain":"month","period_count":12}`.
+type PagePeriodVariable struct {
+	// AnchorDate Date whose month or year is the window's last period; cannot be in the future when saved. Without it the window ends in the month or year of `today`.
+	AnchorDate *openapi_types.Date `json:"anchor_date,omitempty"`
+	Grain      *HouseholdFlowGrain `json:"grain,omitempty"`
+
+	// Id Unique among the page's variables. Not `today`, `records` or `cpi`.
+	Id   PageVariableID         `json:"id"`
+	Kind PagePeriodVariableKind `json:"kind"`
+
+	// Label Nonblank plain-text name for a person.
+	Label PageVariableLabel `json:"label"`
+
+	// PeriodCount Month accepts 2–24 (default 12); year accepts 3 or more (default 6).
+	PeriodCount *int `json:"period_count,omitempty"`
+}
+
+// PagePeriodVariableKind defines model for PagePeriodVariable.Kind.
+type PagePeriodVariableKind string
+
 // PageQueryVariable One SELECT whose result other SQL and filters read. Give either columns or list. With columns it returns at most one row with exactly those columns: SQL reads them from the one-row table named by the ID and a filter as `$(id.column)`. With list it returns one column, read like a list variable without its NULLs. Each query may run for two seconds. When it fails, everything that reads it fails. Example: `{"id":"dates","kind":"query","label":"Report dates","columns":{"as_of":"date","year_start":"date"},"sql":"SELECT $today AS as_of, date_trunc('year', $today) AS year_start"}`.
 type PageQueryVariable struct {
 	// Columns The type of each figure by column name, which matches `^[a-z][a-z0-9_]*$`. Every figure is NULL when the query returns no row.
@@ -5180,7 +5215,7 @@ type PageQueryVariable struct {
 	// List The type of the list's elements. No row is an empty list.
 	List *PageQueryVariableList `json:"list,omitempty"`
 
-	// Sql Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
+	// Sql Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A period variable is a one-row table named by its ID, with first_day, last_day and grain. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable, a period variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
 	Sql SQLWidgetQuery `json:"sql"`
 }
 
@@ -5328,7 +5363,7 @@ type PageVariableID = string
 // PageVariableLabel Nonblank plain-text name for a person.
 type PageVariableLabel = string
 
-// PageVariables Named values, lists, filters and queries the page's SQL reads, in any order. A variable may read the others but not itself, directly or through them. The built-in `$today`, the server's date, needs no variable.
+// PageVariables Named values, lists, periods, filters and queries the page's SQL reads, in any order. A variable may read the others but not itself, directly or through them. The built-in `$today`, the server's date, needs no variable.
 type PageVariables = json.RawMessage
 
 // PageViewMode `default` reads Mina's built-in definition.
@@ -5777,7 +5812,7 @@ type SQLWidgetConfig struct {
 	// Formats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column. Example: `{"Recorded":"usd","Bought":"month"}`.
 	Formats *SQLWidgetFormats `json:"formats,omitempty"`
 
-	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
+	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A period variable is a one-row table named by its ID, with first_day, last_day and grain. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable, a period variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
 	Query SQLWidgetQuery `json:"query"`
 }
 
@@ -5798,17 +5833,17 @@ type SQLWidgetPreview struct {
 	// Formats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column. Example: `{"Recorded":"usd","Bought":"month"}`.
 	Formats *SQLWidgetFormats `json:"formats,omitempty"`
 
-	// Inputs Session inputs, each `<id>=<value>`, that replace `value` variables for this read.
+	// Inputs Session inputs, each `<id>=<value>`, that replace `value` or `period` variables for this read.
 	Inputs *[]string `json:"inputs,omitempty"`
 
-	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
+	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A period variable is a one-row table named by its ID, with first_day, last_day and grain. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable, a period variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
 	Query SQLWidgetQuery `json:"query"`
 
-	// Variables Named values, lists, filters and queries the page's SQL reads, in any order. A variable may read the others but not itself, directly or through them. The built-in `$today`, the server's date, needs no variable.
+	// Variables Named values, lists, periods, filters and queries the page's SQL reads, in any order. A variable may read the others but not itself, directly or through them. The built-in `$today`, the server's date, needs no variable.
 	Variables *PageVariables `json:"variables,omitempty"`
 }
 
-// SQLWidgetQuery Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
+// SQLWidgetQuery Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A period variable is a one-row table named by its ID, with first_day, last_day and grain. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable, a period variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
 type SQLWidgetQuery = string
 
 // SQLWidgetResult defines model for SQLWidgetResult.
@@ -5965,7 +6000,7 @@ type StatWidgetConfig struct {
 	// From The first initiated date of the window: YYYY-MM-DD, or `$(name)` for a date value, a date figure or `today`.
 	From *string `json:"from,omitempty"`
 
-	// Label Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
+	// Label Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns or of a period and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
 	Label LiveText `json:"label"`
 
 	// Measure What to add up in USD over the active transactions the window holds. `net_spend`, `net_income` and `net_flow` add each record's contribution by its role, over every record of the transactions a filter picks or over the records it picks. `count` counts what the filter picks. `amount` takes a filter over records and adds their stored USD amounts with their signs, whatever their roles.
@@ -5974,7 +6009,7 @@ type StatWidgetConfig struct {
 	// To The last initiated date of the window, written as `from` is.
 	To *string `json:"to,omitempty"`
 
-	// Value Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
+	// Value Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns or of a period and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
 	Value *LiveText `json:"value,omitempty"`
 }
 
@@ -7240,7 +7275,7 @@ type GetHouseholdFlowReportParams struct {
 	// Filter The ID of a filter variable of the page. Over transactions it narrows the transactions the report matches, over records the records it sums, beside the other selectors.
 	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
 
-	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` or `period` variable with that ID for this read only; repeat it for more variables. A period is written `<grain>:<period_count>` or `<grain>:<period_count>:<anchor_date>`, such as `review=month:6:2026-05-31`.
 	Input               *PageInput              `form:"input,omitempty" json:"input,omitempty"`
 	EconomicIntent      *CategoryEconomicIntent `form:"economic_intent,omitempty" json:"economic_intent,omitempty"`
 	IncludeCategoryId   *[]int64                `form:"include_category_id,omitempty" json:"include_category_id,omitempty"`
@@ -7288,13 +7323,13 @@ type GetPageParams struct {
 
 // GetSQLWidgetDataParams defines parameters for GetSQLWidgetData.
 type GetSQLWidgetDataParams struct {
-	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` or `period` variable with that ID for this read only; repeat it for more variables. A period is written `<grain>:<period_count>` or `<grain>:<period_count>:<anchor_date>`, such as `review=month:6:2026-05-31`.
 	Input *PageInput `form:"input,omitempty" json:"input,omitempty"`
 }
 
 // GetWidgetFiguresParams defines parameters for GetWidgetFigures.
 type GetWidgetFiguresParams struct {
-	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` or `period` variable with that ID for this read only; repeat it for more variables. A period is written `<grain>:<period_count>` or `<grain>:<period_count>:<anchor_date>`, such as `review=month:6:2026-05-31`.
 	Input *PageInput `form:"input,omitempty" json:"input,omitempty"`
 }
 
@@ -7633,10 +7668,10 @@ type ListTransactionsParams struct {
 	// Filter Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:"%lisbon%"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
 	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
 
-	// PageId The page whose names `filter` may read, each written `$(name)` as the whole value of a term: a `value` or `list` variable, one figure of a `query` variable, or `today`. Without it a filter reads no names.
+	// PageId The page whose names `filter` may read, each written `$(name)` as the whole value of a term: a `value` or `list` variable, one figure of a `query` variable or of a period, or `today`. Without it a filter reads no names.
 	PageId *string `form:"page_id,omitempty" json:"page_id,omitempty"`
 
-	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` or `period` variable with that ID for this read only; repeat it for more variables. A period is written `<grain>:<period_count>` or `<grain>:<period_count>:<anchor_date>`, such as `review=month:6:2026-05-31`.
 	Input *PageInput `form:"input,omitempty" json:"input,omitempty"`
 
 	// TransactionClass Filter by one or more server-derived transaction classes.
@@ -8218,6 +8253,32 @@ func (t *PageVariable) FromPageListVariable(v PageListVariable) error {
 
 // MergePageListVariable performs a merge with any union data inside the PageVariable, using the provided PageListVariable
 func (t *PageVariable) MergePageListVariable(v PageListVariable) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPagePeriodVariable returns the union data inside the PageVariable as a PagePeriodVariable
+func (t PageVariable) AsPagePeriodVariable() (PagePeriodVariable, error) {
+	var body PagePeriodVariable
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPagePeriodVariable overwrites any union data inside the PageVariable as the provided PagePeriodVariable
+func (t *PageVariable) FromPagePeriodVariable(v PagePeriodVariable) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergePagePeriodVariable performs a merge with any union data inside the PageVariable, using the provided PagePeriodVariable
+func (t *PageVariable) MergePagePeriodVariable(v PagePeriodVariable) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err

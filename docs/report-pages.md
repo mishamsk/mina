@@ -13,13 +13,15 @@ A page declares named variables once, and its filter variables and SQL read them
 | --- | --- | --- |
 | `value` | `type` (`date`, `integer`, `decimal` or `text`) and `value` | `{"id":"as_of","kind":"value","label":"As of","type":"date","value":"2026-06-30"}` |
 | `list` | `type` (`text` or `integer`) and `values`, which may be empty | `{"id":"housing","kind":"list","label":"Housing","type":"text","values":["Home:Rent","Home:Power"]}` |
+| `period` | optional `grain` (`month` or `year`), `period_count` and `anchor_date` | `{"id":"review","kind":"period","label":"Review window","grain":"month","period_count":12}` |
 | `query` | `sql`, and either `columns` (each figure's name and type) or `list` (`text` or `integer`) | `{"id":"dates","kind":"query","label":"Report dates","columns":{"year_start":"date"},"sql":"SELECT date_trunc('year', $as_of) AS year_start"}` |
 | `filter` | `expression` in the [filter language](transaction-filter-dsl.md) and optional `over`: `transactions` (the default) or `records` | `{"id":"home","kind":"filter","label":"Home","over":"records","expression":"category:$(housing) and initiated<=$(as_of)"}` |
 
 - A date is `"YYYY-MM-DD"`, a decimal is a string within `DECIMAL(18,8)` and an integer is a JSON number within 64 bits.
 - `today` is built in and never declared: the server's date, fixed once for a whole read.
 - A query is one read-only `SELECT` like a widget's. With `columns` it returns at most one row of exactly those columns and types, in any order; a whole number serves as a decimal. With `list` it returns one column of that type, whose NULLs are left out.
-- A filter may read values, lists, query results and `$(today)`, never another filter.
+- A period is a run of calendar months or years that ends in the month or year of its `anchor_date`, or of `today` without one. It reads as a query's figures do: `first_day`, `last_day` and `grain`.
+- A filter may read values, lists, query results, a period's figures and `$(today)`, never another filter.
 
 ## One Name, Two Spellings
 
@@ -27,8 +29,8 @@ A page declares named variables once, and its filter variables and SQL read them
 | --- | --- | --- |
 | in a filter | `$(name)` as the whole value | `category:$(housing) and initiated<=$(today)` |
 | in SQL, a value or a list | `$name` | `date <= $as_of AND list_contains($housing, category)` |
-| in a filter, one figure of a query | `$(query.figure)` | `initiated>=$(dates.year_start)` |
-| in SQL, the figures of a query | the one-row table `query` | `date >= (SELECT year_start FROM dates)` |
+| in a filter, one figure of a query or a period | `$(query.figure)` | `initiated>=$(dates.year_start)` |
+| in SQL, the figures of a query or a period | the one-row table `query` | `date >= (SELECT year_start FROM dates)` |
 | in SQL, a filter | the table `name` | `record_id IN (SELECT record_id FROM home)` |
 | in a transaction list's `filter`, a filter over transactions | `$(name)` alone | `"filter": "$(trips)"` |
 | in a widget setting that takes only a page object | the bare id | `"filter": "home"` |
@@ -47,11 +49,11 @@ Page SQL is one read-only `SELECT` over the whole accounting schema, `page` and 
 | a date, integer, decimal or text value | `$as_of` | `DATE`, `BIGINT`, `DECIMAL(38,8)` or `VARCHAR` |
 | whether a list holds something | `list_contains($housing, c.fqn)` | `BOOLEAN` |
 | a list as rows | `FROM unnest($housing) AS t(path)` | `VARCHAR` or `BIGINT` |
-| a query's figures | `FROM dates` | a table of exactly one row, one typed column per figure |
+| a query's or a period's figures | `FROM dates` | a table of exactly one row, one typed column per figure |
 | a filter over transactions | `FROM trips` | a table of `transaction_id` |
 | a filter over records | `FROM home` | a table of `record_id` and `transaction_id` |
 
-- A bare name in `FROM` is first a `WITH` name in scope, then a filter or a query with figures of the page, then an accounting table. `mina.account` always reads the accounting table.
+- A bare name in `FROM` is first a `WITH` name in scope, then a filter, a period or a query with figures of the page, then an accounting table. `mina.account` always reads the accounting table.
 - `$name` is case-sensitive. A table whose id is an SQL keyword is read in quotes: `FROM "any"`.
 - `$today` is the page's date. `current_date` is the database's own clock.
 - DuckDB fails a product of two stored amounts or rates once it reaches 100. Widen one: `amount * CAST(rate AS DECIMAL(38,8))`. Values, figures and `cpi.index_value` are wide already, so a record's spending in the prices of another month is `net_spend * base.index_value / cpi.index_value`, with `base` a second join of `cpi`.
@@ -108,7 +110,7 @@ A format says how one figure reads. `formats` on a SQL widget maps a column's na
 
 A big number's `label`, `value` and `captions`, and the `text` of a Markdown block with `live`, quote page figures between double braces: `{{totals.spent | usd_compact}} through {{dates.cutoff}}`.
 
-- A figure is a `value` variable, one figure of a query with columns or `today`, with an optional format after a bar. The same text may quote any number of them.
+- A figure is a `value` variable, one figure of a query with columns or of a period, or `today`, with an optional format after a bar. The same text may quote any number of them.
 - Without a format a text reads as written, an integer as plain digits, a decimal as a SQL table shows it and a date as `date`.
 - A save refuses an unknown name, a list, a filter and an unknown format. Every `{{` in live text starts a figure; without `live` a Markdown block keeps it as written text.
 - A value is only ever text: it is never read as Markdown, and a figure inside code or a link address stays as written.
@@ -165,7 +167,7 @@ A SQL widget's `display` is `table` or one of these. `chart` beside it holds the
 ## Reading a Block
 
 - A read is one block, a SQL widget, a big number or a live Markdown block, with its session inputs. All its queries see one snapshot of the ledger and one `today`, and each may run for two seconds.
-- An input `<id>=<value>` replaces a `value` variable for that read only. The text after the first `=` is parsed by the variable's type.
+- An input `<id>=<value>` replaces a `value` or `period` variable for that read only. The text after the first `=` is parsed by the variable's type, and for a period is `<grain>:<period_count>` or `<grain>:<period_count>:<anchor_date>`.
 - An unknown id, a variable of another kind or a value of the wrong type is an invalid request that starts `input:`. The last input for an id wins.
 - A failure of the block's own query is an invalid request that starts `query:`. A failed variable starts it with its own field instead, such as `variables[2].sql:`, and the first to fail is the one named. Blocks that do not need it read normally.
 - The figures read of a big number or a live Markdown block starts over without a variable that failed, so its answer still comes from one snapshot. It gives each figure as `value`, `missing` or `failed`, and lists under `failures` every variable that failed by itself, with its label and the message above.
