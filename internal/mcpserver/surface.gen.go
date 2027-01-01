@@ -6730,6 +6730,9 @@ func invokeDeferRecurringDefinition(ctx context.Context, client httpclient.Clien
 			Err:      err,
 		}
 	}
+	if input.Body == nil {
+		input.Body = []byte(`{}`)
+	}
 	response, err := client.DeferRecurringDefinitionWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
@@ -13962,6 +13965,9 @@ func invokeStartPlaidTransactionLoadingRun(ctx context.Context, client httpclien
 	if err := validateInvocationInput(input, nil, nil, nil, true, false); err != nil {
 		return InvocationResult{}, err
 	}
+	if input.Body == nil {
+		input.Body = []byte(`{}`)
+	}
 	response, err := client.StartPlaidTransactionLoadingRunWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
@@ -13984,6 +13990,9 @@ func invokeStartProviderSignIn(ctx context.Context, client httpclient.ClientWith
 			Value:    input.Path[0],
 			Err:      err,
 		}
+	}
+	if input.Body == nil {
+		input.Body = []byte(`{}`)
 	}
 	response, err := client.StartProviderSignInWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
 	if err != nil {

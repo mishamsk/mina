@@ -62,6 +62,10 @@ mcpcall http http://127.0.0.1:$PORT/mcp members_create '{"body":{"name":"MCP Smo
 stdout '"status":201'
 stdout '"member_id":'
 
+# A call without its optional body reaches the operation.
+! mcpcall http http://127.0.0.1:$PORT/mcp providers_start_sign_in '{"provider_id":"plaid"}'
+stderr 'sign-in is unavailable in demo'
+
 # One launched-process identity smoke proves MCP's shared REST request editor.
 mcpcall http http://127.0.0.1:$PORT/mcp audit_log_list '{"operation_id":"createMember","client_surface":"mcp","limit":1}'
 stdout '"client_surface":"mcp"'
