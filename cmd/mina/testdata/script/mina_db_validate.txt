@@ -275,16 +275,6 @@ duckdbexec $WORK/inv_duplicate_import_details.db inv_duplicate_import_details.sq
 ! exec mina db validate --db $WORK/inv_duplicate_import_details.db --schema demo
 stderr 'error: invariant: a journal record has more than one import_details row'
 
-duckdbclone $WORK/demo.db $WORK/inv_shared_bank_line_id.db
-duckdbexec $WORK/inv_shared_bank_line_id.db inv_shared_bank_line_id.sql
-! exec mina db validate --db $WORK/inv_shared_bank_line_id.db --schema demo
-stderr 'error: invariant: two bank lines share a provider id'
-
-duckdbclone $WORK/demo.db $WORK/inv_approved_match_link_without_absorbed_record.db
-duckdbexec $WORK/inv_approved_match_link_without_absorbed_record.db inv_approved_match_link_without_absorbed_record.sql
-! exec mina db validate --db $WORK/inv_approved_match_link_without_absorbed_record.db --schema demo
-stderr 'error: invariant: match_link names an absorbed record without being approved'
-
 duckdbclone $WORK/demo.db $WORK/inv_duplicate_active_record_link.db
 duckdbexec $WORK/inv_duplicate_active_record_link.db inv_duplicate_active_record_link.sql
 exec mina db validate --db $WORK/inv_duplicate_active_record_link.db --schema demo

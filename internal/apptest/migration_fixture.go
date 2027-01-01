@@ -20,25 +20,36 @@ var migrationFixtures embed.FS
 func NewWithUnreadablePage(t *testing.T, id string) *Client {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "pages.duckdb")
-	const key = "page-fixture-key"
-	options := []Option{WithDatabasePath(path), WithAccountingSchema("main"), WithDatabaseEncryptionKey(key)}
+	options := alteredFixtureOptions(path)
 	New(t, options...).Close()
+	alterFixture(t, path, `INSERT INTO fixture.main.page VALUES (?, '{}')`, id)
+	return New(t, options...)
+}
+
+const alteredFixtureKey = "altered-fixture-key"
+
+func alteredFixtureOptions(path string) []Option {
+	return []Option{WithDatabasePath(path), WithAccountingSchema("main"), WithDatabaseEncryptionKey(alteredFixtureKey)}
+}
+
+// alterFixture changes the closed database of alteredFixtureOptions, which the statement names fixture.main.
+func alterFixture(t *testing.T, path string, statement string, args ...any) {
+	t.Helper()
 	process, err := OpenProcessDB(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = process.Close() }()
-	attach := "ATTACH '" + strings.ReplaceAll(path, "'", "''") + "' AS fixture (ENCRYPTION_KEY '" + key + "')"
+	attach := "ATTACH '" + strings.ReplaceAll(path, "'", "''") + "' AS fixture (ENCRYPTION_KEY '" + alteredFixtureKey + "')"
 	if _, err := process.db.ExecContext(t.Context(), attach); err != nil {
-		t.Fatal("cannot attach encrypted page fixture")
+		t.Fatal("cannot attach encrypted fixture")
 	}
-	if _, err := process.db.ExecContext(t.Context(), `INSERT INTO fixture.main.page VALUES (?, '{}')`, id); err != nil {
+	if _, err := process.db.ExecContext(t.Context(), statement, args...); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := process.db.ExecContext(t.Context(), "DETACH fixture"); err != nil {
 		t.Fatal(err)
 	}
-	return New(t, options...)
 }
 
 // NewFromMigrationFixture creates an in-process client after upgrading and fully validating an archived database from schemaVersion.
