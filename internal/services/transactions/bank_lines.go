@@ -293,7 +293,8 @@ func (s *Service) RestoreBankLine(ctx context.Context, line BankLine) error {
 // rebalance lets system:suspense take the difference in every currency of a transaction that lost or regained a record, and reopens the
 // records that isOpen names. A transaction that balances stays as it is.
 func (s *Service) rebalance(ctx context.Context, transactionID int64, isOpen func(JournalRecord) bool) error {
-	current, err := s.Get(ctx, transactionID, false)
+	// An exchange that lost a side has no class, so the service's own read would refuse it.
+	current, err := s.repo.Get(ctx, transactionID, false)
 	if err != nil {
 		return err
 	}

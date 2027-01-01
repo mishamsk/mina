@@ -100,6 +100,28 @@ func TestMatchLinksLeaveTheAmountsOfAnExchange(t *testing.T) {
 	household.requireReopens()
 }
 
+func TestMatchLinksLoseOneSideOfAnExchange(t *testing.T) {
+	household := newMatchLinkHousehold(t)
+	euro, exchange := household.Scenario().AccountWithCurrency("card:Euro", "EUR"), household.systemAccount("system:exchange")
+	setPlaidMapping(t, household.Client, mapTo("bank", bankCard+"-handle", euro.AccountId, "2026-06-01"))
+	household.enter("2026-08-03",
+		side{account: household.checking, amount: "-50", settles: true}, side{account: exchange, amount: "50"},
+		side{account: exchange, amount: "-45", currency: "EUR"}, side{account: euro, amount: "45", currency: "EUR", settles: true},
+	)
+	sold, bought := bankLine("sold", bankChecking, "50", "2026-08-03"), bankLine("bought", bankCard, "-45", "2026-08-03")
+	bought.Currency = "EUR"
+	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{sold, bought}})
+	links := household.links()
+	household.requireMerged(links[0])
+	household.requireMerged(links[1])
+
+	household.requireCounts(household.load(apptest.PlaidPage{Removed: []string{"bought"}}), 0, 0, 1)
+	household.requireBooks("2026-08-03: checking:Everyday -50 posted 2026-08-03 #sold | system:suspense 50")
+	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{bought}}), 0, 1, 0)
+	household.requireBooks("2026-08-03: checking:Everyday -50 posted 2026-08-03 #sold | card:Euro 45 EUR posted 2026-08-03 #bought | system:suspense 50 | system:suspense -45 EUR")
+	household.requireReopens()
+}
+
 func TestMatchLinksMergeBothSidesOfARecurringTransfer(t *testing.T) {
 	household := newMatchLinkHousehold(t)
 	household.recurs("Savings:Card", "2026-08-10", side{account: household.checking, amount: "-200"}, side{account: household.card, amount: "200"})
