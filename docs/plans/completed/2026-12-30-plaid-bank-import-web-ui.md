@@ -94,18 +94,18 @@ Rough counts of hand-written lines, tests included and generated code left out.
 
 ## Success Criteria
 
-- [ ] Under `serve --demo` the Plaid tab shows two connections, Review shows links and bank lines, Status shows the finished loads, mapping works, and nothing reads keys or provider configuration or contacts Plaid.
-- [ ] The Plaid tab does what `docs/webui-design.md#status-and-settings` lists for it, and an account that a connection feeds shows its bank feed state.
-- [ ] Review settles links and bank lines as `docs/webui-design.md#review` says, and transaction detail shows a bank line's details and links.
-- [ ] The browser journey of `docs/PLAID-TESTING.md` passes on the demo process.
-- [ ] Without the keys nothing contacts Plaid, and every earlier test passes unchanged apart from default navigation gaining Review.
-- [ ] `api/openapi.yaml`, `api/client-surfaces.yaml`, and the generated server, client, and frontend code agree; `just openapi-check` and `just frontend-openapi-check` pass.
-- [ ] Every touched package has current package docs through the `write-package-docs` skill, and exported Go APIs that cross packages are documented in code.
-- [ ] `PROJECT_STATE.md` describes bank import in the web UI and in demo as Task 4 says.
-- [ ] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass on the final commit, `just prose-fmt` leaves no change, and the pull request's checks pass, WebKit included.
-- [ ] The pull request is open and ready for review with a conventional-commit title, the validation that ran, `UI impact: yes` with the screenshots of Tasks 2 and 3, the states that `just ui-evidence` cannot show, the `For approval` section of Task 5, and the manual Sandbox check named as the repository owner's remaining step.
-- [ ] The pull request is recorded on mina#jh48, which stays open; whoever started the implementer closes it after the pull request merges.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
+- [x] Under `serve --demo` the Plaid tab shows two connections, Review shows links and bank lines, Status shows the finished loads, mapping works, and nothing reads keys or provider configuration or contacts Plaid.
+- [x] The Plaid tab does what `docs/webui-design.md#status-and-settings` lists for it, and an account that a connection feeds shows its bank feed state.
+- [x] Review settles links and bank lines as `docs/webui-design.md#review` says, and transaction detail shows a bank line's details and links.
+- [x] The browser journey of `docs/PLAID-TESTING.md` passes on the demo process.
+- [x] Without the keys nothing contacts Plaid, and every earlier test passes unchanged apart from default navigation gaining Review.
+- [x] `api/openapi.yaml`, `api/client-surfaces.yaml`, and the generated server, client, and frontend code agree; `just openapi-check` and `just frontend-openapi-check` pass.
+- [x] Every touched package has current package docs through the `write-package-docs` skill, and exported Go APIs that cross packages are documented in code.
+- [x] `PROJECT_STATE.md` describes bank import in the web UI and in demo as Task 4 says.
+- [x] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass on the final commit, `just prose-fmt` leaves no change, and the pull request's checks pass, WebKit included.
+- [x] The pull request is open and ready for review with a conventional-commit title, the validation that ran, `UI impact: yes` with the screenshots of Tasks 2 and 3, the states that `just ui-evidence` cannot show, the `For approval` section of Task 5, and the manual Sandbox check named as the repository owner's remaining step.
+- [x] The pull request is recorded on mina#jh48, which stays open; whoever started the implementer closes it after the pull request merges.
+- [x] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
 ## Tasks
 
