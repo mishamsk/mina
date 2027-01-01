@@ -51,7 +51,7 @@ const requestHistoryRange = async () => {
     );
 };
 
-// Controls and readers can mount or receive the same save together. Share that refresh,
+// Controls, reports and tables can mount or receive the same save together. Share that refresh,
 // but supersede any read already sent to the server.
 let refreshQueued = false;
 const refreshHistoryRange = () => {
@@ -164,7 +164,7 @@ export const periodWindow = (pageRead: PageRead, id: string) => {
   );
 };
 
-/** The window a report or table reads from its page. One without an end date needs the history read, so this starts it. */
+/** The window `reads.period` gives a report or table. One without an end date needs the history read, so this starts it. */
 export const usePeriodWindow = (pageRead: PageRead) => {
   const period = useContext(WidgetReadsContext)?.period;
   const variable = periodVariable(usePageRecordView(pageRead).record, period);

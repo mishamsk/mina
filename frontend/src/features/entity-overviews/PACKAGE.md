@@ -20,7 +20,7 @@
 - Category breakdown links route groups by FQN prefix and leaves by numeric category ID.
 - Report semantics are owned by [`docs/household-flow-reporting.md`](../../../../docs/household-flow-reporting.md); page composition is owned by [`docs/webui-design.md`](../../../../docs/webui-design.md).
 - The report container’s actual width determines whether the checklist sits beside or below the graph. The count includes only returned series still selected.
-- Household selections survive navigation. Bound selections last for one visit. A change of the period a report reads starts a fresh session.
+- Household selections survive navigation. Bound selections last for one visit. A change of a report's `reads.period` starts a fresh session.
 
 ## Boundaries
 

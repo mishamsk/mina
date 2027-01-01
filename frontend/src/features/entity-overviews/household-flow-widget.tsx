@@ -24,7 +24,7 @@ import {
 } from "./flow-report";
 import { useHouseholdFlowWidget } from "./use-household-flow-widget";
 
-/** Only a report that follows no period control reserves the window control inside its chart. */
+/** Only a report without `reads.period` reserves the window control inside its chart. */
 export const FlowReportSkeleton = ({
   following = false,
   selected,
