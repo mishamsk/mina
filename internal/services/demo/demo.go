@@ -26,6 +26,8 @@ import (
 type Dependencies struct {
 	Atomic func(context.Context, func(context.Context, Services) error) error
 	Clock  Clock
+	// Banks is nil in a process that was not started in demo.
+	Banks *Banks
 }
 
 // Clock provides the runtime-owned current time for the default seed anchor.
@@ -49,7 +51,7 @@ type Services struct {
 	Transactions    *transactions.Service
 }
 
-// Summary reports seeded demo data counts.
+// Summary counts the demo data of the books. What loads add in a process started in demo is not in it.
 type Summary struct {
 	Members              int
 	Accounts             int
@@ -96,29 +98,27 @@ func (s *Service) Seed(ctx context.Context, anchorDate *values.CivilDate, maxMon
 		return Summary{}, err
 	}
 
-	var summary Summary
-	err := s.deps.Atomic(ctx, func(ctx context.Context, services Services) error {
-		builder := seedBuilder{
-			services:   services,
-			anchorDate: *anchorDate,
-			maxMonths:  resolvedMaxMonths,
-			members:    map[string]int64{},
-			accounts:   map[string]int64{},
-			cats:       map[string]int64{},
-			tags:       map[string]int64{},
-		}
-		if err := builder.seed(ctx); err != nil {
-			return err
-		}
-
-		summary = builder.summary
-		return nil
-	})
-	if err != nil {
+	builder := seedBuilder{
+		anchorDate: *anchorDate,
+		maxMonths:  resolvedMaxMonths,
+		members:    map[string]int64{},
+		accounts:   map[string]int64{},
+		cats:       map[string]int64{},
+		tags:       map[string]int64{},
+	}
+	if err := s.deps.Atomic(ctx, func(ctx context.Context, services Services) error {
+		builder.services = services
+		return builder.seed(ctx)
+	}); err != nil {
 		return Summary{}, err
 	}
+	if s.deps.Banks != nil {
+		if err := builder.seedBanks(ctx, *s.deps.Banks, s.deps.Clock); err != nil {
+			return Summary{}, err
+		}
+	}
 
-	return summary, nil
+	return builder.summary, nil
 }
 
 // ValidateAnchorDate reports whether anchorDate can produce valid demo dates.

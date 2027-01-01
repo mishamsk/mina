@@ -35,6 +35,7 @@ import {
   publishRecurringDefinitionMutation,
   refreshTransactionLists,
 } from "@/features/ledger";
+import { refreshReview } from "@/features/match-links";
 import {
   captureOverlayOpener,
   type OverlayOpener,
@@ -42,6 +43,7 @@ import {
   useWidgetShortcutGroup,
 } from "@/features/overlay-focus";
 import { refreshOverview } from "@/features/overview";
+import { refreshProviderStatus } from "@/features/provider-status";
 import { useRovingRows } from "@/hooks/use-roving-rows";
 import { cn } from "@/lib/utils";
 import {
@@ -167,6 +169,8 @@ export const refreshAfterRecurringDefinitionConfirmation = async () => {
     refreshFeaturedBalances(),
     refreshOverview(),
     refreshManagementLists(),
+    refreshProviderStatus(),
+    refreshReview(),
   ]);
 };
 

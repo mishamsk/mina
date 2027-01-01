@@ -79,11 +79,21 @@ interface CreditLimitDraft {
   readonly effectiveDate: string;
 }
 
+/** What a caller already knows about the account it asks a person to create. */
+export interface NewAccountDefaults {
+  readonly currency: string | undefined;
+  readonly fqn: string;
+}
+
 interface AccountsSidePanelProps {
   readonly account: Account | undefined;
   readonly currencies: readonly string[];
+  /** Fills the create form. */
+  readonly defaults?: NewAccountDefaults;
   readonly mode: "create" | "edit";
   readonly onClose: () => void;
+  /** Receives the new account before the panel closes. */
+  readonly onCreated?: (account: Account) => void;
   readonly onNotice: (message: string) => void;
   readonly open: boolean;
   /** The control the panel opened from. */
@@ -100,14 +110,14 @@ const hasMatchingDatalistOption = (input: HTMLInputElement): boolean => {
     option.value.toLocaleLowerCase().includes(query),
   );
 };
-const blankForm = (): AccountFormState => ({
+const newAccountForm = (defaults?: NewAccountDefaults): AccountFormState => ({
   accountType: "owned",
-  currency: "USD",
+  currency: defaults?.currency ?? "USD",
   currencyMode: "single",
   displayLabel: "",
   externalId: "",
   externalSystem: "",
-  fqn: "",
+  fqn: defaults?.fqn ?? "",
   isFeatured: false,
   isHidden: false,
 });
@@ -126,7 +136,7 @@ const formFromAccount = (account: Account | undefined): AccountFormState =>
         isFeatured: account.is_featured,
         isHidden: account.is_hidden,
       }
-    : blankForm();
+    : newAccountForm();
 
 const fieldErrorsFromAPI = (message: string): AccountFormErrors => {
   const lower = message.toLowerCase();
@@ -337,8 +347,10 @@ const CreditLimitRows = ({
 const AccountsSidePanelContent = ({
   account,
   currencies,
+  defaults,
   mode,
   onClose,
+  onCreated,
   onNotice,
   opener,
 }: Omit<AccountsSidePanelProps, "open">) => {
@@ -354,7 +366,7 @@ const AccountsSidePanelContent = ({
   const datalistPointerTargetRef = useRef<HTMLInputElement | null>(null);
   const historyErrorRef = useRef<HTMLParagraphElement | null>(null);
   const [form, setForm] = useState<AccountFormState>(() =>
-    mode === "create" ? blankForm() : formFromAccount(account),
+    mode === "create" ? newAccountForm(defaults) : formFromAccount(account),
   );
   const [fieldErrors, setFieldErrors] = useState<AccountFormErrors>({});
   const [saving, setSaving] = useState(false);
@@ -728,6 +740,9 @@ const AccountsSidePanelContent = ({
       });
       if (!panelSessionActiveRef.current) {
         return;
+      }
+      if (mode === "create") {
+        onCreated?.(result.data);
       }
       onNotice(mode === "create" ? "Account created." : "Account updated.");
       onClose();
@@ -1410,8 +1425,10 @@ export const AccountsSidePanel = (props: AccountsSidePanelProps) => {
       key={`${props.mode}:${props.account?.account_id ?? "new"}`}
       account={props.account}
       currencies={props.currencies}
+      defaults={props.defaults}
       mode={props.mode}
       onClose={props.onClose}
+      onCreated={props.onCreated}
       onNotice={props.onNotice}
       opener={props.opener}
     />

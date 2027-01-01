@@ -78,7 +78,7 @@ var widgetKinds = map[string]*widgetKind{
 	"transactions": {
 		forms: map[string]*widgetKind{
 			"full": {
-				decode: decodePagedTransactionsConfig, takes: tableFields, label: "a full transactions browser",
+				decode: decodeFullTransactionsConfig, takes: tableFields, label: "a full transactions browser",
 				editor: true, binds: transactionBindings,
 			},
 			"browse": {
@@ -111,6 +111,7 @@ var widgetKinds = map[string]*widgetKind{
 	},
 	"balances":    {decode: decodeEmptyConfig, takes: headingFields},
 	"markdown":    {decode: decodeMarkdownConfig, takes: groupedFields},
+	"match_links": {decode: decodeEmptyConfig, takes: headingFields},
 	"month_pulse": {decode: decodeEmptyConfig, takes: headingFields},
 	"sql":         {decode: decodeSQLConfig, takes: groupedFields},
 	"stat":        {decode: decodeStatConfig, takes: groupedFields},
@@ -463,6 +464,15 @@ func (o object) flagsAndSearch(flags ...string) error {
 	}
 	_, err := o.text("q", false)
 	return err
+}
+
+// decodeFullTransactionsConfig adds category suggestions, which only a browser that can apply them takes.
+func decodeFullTransactionsConfig(config object, at surroundings) (widgetConfig, error) {
+	if _, err := config.boolean("suggest_categories"); err != nil {
+		return nil, err
+	}
+	delete(config.values, "suggest_categories")
+	return decodePagedTransactionsConfig(config, at)
 }
 
 func decodePagedTransactionsConfig(config object, at surroundings) (widgetConfig, error) {

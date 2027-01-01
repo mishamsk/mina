@@ -11,7 +11,7 @@ func (s *strictServer) ListMatchLinks(ctx context.Context, request openapi.ListM
 	params := request.Params
 	listed, err := s.deps.MatchLinks.List(ctx, matchlinks.ListOptions{
 		State: (*matchlinks.State)(params.State), Kind: (*matchlinks.Kind)(params.Kind), AccountID: params.AccountId,
-		Limit: params.Limit, Offset: offsetParam(params.Offset),
+		TransactionID: params.TransactionId, Limit: params.Limit, Offset: offsetParam(params.Offset),
 	})
 	if err != nil {
 		return nil, err

@@ -128,6 +128,7 @@ export interface TransactionPageParams {
   readonly page?: { readonly id: string; readonly inputs: string[] };
   readonly sort: TransactionSort;
   readonly sortDirection: TransactionSortDirection;
+  readonly suggestCategories?: boolean;
 }
 
 export interface AccountRecordsPageParams {
@@ -480,6 +481,7 @@ export const fetchTransactionPage = (params: TransactionPageParams) =>
       ...transactionFilterQuery(params.filters),
       sort: params.sort,
       sort_dir: params.sortDirection,
+      ...(params.suggestCategories ? { suggest_categories: true } : {}),
     },
   });
 
@@ -1270,9 +1272,11 @@ export const replaceTransactionAccount = (
   transactionIds: readonly number[],
   sourceAccountId: number,
   replacementAccountId: number,
+  categoryId?: number,
 ) =>
   bulkReplaceTransactionAccount({
     body: {
+      category_id: categoryId,
       replacement_account_id: replacementAccountId,
       source_account_id: sourceAccountId,
       transaction_ids: [...transactionIds],

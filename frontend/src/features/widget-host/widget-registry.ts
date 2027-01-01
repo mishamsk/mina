@@ -17,6 +17,7 @@ import {
   MarkdownWidget,
 } from "@/features/layout-widgets";
 import { listParamNames, TransactionsWidget } from "@/features/ledger";
+import { matchLinksParamNames, MatchLinksWidget } from "@/features/match-links";
 import { MemberListWidget } from "@/features/members";
 import { BalancesWidget, MonthPulseWidget } from "@/features/overview";
 import { StatWidget } from "@/features/page-figures";
@@ -77,6 +78,10 @@ export const widgetRegistry: WidgetRegistry = {
   group: { render: GroupWidget },
   input: { render: InputControlWidget },
   markdown: { render: MarkdownWidget },
+  match_links: {
+    render: MatchLinksWidget,
+    address: () => ({ params: matchLinksParamNames }),
+  },
   month_pulse: { render: MonthPulseWidget },
   member_list: { render: MemberListWidget, address: list(referenceParamNames) },
   period_control: { render: PeriodControlWidget },

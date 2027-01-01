@@ -92,7 +92,7 @@ func TestPlaidSuggestsWhereTheLatestReconciledLineWent(t *testing.T) {
 
 	suggestion := func(account httpclient.Account, basis string) *httpclient.TransactionCategorySuggestion {
 		transaction, _ := household.line(basis)
-		return &httpclient.TransactionCategorySuggestion{AccountId: account.AccountId, CategoryId: household.food.CategoryId, TransactionId: transaction.TransactionId}
+		return &httpclient.TransactionCategorySuggestion{AccountId: account.AccountId, CategoryId: household.food.CategoryId, TransactionId: transaction.TransactionId, InitiatedDate: transaction.InitiatedDate}
 	}
 	want := map[string]*httpclient.TransactionCategorySuggestion{
 		"first": nil, "latest": nil, "not-reconciled": nil, "without-merchant": nil, "mall": nil, "mall-split": nil,
@@ -118,7 +118,7 @@ func TestPlaidReplacesSuspenseByTheOtherSideOfATransfer(t *testing.T) {
 		{ID: "pending", AccountID: bankChecking, Amount: "200", Date: "2026-08-12", Name: "Transfer", Pending: true},
 	}})
 	household.categorize("posted", httpclient.Unreconciled, "",
-		side{account: household.grocer, category: &household.food, amount: "30"}, side{account: household.systemAccount("system:suspense"), amount: "70"},
+		side{account: household.grocer, category: &household.food, amount: "30"}, side{account: household.accountNamed("system:suspense"), amount: "70"},
 	)
 	household.replaceSuspense(http.StatusOK, savings, &household.food, "posted", "pending")
 	household.restart(database)
@@ -135,7 +135,7 @@ func TestPlaidReplacesSuspenseByACounterparty(t *testing.T) {
 		bankLine("plain", bankChecking, "10", "2026-08-01"), bankLine("split", bankChecking, "20", "2026-08-02"), out, bankLine("in", bankCard, "-200", "2026-08-10"),
 	}})
 	household.categorize("split", httpclient.Unreconciled, "",
-		side{account: household.grocer, category: &household.food, amount: "5"}, side{account: household.systemAccount("system:suspense"), amount: "15"},
+		side{account: household.grocer, category: &household.food, amount: "5"}, side{account: household.accountNamed("system:suspense"), amount: "15"},
 	)
 	household.requireMerged(household.linkOf("out"))
 	out.Amount = "210"
@@ -154,6 +154,9 @@ func TestPlaidReplacesSuspenseByACounterparty(t *testing.T) {
 		}
 	}
 	household.requireBooks(before...)
+	household.requireSuspenseReplacements(false, "out")
+	household.requireSuspenseReplacements(false, "plain", "out")
+	household.requireSuspenseReplacements(true, "plain", "split")
 
 	household.replaceSuspense(http.StatusOK, household.Scenario().Account("expense:Market"), &household.food, "plain", "split", "out")
 	household.requireBooks(
@@ -282,7 +285,7 @@ func (h *plaidHousehold) suggestions() map[string]*httpclient.TransactionCategor
 
 func (h *plaidHousehold) replaceSuspense(wantStatus int, account httpclient.Account, category *httpclient.Category, ids ...string) *httpclient.BulkReplaceTransactionAccountResponse {
 	h.t.Helper()
-	request := httpclient.BulkReplaceTransactionAccountRequest{SourceAccountId: h.systemAccount("system:suspense").AccountId, ReplacementAccountId: account.AccountId}
+	request := httpclient.BulkReplaceTransactionAccountRequest{SourceAccountId: h.accountNamed("system:suspense").AccountId, ReplacementAccountId: account.AccountId}
 	if category != nil {
 		request.CategoryId = &category.CategoryId
 	}
@@ -296,6 +299,41 @@ func (h *plaidHousehold) replaceSuspense(wantStatus int, account httpclient.Acco
 	return response
 }
 
+// requireSuspenseReplacements requires that account search offers system:suspense to replace on the transactions of the bank
+// lines, with a flow account in its place, and compares whether it also offers an owned one.
+func (h *plaidHousehold) requireSuspenseReplacements(wantOwned bool, ids ...string) {
+	h.t.Helper()
+	transactionIDs := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		transaction, _ := h.line(id)
+		transactionIDs = append(transactionIDs, transaction.TransactionId)
+	}
+	search := func(params httpclient.SearchAccountsParams) []string {
+		h.t.Helper()
+		params.TransactionIds, params.Limit = &transactionIDs, 100
+		response, err := h.REST().SearchAccountsWithResponse(context.Background(), &params)
+		requireClientResponse(h.t, "search accounts", err, response.StatusCode(), http.StatusOK, response.Body)
+		found := []string{}
+		for _, item := range response.JSON200.Items {
+			found = append(found, item.Fqn)
+		}
+		return found
+	}
+	if sources := search(httpclient.SearchAccountsParams{Context: httpclient.SearchAccountsParamsContextBulkSource}); !slices.Contains(sources, "system:suspense") {
+		h.t.Fatalf("accounts to replace on %v = %v, want system:suspense among them", ids, sources)
+	}
+	source := h.accountNamed("system:suspense").AccountId
+	replacements := search(httpclient.SearchAccountsParams{Context: httpclient.SearchAccountsParamsContextBulkReplacement, SourceAccountId: &source})
+	for fqn, want := range map[string]bool{h.grocer.Fqn: true, h.card.Fqn: wantOwned} {
+		if slices.Contains(replacements, fqn) != want {
+			h.t.Fatalf("accounts in place of system:suspense on %v = %v, want %s among them: %t", ids, replacements, fqn, want)
+		}
+	}
+	if slices.ContainsFunc(replacements, func(fqn string) bool { return strings.HasPrefix(fqn, "system") }) {
+		h.t.Fatalf("accounts in place of system:suspense = %v, want no system account", replacements)
+	}
+}
+
 func (h *plaidHousehold) reconcileLine(ids ...string) {
 	h.t.Helper()
 	records := make([]int64, 0, len(ids))
@@ -306,7 +344,7 @@ func (h *plaidHousehold) reconcileLine(ids ...string) {
 	h.reconcile(records...)
 }
 
-func (h *plaidHousehold) systemAccount(fqn string) httpclient.Account {
+func (h *plaidHousehold) accountNamed(fqn string) httpclient.Account {
 	h.t.Helper()
 	response, err := h.REST().ListAccountsWithResponse(context.Background(), nil)
 	requireClientResponse(h.t, "list accounts", err, response.StatusCode(), http.StatusOK, response.Body)

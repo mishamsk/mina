@@ -52,6 +52,9 @@ export const recordRoles = [
   "balance",
 ] as const satisfies readonly RecordRole[];
 
+/** Whether an active bank line of the transaction still waits for a person's check. */
+export const bankLineStates = ["unreconciled", "reconciled"] as const;
+
 export const transactionFilterDecimalPattern = /^(?:\d{1,10})(?:\.\d{1,8})?$/;
 
 export type TransactionFilterAmountOperator =
@@ -109,7 +112,8 @@ export type TransactionFilterMembershipField =
   | "class"
   | "lifecycle"
   | "settlement"
-  | "shape";
+  | "shape"
+  | "bank_line";
 
 export type TransactionFilterMembershipMode = "any" | "all" | "none";
 
@@ -226,6 +230,7 @@ const membershipFields = new Set<TransactionFilterMembershipField>([
   "lifecycle",
   "settlement",
   "shape",
+  "bank_line",
 ]);
 
 const entityMembershipFields = new Set<TransactionFilterMembershipField>([
@@ -251,6 +256,7 @@ const multiValueMembershipFields = new Set<TransactionFilterMembershipField>([
   "currency",
   "role",
   "shape",
+  "bank_line",
 ]);
 
 const membershipAllowedValues = new Map<
@@ -262,6 +268,7 @@ const membershipAllowedValues = new Map<
   ["role", recordRoles],
   ["settlement", transactionSettlements],
   ["shape", transactionShapes],
+  ["bank_line", bankLineStates],
 ]);
 
 const normalizedMembershipValues = (

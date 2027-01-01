@@ -13,7 +13,7 @@ import (
 	"github.com/mishamsk/mina/internal/httpclient"
 )
 
-var pageRoleNames = []string{"overview", "transactions", "recurring", "accounts", "categories", "tags", "members", "templates", "account", "account_group", "category", "category_group", "tag", "tag_group", "member"}
+var pageRoleNames = []string{"overview", "transactions", "review", "recurring", "accounts", "categories", "tags", "members", "templates", "account", "account_group", "category", "category_group", "tag", "tag_group", "member"}
 
 func readPageRoles(t *testing.T, client *apptest.Client) httpclient.PageRolesSetting {
 	t.Helper()

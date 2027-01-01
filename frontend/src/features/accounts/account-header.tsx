@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { formatLocalCivilDate } from "@/utils/date";
 
 import { AccountTypeBadge } from "./account-type-badge";
+import { BankFeed } from "./bank-feed";
 import { CreditLimitIndicator } from "./credit-limit-indicator";
 
 interface AccountHeaderProps {
@@ -225,6 +226,8 @@ export const AccountHeader = ({
               </p>
             )}
           </div>
+
+          <BankFeed accountId={account.account_id} />
 
           {latestCreditLimit && accountCurrency ? (
             <div className="border-2 border-[var(--border-ink)] bg-[var(--band)] p-1 sm:p-3">

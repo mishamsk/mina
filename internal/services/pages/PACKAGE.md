@@ -50,11 +50,11 @@
 | `controls`, `period_control` | Heading and `area` | None |
 | `divider` | None | None |
 | `flow_report` | Heading and `reads` | None or follow the page's Category or Tag |
-| `balances`, `group`, `input`, `month_pulse` | Heading | None |
+| `balances`, `group`, `input`, `match_links`, `month_pulse` | Heading | None |
 | `markdown`, `sql`, `stat` | Heading and `group` | None |
 
 - Account summaries and registers require `config.read_only` true unless they follow the page.
-- A management list with `config.read_only` omitted or false and a full browser are the editors. Both preview styles take an optional filter.
+- A management list with `config.read_only` omitted or false and a full browser are the editors. Only a full browser takes `suggest_categories`. Both preview styles take an optional filter.
 - Reports with `reads.period` omit the three window fields. Only unbound reports take selectors and `filter`, the ID of a filter variable. A report following a Category leaf needs the Accounts breakdown. For a Category group it names children by group and child path.
 
 ## Boundaries

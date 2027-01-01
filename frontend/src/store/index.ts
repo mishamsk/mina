@@ -78,6 +78,7 @@ export {
   usePreferencesStore,
   usePreferencesView,
 } from "./preferences";
+export { setProviderStatus, useProviderStatusStore } from "./provider-status";
 export {
   closeRecurringDefinitionEditor,
   openEditRecurringDefinitionEditor,

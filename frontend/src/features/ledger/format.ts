@@ -18,6 +18,8 @@ import {
   timestampDateValue,
 } from "@/utils/date";
 
+import { bankLineName } from "./bank-line";
+
 export interface LookupMaps {
   readonly accountsById: ReadonlyMap<number, Account>;
   readonly categoriesById: ReadonlyMap<number, Category>;
@@ -286,17 +288,21 @@ const compareNumbers = (left: number, right: number): number => left - right;
 const compareTagsByName = (left: Tag, right: Tag): number =>
   left.name.localeCompare(right.name) || left.fqn.localeCompare(right.fqn);
 
+/** The second line of a summary line: the memo or, without one, what the bank calls the line. */
 export const lineMemo = (transaction: Transaction): string | undefined => {
   const memos = transaction.records
     .map((record) => record.memo?.trim())
     .filter((memo): memo is string => Boolean(memo));
-  if (memos.length === 0) {
+  if (memos.length > 0 && transaction.transaction_class === "mixed") {
     return undefined;
   }
-  if (transaction.transaction_class === "mixed") {
-    return undefined;
-  }
-  const memo = uniformValue(memos);
+  const memo = uniformValue(
+    memos.length > 0
+      ? memos
+      : transaction.records
+          .map(bankLineName)
+          .filter((name): name is string => Boolean(name)),
+  );
   return memo === "mixed" ? undefined : memo;
 };
 

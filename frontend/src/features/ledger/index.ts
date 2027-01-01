@@ -1,5 +1,6 @@
 export { AccountDisplayLabel } from "./account-display-label";
 export { AmountText, ApproximateUsdAmount, MixedAmounts } from "./amount-text";
+export { bankLineName, bankLines } from "./bank-line";
 export { ClassBadge } from "./class-badge";
 export {
   EntityMultiPicker,
@@ -93,6 +94,7 @@ export {
   writeTransactionFiltersToSearchParams,
 } from "./transaction-page-position";
 export { TransactionSearchInput } from "./transaction-search-input";
+export { TransactionSummaryLine } from "./transaction-summary-line";
 export { TransactionsWidget } from "./transactions-widget";
 export { useEntityFilterRequestGuard } from "./use-entity-filter-request-guard";
 export { useResolvedEntityOptions } from "./use-resolved-entity-options";

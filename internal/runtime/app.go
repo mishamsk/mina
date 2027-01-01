@@ -370,10 +370,18 @@ func newAppServices(
 		return appServices{}, err
 	}
 	services.Settings = settingsService
-	// Appconfig keys a provider's settings group by the provider's id.
 	services.MatchLinks = matchlinks.NewService(matchLinkBooks(appDB, services), matchLinkBatches(appDB, cfg, opts, services), opts.clock())
+	var provider bankfeeds.Provider
+	var demoBanks *plaid.Demo
+	if opts.Demo {
+		demoBanks = plaid.NewDemo(opts.clock())
+		provider = demoBanks
+	} else {
+		provider = plaidProvider(cfg, opts)
+	}
 	services.BankFeeds = bankfeeds.NewService(bankfeeds.Options{
-		Provider:   plaidProvider(cfg, opts),
+		Provider: provider,
+		// Appconfig keys a provider's settings group by the provider's id.
 		Settings:   settingsService.GroupFields(plaid.Configuration.ProviderID),
 		Repository: store.NewBankFeedStore(appDB),
 		Accounts:   services.Accounts,
@@ -384,7 +392,7 @@ func newAppServices(
 		OneShot:    opts.ExecutionProfile == ExecutionProfileOneShot,
 	})
 	services.Operations = operationruns.NewService(operationsConfig(cfg, services.BankFeeds), operationRepo, opts.clock())
-	services.Demo = newDemoService(appDB, cfg, opts, services)
+	services.Demo = newDemoService(appDB, cfg, opts, services, demoBanks)
 	services.Authentication = authenticationService
 
 	return services, nil
@@ -652,9 +660,6 @@ func inflationProvider(cfg appconfig.Config, opts Options) inflationloading.Prov
 }
 
 func plaidProvider(cfg appconfig.Config, opts Options) *plaid.Provider {
-	if opts.Demo {
-		return plaid.NewDemo()
-	}
 	return plaid.New(plaid.Options{
 		ClientID:      plaid.Key{Variable: appconfig.PlaidClientIDEnvironment, Value: appconfig.PlaidClientIDFromEnvironment()},
 		Secret:        plaid.Key{Variable: appconfig.PlaidSecretEnvironment, Value: appconfig.PlaidSecretFromEnvironment()},
@@ -699,9 +704,18 @@ func demoDependencies(s appServices) demo.Services {
 	}
 }
 
-func newDemoService(appDB *store.AppDB, cfg appconfig.Config, opts Options, mainServices appServices) *demo.Service {
+// newDemoService takes the made-up banks of a process started in demo, and nil in any other.
+func newDemoService(appDB *store.AppDB, cfg appconfig.Config, opts Options, mainServices appServices, demoBanks *plaid.Demo) *demo.Service {
+	var banks *demo.Banks
+	if demoBanks != nil {
+		banks = &demo.Banks{
+			Provider: demoBanks, Load: demoBankLoad(mainServices), Feeds: mainServices.BankFeeds, MatchLinks: mainServices.MatchLinks,
+			Accounts: mainServices.Accounts, Transactions: mainServices.Transactions,
+		}
+	}
 	return demo.NewService(demo.Dependencies{
 		Clock: opts.clock(),
+		Banks: banks,
 		Atomic: func(ctx context.Context, fn func(context.Context, demo.Services) error) error {
 			return lease.Combine(ctx, []lease.Func{
 				mainServices.Leases.references.WithExclusiveLease,
@@ -723,6 +737,24 @@ func newDemoService(appDB *store.AppDB, cfg appconfig.Config, opts Options, main
 			})
 		},
 	})
+}
+
+// demoBankLoad runs a load as a recorded run, as the background runner does for a load that somebody may start.
+func demoBankLoad(services appServices) func(context.Context) error {
+	return func(ctx context.Context) error {
+		run, err := services.Operations.RecordRunStart(ctx, operationruns.PlaidTransactionLoadingOperationID, operationruns.RunTriggerStartup)
+		if err != nil {
+			return err
+		}
+		if err := services.BankFeeds.Load(ctx, false, func(detail bankfeeds.LoadDetail) {
+			services.Operations.RecordPlaidTransactionLoadingDetail(run.ID, detail)
+		}); err != nil {
+			return err
+		}
+		_, err = services.Operations.RecordRunSuccess(ctx, run)
+
+		return err
+	}
 }
 
 func bankFeedBatches(appDB *store.AppDB, cfg appconfig.Config, opts Options, mainServices appServices) bankfeeds.Atomically {

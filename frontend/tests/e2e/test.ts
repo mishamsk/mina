@@ -13,6 +13,7 @@ type Fixtures = {
 
 type Options = {
   readonly backendAuthentication: boolean;
+  readonly backendDemo: boolean;
 };
 
 const requireAuthenticationCredentials = (
@@ -26,10 +27,12 @@ const requireAuthenticationCredentials = (
 
 const test = base.extend<Fixtures & Options>({
   backendAuthentication: [false, { option: true }],
+  backendDemo: [false, { option: true }],
   _backend: [
-    async ({ backendAuthentication }, provide) => {
+    async ({ backendAuthentication, backendDemo }, provide) => {
       const backend = await createTestBackend({
         authentication: backendAuthentication,
+        demo: backendDemo,
       });
       await provide(backend);
       await backend.cleanup();

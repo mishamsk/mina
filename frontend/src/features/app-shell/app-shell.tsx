@@ -65,12 +65,18 @@ import {
   useKnownEntities,
   useLedgerLookupsResource,
 } from "@/features/ledger";
+import { useReviewCount } from "@/features/match-links";
 import {
   captureOverlayOpener,
   type OverlayOpener,
   restoreOverlayOpener,
 } from "@/features/overlay-focus";
 import { refreshPageNotices } from "@/features/page-definitions";
+import {
+  providerNeedsAttention,
+  refreshProviderStatus,
+  useProviderStatus,
+} from "@/features/provider-status";
 import {
   DefinitionEditorPanel,
   refreshAfterRecurringDefinitionMutation,
@@ -140,17 +146,16 @@ type PixelIcon = ComponentType<SVGProps<SVGSVGElement>>;
 interface NavItem {
   readonly accountPath?: string;
   readonly active?: boolean;
+  /** Marks the entry, and says why. */
+  readonly attention?: string;
   readonly customTitle?: boolean;
   readonly pathLabel?: PathLabel;
   readonly icon: PixelIcon;
   readonly label: string;
   readonly to: To;
+  /** How much waits there; nothing shows at zero. */
+  readonly waiting?: number;
 }
-
-const utilityNavItems: readonly NavItem[] = [
-  { icon: Chart, label: "Status", to: "/status" },
-  { icon: SettingsCog2, label: "Settings", to: "/settings" },
-];
 
 const createEntryTypes: Readonly<Record<string, TransactionEntryType>> = {
   exchange: "exchange",
@@ -187,12 +192,18 @@ const SidebarLink = ({
   readonly onNavigate?: () => void;
 }) => {
   const Anchor = item.active === undefined ? NavLink : Link;
+  const waiting = item.waiting ? `${item.waiting} waiting` : undefined;
+  const markClassName = cn(
+    "text-foreground grid h-5 min-w-5 shrink-0 place-items-center border border-[var(--border-ink)] bg-[var(--color-class-adjustment-bright)]",
+    collapsed ? "absolute -top-1 -right-1" : "ml-auto",
+  );
   const navLink = (
     <Anchor
       aria-current={item.active ? "page" : undefined}
       className={cn(
         navLinkClass({ collapsed }),
         item.pathLabel && !collapsed && "h-auto min-h-9",
+        (item.attention || waiting) && "relative",
       )}
       to={item.to}
       onClick={(event) => {
@@ -220,14 +231,31 @@ const SidebarLink = ({
           {item.label}
         </span>
       )}
+      {item.attention ? (
+        <span className={markClassName}>
+          <WarningDiamond className="size-4" aria-hidden="true" />
+          <span className="sr-only">{item.attention}</span>
+        </span>
+      ) : null}
+      {waiting ? (
+        <span className={cn(markClassName, "px-1 font-mono text-xs")}>
+          <span>
+            {item.waiting}
+            <span className="sr-only"> waiting</span>
+          </span>
+        </span>
+      ) : null}
     </Anchor>
   );
+  const detail = item.attention ?? waiting ?? item.accountPath;
 
-  return collapsed || (item.customTitle && !item.pathLabel) ? (
+  return collapsed ||
+    item.attention ||
+    (item.customTitle && !item.pathLabel) ? (
     <Tooltip
       label={
-        item.accountPath && item.accountPath !== item.label
-          ? `${item.label} · ${item.accountPath}`
+        detail && detail !== item.label
+          ? `${item.label} · ${detail}`
           : item.label
       }
       asChild
@@ -327,6 +355,7 @@ const HouseholdNavigation = ({
   const search = useLastTransactionsPageSearch();
   const location = useLocation();
   const answerEntity = useContext(DestinationEntitiesContext);
+  const reviewCount = useReviewCount();
   if (!data && !collapsed)
     return (
       <ErrorState
@@ -407,6 +436,7 @@ const HouseholdNavigation = ({
                 customTitle: link.customTitle,
                 pathLabel: link.pathLabel,
                 to: link.to,
+                waiting: link.role === "review" ? reviewCount : undefined,
               }}
             />
           );
@@ -418,6 +448,37 @@ const HouseholdNavigation = ({
     </>
   );
 };
+const UtilityNavigation = ({
+  collapsed,
+  onNavigate,
+}: {
+  readonly collapsed: boolean;
+  readonly onNavigate?: () => void;
+}) => {
+  const needsAttention = providerNeedsAttention(useProviderStatus());
+  return (
+    <nav className="flex flex-col gap-1">
+      <SidebarLink
+        collapsed={collapsed}
+        item={{ icon: Chart, label: "Status", to: "/status" }}
+        onNavigate={onNavigate}
+      />
+      <SidebarLink
+        collapsed={collapsed}
+        item={{
+          attention: needsAttention
+            ? "A bank connection needs attention"
+            : undefined,
+          icon: SettingsCog2,
+          label: "Settings",
+          to: "/settings",
+        }}
+        onNavigate={onNavigate}
+      />
+    </nav>
+  );
+};
+
 const NavigationSections = ({
   collapsed,
   logoutButtonRef,
@@ -454,16 +515,7 @@ const NavigationSections = ({
       )}
     >
       <Separator className="col-span-full" />
-      <nav className="flex flex-col gap-1">
-        {utilityNavItems.map((item) => (
-          <SidebarLink
-            key={item.label}
-            item={item}
-            collapsed={collapsed}
-            onNavigate={onNavigate}
-          />
-        ))}
-      </nav>
+      <UtilityNavigation collapsed={collapsed} onNavigate={onNavigate} />
       {showLogout ? (
         <LogoutButton
           buttonRef={logoutButtonRef}
@@ -1436,6 +1488,9 @@ const ShellFrame = () => {
 export const AppShell = () => {
   const { data } = useShell();
   const answerEntity = useKnownEntities(destinationEntities(data));
+  useEffect(() => {
+    void refreshProviderStatus();
+  }, []);
   return (
     <DestinationEntitiesContext value={answerEntity}>
       <ShellFrame />

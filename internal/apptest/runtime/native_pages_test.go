@@ -14,7 +14,7 @@ import (
 
 // builtinPageCatalog lists every built-in page in catalog order: sidebar pages, then detail templates.
 var builtinPageCatalog = []string{
-	"overview", "transactions", "recurring", "accounts", "categories", "tags", "members", "templates",
+	"overview", "transactions", "review", "recurring", "accounts", "categories", "tags", "members", "templates",
 	"account", "account_group", "category", "category_group", "tag", "tag_group", "member",
 }
 

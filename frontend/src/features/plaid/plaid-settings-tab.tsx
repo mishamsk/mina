@@ -1,7 +1,38 @@
-import { type ReactNode, type RefObject } from "react";
+import {
+  Close,
+  ExternalLink,
+  Inbox,
+  Play,
+  Plus,
+  Reload,
+} from "pixelarticons/react";
+import { type ReactNode, type RefObject, useState } from "react";
+import { Link } from "react-router";
 
-import { getProvider, type ProviderResponse, type ProviderState } from "@/api";
+import {
+  type ProviderBankAccount,
+  type ProviderConnection,
+  type ProviderResponse,
+  type ProviderState,
+  type SettingField,
+} from "@/api";
+import { ActionButton, ActionFailure } from "@/components/action-button";
+import { ConfirmationDialog } from "@/components/confirmation-dialog";
+import { Toast } from "@/components/toast";
+import { focusWithoutTooltip } from "@/components/tooltip";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { useReviewCount } from "@/features/match-links";
+import {
+  captureOverlayOpener,
+  type OverlayOpener,
+  restoreOverlayOpener,
+} from "@/features/overlay-focus";
+import {
+  refreshProviderStatus,
+  useProviderStatus,
+} from "@/features/provider-status";
+import { startPlaidTransactionLoad } from "@/features/report-loads";
 import {
   SettingsCard,
   SettingsCardHeading,
@@ -9,8 +40,19 @@ import {
   SettingsRead,
   type SettingsReadContentProps,
 } from "@/features/setting-fields";
+import { pageAddress } from "@/models/page-routes";
+import { canLaunchEditor } from "@/store";
+import { formatLocalCivilDate } from "@/utils/date";
 
-const readPlaid = () => getProvider({ path: { provider_id: "plaid" } });
+import { ConnectionBlock } from "./connection-block";
+import {
+  MappingEditor,
+  mappingEditorId,
+  type MappingTarget,
+} from "./mapping-editor";
+import { plaid } from "./provider";
+import { SignIns } from "./sign-ins";
+import { usePlaidActions } from "./use-plaid-actions";
 
 const StatusCard = ({
   children,
@@ -63,39 +105,336 @@ const notices: Record<
     heading: "Provider configuration cannot be read",
     text: "Plaid stays off, and Mina leaves the file as it is.",
   },
-  demo: { heading: "Demo", text: "Plaid is not contacted in demo." },
+  demo: {
+    heading: "Demo",
+    text: "Plaid is not contacted in demo. Mapping works on these made-up connections.",
+  },
   ready: {
     heading: "Plaid is configured",
     text: "Both keys are set in the environment of the Mina process.",
   },
 };
 
-const PlaidContent = ({
-  data: provider,
+/** The host settings in the tab's words: an empty schedule means that nothing loads by itself. */
+const hostSettings = (
+  settings: readonly SettingField[],
+): readonly SettingField[] =>
+  settings.map((field) =>
+    field.setting_key === "plaid.load_schedule_utc" && field.value === ""
+      ? { ...field, value: "Only when asked" }
+      : field,
+  );
+
+interface OpenDialog {
+  /** The connection to disconnect; connecting a bank without one. */
+  readonly connection?: ProviderConnection;
+  readonly opener: OverlayOpener;
+}
+
+const disconnectFailureId = (connection: ProviderConnection) =>
+  `disconnect:${connection.handle}`;
+const connectFailureId = "connect";
+
+const Connections = ({
+  data,
   focusTargetRef,
 }: SettingsReadContentProps<ProviderResponse>) => {
-  if (provider.state === "not_configured") {
-    return <MissingKeys data={provider} focusTargetRef={focusTargetRef} />;
-  }
-  const notice = notices[provider.state];
+  const status = useProviderStatus() ?? data;
+  const actions = usePlaidActions();
+  const reviewCount = useReviewCount();
+  const [dialog, setDialog] = useState<OpenDialog>();
+  const [mappingTarget, setMappingTarget] = useState<MappingTarget>();
+
+  const openDialog = (opener: HTMLElement, connection?: ProviderConnection) =>
+    setDialog({ connection, opener: captureOverlayOpener(opener) });
+  const closeDialog = () => {
+    setDialog(undefined);
+    window.requestAnimationFrame(() => restoreOverlayOpener(dialog?.opener));
+  };
+
+  const signIn = (at: string, connectionHandle?: string) =>
+    actions.run({
+      at,
+      call: async () => {
+        // Opened in the click itself: a browser blocks a tab that opens after a wait.
+        const page = window.open("", "_blank");
+        if (!page)
+          return {
+            failure:
+              "The browser blocked the new tab. Allow Mina to open tabs, then try again.",
+          };
+        const result = await plaid.startSignIn(connectionHandle);
+        if (result.data) {
+          page.opener = null;
+          page.location.replace(result.data.address);
+        } else {
+          page.close();
+        }
+        return result;
+      },
+      failure: "The sign-in could not be started.",
+      notice: () => undefined,
+    });
+  const load = (readFromStart: boolean) =>
+    void actions.run({
+      call: () => startPlaidTransactionLoad(readFromStart),
+      failure: "The load could not be started.",
+      notice: () => "Load started.",
+    });
+  const unmap = (
+    connection: ProviderConnection,
+    bankAccount: ProviderBankAccount,
+    state: "do_not_import" | "undecided",
+    notice: string,
+  ) =>
+    actions.run({
+      at: connection.handle,
+      call: () =>
+        plaid.setMapping({
+          bank_account_handle: bankAccount.handle,
+          connection_handle: connection.handle,
+          state,
+        }),
+      failure: "The mapping could not be changed.",
+      notice: () => notice,
+    });
+
+  const { heading, text } =
+    notices[status.state === "not_configured" ? "ready" : status.state];
+  const unavailable =
+    status.state === "demo" ? "Unavailable in demo" : undefined;
+  const disconnecting = dialog?.connection;
+
   return (
     <div className="grid gap-5">
-      <SettingsCard
-        fields={provider.settings}
-        heading="Host settings"
-        headingRef={focusTargetRef}
+      <div className="grid items-start gap-5 xl:grid-cols-2">
+        <StatusCard heading={heading} headingRef={focusTargetRef}>
+          {status.state === "configuration_unreadable" ? (
+            <p>Reason: {status.reason}.</p>
+          ) : null}
+          <p>{text}</p>
+          {status.state === "configuration_unreadable" ? null : (
+            <>
+              {status.connections.length === 0 ? (
+                <p>No bank is connected yet.</p>
+              ) : null}
+              <div className="flex flex-wrap gap-3">
+                <ActionButton
+                  pending={actions.pending}
+                  unavailable={unavailable}
+                  variant="default"
+                  onClick={openDialog}
+                >
+                  <Plus aria-hidden="true" />
+                  Connect a bank
+                </ActionButton>
+                <ActionButton
+                  pending={actions.pending}
+                  unavailable={unavailable}
+                  onClick={() => load(false)}
+                >
+                  <Play aria-hidden="true" />
+                  Load now
+                </ActionButton>
+                <ActionButton
+                  pending={actions.pending}
+                  unavailable={unavailable}
+                  onClick={() => load(true)}
+                >
+                  Load from the start
+                </ActionButton>
+                <ActionButton
+                  pending={actions.pending}
+                  unavailable={unavailable}
+                  onClick={() =>
+                    void actions.run({
+                      call: plaid.refresh,
+                      failure: "The connections could not be read.",
+                      notice: () => "Health and balances read.",
+                    })
+                  }
+                >
+                  <Reload aria-hidden="true" />
+                  Refresh
+                </ActionButton>
+                <Button asChild variant="outline">
+                  <Link to={pageAddress("review")}>
+                    <Inbox aria-hidden="true" />
+                    {reviewCount > 0
+                      ? `Review · ${reviewCount} waiting`
+                      : "Review"}
+                  </Link>
+                </Button>
+              </div>
+              <ActionFailure message={actions.failureAt()} />
+              {[...actions.signInFailures].map(([signIn, message]) => (
+                <div key={signIn} className="flex items-start gap-3">
+                  <div className="min-w-0 flex-1">
+                    <ActionFailure message={message} />
+                  </div>
+                  <ActionButton
+                    pending={false}
+                    onClick={() => {
+                      actions.dismissSignInFailure(signIn);
+                      // The pressed button goes with its line.
+                      focusTargetRef.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    <Close aria-hidden="true" />
+                    Dismiss
+                  </ActionButton>
+                </div>
+              ))}
+            </>
+          )}
+        </StatusCard>
+        <SettingsCard
+          fields={hostSettings(status.settings)}
+          heading="Host settings"
+        />
+      </div>
+
+      <SignIns actions={actions} status={status} />
+
+      {status.connections.map((connection) => (
+        <ConnectionBlock
+          key={connection.handle}
+          actions={actions}
+          connection={connection}
+          handlers={{
+            onIgnore: (bankAccount, opener) => {
+              const buttons = opener.parentElement;
+              void unmap(
+                connection,
+                bankAccount,
+                "do_not_import",
+                "Marked do not import.",
+              ).then(() =>
+                window.requestAnimationFrame(() => {
+                  // The pressed button is gone, and Map is the one that stays.
+                  if (document.activeElement === document.body)
+                    focusWithoutTooltip(buttons?.querySelector("button"));
+                }),
+              );
+            },
+            onMap: (bankAccount, opener) => {
+              if (!canLaunchEditor(mappingEditorId)) return;
+              setMappingTarget({ bankAccount, connection, opener });
+            },
+            onUnlink: (bankAccount) =>
+              void unmap(
+                connection,
+                bankAccount,
+                "undecided",
+                "Unlinked. Imported transactions stay.",
+              ),
+          }}
+          unavailable={unavailable}
+          onDisconnect={(opener) => openDialog(opener, connection)}
+          onRepair={() => void signIn(connection.handle, connection.handle)}
+        />
+      ))}
+
+      {mappingTarget ? (
+        <MappingEditor
+          key={mappingTarget.bankAccount.handle}
+          status={status}
+          target={mappingTarget}
+          onClose={() => setMappingTarget(undefined)}
+          onSaved={async ({ bank_account: bankAccount, unlinked }) => {
+            await refreshProviderStatus();
+            setMappingTarget(undefined);
+            const firstDay = bankAccount.mapping.first_day;
+            actions.showNotice(
+              [
+                firstDay
+                  ? `Mapped from ${formatLocalCivilDate(firstDay)}.`
+                  : "Mapped.",
+                unlinked ? `${unlinked.name} is unlinked.` : "",
+              ]
+                .join(" ")
+                .trim(),
+            );
+          }}
+        />
+      ) : null}
+
+      <ConfirmationDialog
+        confirmIcon={<ExternalLink aria-hidden="true" />}
+        confirmLabel="Open Plaid"
+        confirmVariant="default"
+        errorMessage={actions.failureAt(connectFailureId)}
+        open={dialog !== undefined && !disconnecting}
+        pending={actions.pending}
+        pendingLabel="Opening"
+        title="Connect a bank"
+        onConfirm={() => {
+          void signIn(connectFailureId).then((started) => {
+            if (started) closeDialog();
+          });
+        }}
+        onOpenChange={closeDialog}
+      >
+        <p>
+          This uses one connection of your Plaid plan, and disconnecting later
+          does not return it.
+        </p>
+        <p>
+          You sign in on Plaid’s page in a new browser tab. Mina never sees your
+          bank password.
+        </p>
+      </ConfirmationDialog>
+      <ConfirmationDialog
+        confirmLabel="Disconnect"
+        errorMessage={
+          disconnecting && actions.failureAt(disconnectFailureId(disconnecting))
+        }
+        open={disconnecting !== undefined}
+        pending={actions.pending}
+        pendingLabel="Disconnecting"
+        title="Disconnect a bank"
+        onConfirm={() => {
+          if (!disconnecting) return;
+          void actions
+            .run({
+              at: disconnectFailureId(disconnecting),
+              call: () => plaid.disconnect(disconnecting.handle),
+              failure: "The bank could not be disconnected.",
+              notice: () => "Disconnected. Imported transactions stay.",
+            })
+            .then((done) => {
+              if (done) closeDialog();
+            });
+        }}
+        onOpenChange={closeDialog}
+      >
+        <p>
+          Mina stops loading from {disconnecting?.bank_name}. Imported
+          transactions stay.
+        </p>
+        <p>
+          This does not return a connection to your Plaid plan. Connecting the
+          bank again uses another one.
+        </p>
+      </ConfirmationDialog>
+      <Toast
+        key={actions.notice?.id ?? "empty"}
+        className="text-[var(--color-money-in)]"
+        message={actions.notice?.message}
+        onDismiss={actions.dismissNotice}
       />
-      <StatusCard heading={notice.heading}>
-        {provider.state === "configuration_unreadable" ? (
-          <p>Reason: {provider.reason}.</p>
-        ) : null}
-        <p>{notice.text}</p>
-      </StatusCard>
     </div>
   );
 };
 
-/** The Plaid tab of Settings. It only reads the provider's status, which never contacts Plaid. */
+const PlaidContent = (props: SettingsReadContentProps<ProviderResponse>) =>
+  props.data.state === "not_configured" ? (
+    <MissingKeys {...props} />
+  ) : (
+    <Connections {...props} />
+  );
+
+/** The Plaid tab of Settings: the connections, what each bank account feeds, and the loads. */
 export const PlaidSettingsTab = ({
   pageTitleRef,
 }: {
@@ -105,7 +444,7 @@ export const PlaidSettingsTab = ({
     Content={PlaidContent}
     failure="Plaid status could not be loaded."
     pageTitleRef={pageTitleRef}
-    read={readPlaid}
+    read={refreshProviderStatus}
     skeleton={
       <div aria-label="Loading Plaid status" aria-busy="true">
         <SettingsCardSkeleton />

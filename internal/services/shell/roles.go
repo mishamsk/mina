@@ -26,6 +26,7 @@ type role struct {
 var roles = []role{
 	{name: "overview", page: "overview"},
 	{name: "transactions", page: "transactions", editor: "transactions"},
+	{name: "review", page: "review"},
 	{name: "recurring", page: "recurring", editor: "recurring_list"},
 	{name: "accounts", page: "accounts", editor: "account_list"},
 	{name: "categories", page: "categories", editor: "category_list"},

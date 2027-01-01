@@ -177,7 +177,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 ## Review
 
 - The review list is the transaction list filtered by [`bank_line:unreconciled and lifecycle:active`](transaction-filter-dsl.md#value-vocabularies); there is no second list operation.
-- On request the transaction list adds a category suggestion to each plain import. It is the counterparty account and category of the active transaction with the latest initiated date that holds a reconciled bank line of the same merchant, or of the same bank description when the new line has no merchant. It is given only when that transaction's other active records are exactly one `flow` record, and it names the transaction it is based on.
+- On request the transaction list adds a category suggestion to each plain import. It is the counterparty account and category of the active transaction with the latest initiated date that holds a reconciled bank line of the same merchant, or of the same bank description when the new line has no merchant. It is given only when that transaction's other active records are exactly one `flow` record, and it names the transaction it is based on and that transaction's day.
 - A suggestion is computed on read, stored nowhere, and never applied without a person or an agent.
 - Accepting a suggestion replaces the suspense record's account with the suggested account and category, then reconciles the bank line.
 - Bulk account replacement accepts `system:suspense` as the account to replace. A `flow` replacement requires a category. An `owned` or `party` replacement takes the bank line's settlement, so every selected transaction must then hold exactly one bank line.
@@ -202,12 +202,13 @@ Every capability is a REST operation with its own CLI and MCP decision; resource
 - Start a sign-in to connect or repair; check a sign-in; accept or decline one that looks like an existing connection.
 - Set a bank account's mapping; read the suggested first day for a Mina account; refresh; disconnect.
 - Loading: status, start with an optional read from the start, and run detail, through the shared operations API.
-- Match links: list by state, kind, or account; find links; link two records by hand; approve; reject; split apart.
+- Match links: list by state, kind, account, or transaction; find links; link two records by hand; approve; reject; split apart.
 - The temporary sign-in address is the one sensitive value an operation returns, to the client that asked. Credentials and the provider's connection ids are never returned, and its account ids only inside a bank line's transaction object.
 - Sign-in, mapping, refresh, and disconnect operations are audited with their metadata only, never their request or response bodies; handles travel in request bodies, never in addresses.
 
 ## Demo Mode
 
-- Demo seeds made-up connections in provider state and their imported lines through these rules; it never reads provider credentials or provider configuration and never contacts a provider.
+- Only a process started in demo seeds made-up connections in provider state and their imported lines. The lines come through these rules from loads whose runs Status lists.
 - Demo lines have no provider transaction object.
+- Demo never reads provider credentials or provider configuration and never contacts a provider.
 - Mapping works in demo. Starting a sign-in, refresh, and loading answer that they are unavailable in demo.

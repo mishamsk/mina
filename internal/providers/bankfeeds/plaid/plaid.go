@@ -66,11 +66,6 @@ type Provider struct {
 
 var _ bankfeeds.Provider = (*Provider)(nil)
 
-// NewDemo creates a provider that has neither keys nor provider configuration and never contacts Plaid.
-func NewDemo() *Provider {
-	return &Provider{state: bankfeeds.StateDemo, reason: "Plaid is not contacted in demo"}
-}
-
 // New creates the provider. Missing keys and unreadable provider configuration become its state, never a failure.
 func New(opts Options) *Provider {
 	provider := &Provider{}

@@ -91,13 +91,13 @@ test("read-only account widgets page independently and share one write-free deta
     await checkingRegister.getByLabel("Rows").click();
     await page.getByRole("option", { exact: true, name: "25" }).click();
     await expect(checkingRegister.getByText("Page 1 of 2")).toBeVisible();
-    await expect(chaseRegister.getByText("Page 1 of 2")).toBeVisible();
+    await expect(chaseRegister.getByText("Page 1 of 3")).toBeVisible();
     const firstText = await firstRow.innerText();
     await checkingRegister.getByRole("button", { name: "Next" }).click();
     await expect(checkingRegister.getByText("Page 2 of 2")).toBeVisible();
     await expect(firstRow).not.toHaveText(firstText, { useInnerText: true });
     await expect(page).toHaveURL(`/pages/${pageId}`);
-    await expect(chaseRegister.getByText("Page 1 of 2")).toBeVisible();
+    await expect(chaseRegister.getByText("Page 1 of 3")).toBeVisible();
 
     const detail = page.getByTestId("transaction-detail-panel");
     await chaseRegister.getByTestId("account-register-row").first().click();

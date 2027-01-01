@@ -51,6 +51,13 @@ export const formatInstantTimestamp = (value: string): string => {
   }).format(date);
 };
 
+/** A moment to the minute, for when something was read or ended. */
+export const formatInstantDateTime = (value: string): string =>
+  new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+
 // Formatting in UTC keeps the date's calendar fields fixed, even on days the local zone skips.
 const civilFormat = (options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat(undefined, { ...options, timeZone: "UTC" });

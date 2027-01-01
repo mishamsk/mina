@@ -7,7 +7,7 @@ import (
 
 // builtinPageIDs lists the built-in pages in catalog order, sidebar pages first, then detail templates.
 var builtinPageIDs = []string{
-	"overview", "transactions", "recurring", "accounts", "categories", "tags", "members", "templates",
+	"overview", "transactions", "review", "recurring", "accounts", "categories", "tags", "members", "templates",
 	"account", "account_group", "category", "category_group", "tag", "tag_group", "member",
 }
 
@@ -49,6 +49,15 @@ var builtinDefinitions = map[string]Definition{
 		Header: header("Ledger", "Read-only transaction lines open full detail on click, Enter, or Space. Edit mode adds quick changes and eligible amount inputs.").
 			with(HeaderAction{Label: "New transaction", Target: ActionTarget{Editor: new("transaction")}}),
 		Widgets: []Widget{headerControls, {ID: "list", Kind: "transactions", ShowHeader: new(false), ShowAdd: new(false), Fill: new(true), Controls: new("controls"), Config: json.RawMessage(`{"form":"full"}`)}},
+	},
+	"review": {
+		ID: "review", Title: "Review", PrimaryWidget: new("lines"),
+		Header: header("Bank import", "Match links join two records that may be one event. Bank lines wait below until you reconcile them."),
+		Widgets: []Widget{
+			{ID: "links", Kind: "match_links", Config: json.RawMessage(`{}`)},
+			{ID: "controls", Kind: controlsKind, ShowHeader: new(false), Config: json.RawMessage(`{}`)},
+			{ID: "lines", Kind: "transactions", Title: new("Bank lines"), ShowAdd: new(false), Controls: new("controls"), Config: json.RawMessage(`{"form":"full","filter":"bank_line:unreconciled and lifecycle:active","suggest_categories":true}`)},
+		},
 	},
 	"recurring": managementList("recurring", "Recurring", "recurring_list", "New definition",
 		header("Ledger", "Manage recurring transaction definitions. Expected transactions appear inline in Transactions.")),

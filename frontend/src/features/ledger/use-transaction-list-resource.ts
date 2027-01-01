@@ -41,6 +41,7 @@ export const transactionListRequest = (
   page: PageNames | undefined,
   range?: InitiatedRange,
   anchorDate?: string,
+  suggestCategories?: boolean,
 ) => {
   if ((scope || range) && filterText !== undefined && !expression) return;
   const preview = "limit" in position;
@@ -70,6 +71,7 @@ export const transactionListRequest = (
     sortDirection: preview
       ? defaultTransactionSortDirection
       : position.sortDirection,
+    suggestCategories,
   };
 };
 

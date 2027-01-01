@@ -26,7 +26,13 @@ const execFileAsync = promisify(execFile);
 const invocationRootEnvironment = "MINA_FRONTEND_E2E_INVOCATION_TEMP_DIRECTORY";
 const templateDatabaseEnvironment = "MINA_FRONTEND_E2E_TEMPLATE_DATABASE";
 
-const demoAnchorDate = "2026-05-31";
+const demoArguments = [
+  "--demo",
+  "--demo-anchor-date",
+  "2026-05-31",
+  "--demo-max-months",
+  "2",
+] as const;
 const healthTimeoutMilliseconds = 30_000;
 const gracefulStopMilliseconds = 5_000;
 const forcedStopMilliseconds = 2_000;
@@ -76,6 +82,8 @@ type TestBackend = {
 
 type TestBackendOptions = {
   readonly authentication?: boolean;
+  /** Runs a demo process on a fresh database instead of an ordinary one on a copy of the demo books. */
+  readonly demo?: boolean;
 };
 
 const testAuthentication = {
@@ -671,11 +679,7 @@ const createE2EInvocation = async (): Promise<() => Promise<void>> => {
         "--port",
         "0",
         "--quiet",
-        "--demo",
-        "--demo-anchor-date",
-        demoAnchorDate,
-        "--demo-max-months",
-        "2",
+        ...demoArguments,
       ],
       backupDirectory,
       database: templateDatabase,
@@ -787,8 +791,10 @@ const createTestBackend = async (
   };
 
   try {
-    await copyFile(templateDatabase, database);
-    await chmod(database, 0o600);
+    if (options.demo !== true) {
+      await copyFile(templateDatabase, database);
+      await chmod(database, 0o600);
+    }
     await mkdir(backupDirectory);
     const configFile = join(testDirectory, "config.toml");
     await writeFile(
@@ -815,6 +821,7 @@ const createTestBackend = async (
         "--port",
         "0",
         "--quiet",
+        ...(options.demo === true ? demoArguments : []),
       ],
       backupDirectory,
       database,
