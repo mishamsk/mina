@@ -50,18 +50,19 @@ func (s *Service) apply(ctx context.Context, books Books, feed Feed, changes Cha
 	}
 
 	var followed, unknown []Line
+	removed := slices.Clone(changes.Removed)
 	for _, line := range changes.Lines {
-		if line.Amount.IsZero() {
-			// It moves no money, as a fee that the bank waived does.
-			continue
-		}
+		movesMoney := !line.Amount.IsZero()
 		_, isKnown := known[line.ID]
 		replaced, replacesKnown := known[line.Replaces]
 		if !isKnown && !replacesKnown {
-			unknown = append(unknown, line)
+			// A fee that the bank waived is a line without money.
+			if movesMoney {
+				unknown = append(unknown, line)
+			}
 			continue
 		}
-		if line.Currency == "" {
+		if movesMoney && line.Currency == "" {
 			result.leaveOut(line, LeftOutNoCurrency)
 			continue
 		}
@@ -72,7 +73,12 @@ func (s *Service) apply(ctx context.Context, books Books, feed Feed, changes Cha
 			delete(known, line.Replaces)
 			known[line.ID] = replaced
 		}
-		followed = append(followed, line)
+		if movesMoney {
+			followed = append(followed, line)
+		} else {
+			// Setting a known line to zero is how the bank says that it never happened.
+			removed = append(removed, line.ID)
+		}
 	}
 	for _, line := range followed {
 		changed, err := follow(ctx, books.Transactions, known[line.ID], line.BankFacts)
@@ -83,7 +89,7 @@ func (s *Service) apply(ctx context.Context, books Books, feed Feed, changes Cha
 			result.Changed++
 		}
 	}
-	for _, id := range changes.Removed {
+	for _, id := range removed {
 		if line, ok := known[id]; ok && line.State == transactions.BankLineInBooks {
 			if err := books.Transactions.DeleteBankLine(ctx, line); err != nil {
 				return err

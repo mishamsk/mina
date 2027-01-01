@@ -1570,11 +1570,11 @@ export type ConnectionLoad = {
      */
     changed: number;
     /**
-     * Bank lines in the books that the bank took back.
+     * Bank lines in the books that the bank took back or changed to zero.
      */
     deleted: number;
     /**
-     * Bank lines that could not be booked. A later read from the start brings one once its cause is gone. A line that moves no money is not named.
+     * Bank lines that could not be booked. A later read from the start brings one once its cause is gone. A new line that moves no money is not named.
      */
     left_out: Array<ConnectionLoadLeftOutLine>;
 };

@@ -8461,10 +8461,10 @@ components:
         deleted:
           type: integer
           minimum: 0
-          description: Bank lines in the books that the bank took back.
+          description: Bank lines in the books that the bank took back or changed to zero.
         left_out:
           type: array
-          description: Bank lines that could not be booked. A later read from the start brings one once its cause is gone. A line that moves no money is not named.
+          description: Bank lines that could not be booked. A later read from the start brings one once its cause is gone. A new line that moves no money is not named.
           items:
             $ref: "#/components/schemas/ConnectionLoadLeftOutLine"
     ConnectionLoadSkipReason:

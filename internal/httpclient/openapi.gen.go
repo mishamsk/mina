@@ -4097,13 +4097,13 @@ type ConnectionLoad struct {
 	// ConnectionHandle Mina's stable name for the connection.
 	ConnectionHandle string `json:"connection_handle"`
 
-	// Deleted Bank lines in the books that the bank took back.
+	// Deleted Bank lines in the books that the bank took back or changed to zero.
 	Deleted int `json:"deleted"`
 
 	// FromStartReason Why the connection was read from the start; null when it was read since the last load, or not at all.
 	FromStartReason *ConnectionLoadFromStartReason `json:"from_start_reason"`
 
-	// LeftOut Bank lines that could not be booked. A later read from the start brings one once its cause is gone. A line that moves no money is not named.
+	// LeftOut Bank lines that could not be booked. A later read from the start brings one once its cause is gone. A new line that moves no money is not named.
 	LeftOut []ConnectionLoadLeftOutLine `json:"left_out"`
 
 	// SkipReason Why nothing of this connection was applied; null when it was loaded.

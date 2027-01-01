@@ -61,7 +61,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - When the bank's data changes while pages are read, the read starts again from the position it began with.
 - A provider that says its history is not ready yet applies nothing for that connection; the next run tries again.
 - A connection that needs repair, is unreachable, or is rate limited is skipped for the run and reported; other connections load.
-- A line that cannot be booked, such as one in a currency its single-currency account does not take, is named in the run and left out; the rest load. A later read from the start brings it once the cause is fixed. A line that moves no money is passed over and not named.
+- A line that cannot be booked, such as one in a currency its single-currency account does not take, is named in the run and left out; the rest load. A later read from the start brings it once the cause is fixed. A new line that moves no money is passed over and not named.
 - Inside one batch the order is: [replacements the bank names](#replacements-the-bank-names), then changes, then deletions, then new lines.
 - A run started while another is going is recorded as skipped.
 - The schedule is host config and empty by default; a manual start works in every app profile, and a one-shot session never starts the schedule.
@@ -102,7 +102,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 
 ## Deletions
 
-- A bank line is deleted only when the provider explicitly reports its id as removed.
+- A bank line is deleted only when the provider explicitly reports its id as removed, or changes its amount to zero.
 - A missing line is not a deleted line: after a read from the start, a known line the bank no longer lists stays untouched.
 - A removal of a line in the books tombstones its transaction and sets the bank-deleted mark, whatever work the transaction carries. The mark is set only then.
 - When the transaction holds another bank line, as an approved transfer does, only the removed record is tombstoned; the suspense rule of [bank changes](#bank-changes) rebalances the transaction and the remaining line returns to `UNRECONCILED`.

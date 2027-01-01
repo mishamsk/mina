@@ -145,6 +145,31 @@ func TestPlaidDeletesWhatTheBankTakesBack(t *testing.T) {
 	household.restart(database)
 }
 
+func TestPlaidDeletesWhatTheBankSetsToZero(t *testing.T) {
+	household := newMatchLinkHousehold(t)
+	line, out, in := groceries(), bankLine("out", bankChecking, "200", "2026-08-10"), bankLine("in", bankCard, "-200", "2026-08-11")
+	pending, posted := pendingAndPosted()
+	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{line, out, in, pending}})
+	household.categorize("groceries", httpclient.Reconciled, "", side{account: household.grocer, category: &household.food, amount: "50"})
+	household.requireMerged(household.linkOf("out"))
+
+	line.Amount, in.Amount, posted.Amount = "0", "0", "0"
+	zero := apptest.PlaidPage{Added: []apptest.PlaidLine{posted}, Modified: []apptest.PlaidLine{line, in}, Removed: []string{"pending"}}
+	household.requireCounts(household.load(zero), 0, 0, 3)
+	left := "2026-08-10: checking:Everyday -200 posted 2026-08-10 #out | system:suspense 200"
+	household.requireBooks(left)
+	household.requireCounts(household.loadHistory(apptest.PlaidPage{Added: []apptest.PlaidLine{line, out, in, posted}}, apptest.PlaidPage{}), 0, 0, 0)
+	household.requireBooks(left)
+
+	line.Amount, in.Amount = "60", "-200"
+	household.requireCounts(household.load(apptest.PlaidPage{Modified: []apptest.PlaidLine{line, in}}), 0, 2, 0)
+	household.requireBooks(
+		"2026-08-02: checking:Everyday -60 posted 2026-08-03 reconciled #groceries | expense:Grocer 60 [Food] reconciled",
+		"2026-08-10: checking:Everyday -200 posted 2026-08-10 #out | card:Travel 200 posted 2026-08-11 #in",
+	)
+	household.requireReopens()
+}
+
 func TestPlaidLeavesALineThatAPersonDeletedOrCancelled(t *testing.T) {
 	household := newPlaidHousehold(t)
 	line := groceries()
