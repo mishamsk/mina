@@ -44,9 +44,6 @@ func (s *Service) apply(ctx context.Context, books Books, feed Feed, changes Cha
 	if err != nil {
 		return err
 	}
-	if err := books.Transactions.ForgetBankLinesWithoutAccount(ctx); err != nil {
-		return err
-	}
 	known, err := knownLines(ctx, books.Transactions, s.provider.ID(), changes)
 	if err != nil {
 		return err
@@ -84,16 +81,17 @@ func (s *Service) apply(ctx context.Context, books Books, feed Feed, changes Cha
 		}
 	}
 	for _, line := range followed {
-		changed, err := follow(ctx, books.Transactions, known[line.ID], line.BankFacts)
-		if err != nil {
+		current := known[line.ID]
+		if !current.InBooks || line.Equal(current.Details.BankFacts) {
+			continue
+		}
+		if err := books.Transactions.FollowBankLine(ctx, current, line.BankFacts); err != nil {
 			return err
 		}
-		if changed {
-			result.Changed++
-		}
+		result.Changed++
 	}
 	for _, id := range removed {
-		if line, ok := known[id]; ok && line.State == transactions.BankLineInBooks {
+		if line, ok := known[id]; ok && line.InBooks {
 			if err := books.Transactions.DeleteBankLine(ctx, line); err != nil {
 				return err
 			}
@@ -174,27 +172,6 @@ func knownLines(ctx context.Context, books BankLines, provider string, changes C
 
 func (c *ConnectionLoad) leaveOut(line Line, reason LeftOutReason) {
 	c.LeftOut = append(c.LeftOut, LeftOutLine{Day: line.Day, Description: line.Description, Amount: line.Amount, Currency: line.Currency, Reason: reason})
-}
-
-// follow tells whether a known line changed.
-func follow(ctx context.Context, books BankLines, line transactions.BankLine, facts transactions.BankFacts) (bool, error) {
-	isRestored := line.State == transactions.BankLineBankDeleted
-	isChanged := !facts.Equal(line.Details.BankFacts)
-	if line.State == transactions.BankLineClosed || !isRestored && !isChanged {
-		return false, nil
-	}
-	if isRestored {
-		if err := books.RestoreBankLine(ctx, line); err != nil {
-			return false, err
-		}
-	}
-	if isChanged {
-		if err := books.FollowBankLine(ctx, line, facts); err != nil {
-			return false, err
-		}
-	}
-
-	return true, nil
 }
 
 // add books a new line of a mapped bank account from its first day on.

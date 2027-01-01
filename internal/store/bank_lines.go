@@ -104,16 +104,9 @@ func (s *TransactionStore) BankLinesByRecord(ctx context.Context, recordIDs []in
 	return byRecord, nil
 }
 
-// isBankDeleted tells, over the aliases details and tx, whether the bank's deletion is why a marked line is out of the books. The bank's
-// deletion of a transaction marks a line at the same moment; one that a person or an approval deleted later has no such line.
-func (s *AppDB) isBankDeleted() string {
-	return `(details.bank_deleted_at IS NOT NULL AND tx.lifecycle_status = CAST('ACTIVE' AS ` + s.accountingName("transaction_lifecycle_status") + `)
-		AND (tx.tombstoned_at IS NULL OR tx.tombstoned_at IN (SELECT bank_deleted_at FROM ` + s.accountingName("import_details") + ` WHERE bank_deleted_at IS NOT NULL)))`
-}
-
 func (s *TransactionStore) bankLines(ctx context.Context, condition string, args []any) (lines []transactions.BankLine, err error) {
-	rows, err := s.db.query().QueryContext(ctx, `SELECT jr.external_id, jr.transaction_id, jr.tombstoned_at IS NULL, CAST(tx.lifecycle_status AS VARCHAR),
-	`+s.db.isBankDeleted()+`,
+	rows, err := s.db.query().QueryContext(ctx, `SELECT COALESCE(jr.external_id, ''), jr.transaction_id,
+	jr.tombstoned_at IS NULL AND tx.lifecycle_status = CAST('ACTIVE' AS `+s.db.accountingName("transaction_lifecycle_status")+`),
 	`+importDetailsColumns+`
 FROM `+s.db.accountingName("import_details")+` details
 JOIN `+s.db.accountingName("journal_record")+` jr ON jr.record_id = details.record_id
@@ -129,24 +122,14 @@ WHERE `+condition, args...)
 	}()
 	for rows.Next() {
 		var line transactions.BankLine
-		var active, bankDeleted bool
-		var lifecycle string
 		var details scannedImportDetails
-		if err := rows.Scan(append([]any{&line.ID, &line.TransactionID, &active, &lifecycle, &bankDeleted}, details.destinations()...)...); err != nil {
+		if err := rows.Scan(append([]any{&line.ID, &line.TransactionID, &line.InBooks}, details.destinations()...)...); err != nil {
 			return nil, fmt.Errorf("scan bank line: %w", err)
 		}
 		if line.Details, err = details.importDetails(); err != nil {
 			return nil, err
 		}
 		line.RecordID = details.recordID.Int64
-		switch {
-		case bankDeleted:
-			line.State = transactions.BankLineBankDeleted
-		case active && lifecycle == enumValue(transactions.LifecycleStatusActive):
-			line.State = transactions.BankLineInBooks
-		default:
-			line.State = transactions.BankLineClosed
-		}
 		lines = append(lines, line)
 	}
 	if err := rows.Err(); err != nil {
@@ -178,39 +161,22 @@ func (s *TransactionStore) SetBankLineID(ctx context.Context, recordID int64, id
 	return s.updateBankLine(ctx, recordID, "journal_record", "external_id = ?", id)
 }
 
-// MarkBankDeleted notes that the bank took the line back.
-func (s *TransactionStore) MarkBankDeleted(ctx context.Context, recordID int64) error {
-	return s.updateBankLine(ctx, recordID, "import_details", "bank_deleted_at = CURRENT_TIMESTAMP")
-}
+// MarkBankDeleted notes that the bank took a line back and frees its id. When the transaction was deleted for it, the lines that the
+// bank took back from it before get the same moment, so that each says on its own row that the bank's deletion is why it is gone.
+func (s *TransactionStore) MarkBankDeleted(ctx context.Context, transactionID int64, recordID int64) error {
+	if err := s.updateBankLine(ctx, recordID, "journal_record", "external_system = NULL, external_id = NULL"); err != nil {
+		return err
+	}
+	if _, err := s.db.query().ExecContext(ctx, `UPDATE `+s.db.accountingName("import_details")+` SET bank_deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+WHERE record_id = ? OR bank_deleted_at IS NOT NULL AND record_id IN (
+	SELECT jr.record_id FROM `+s.db.accountingName("journal_record")+` jr
+	JOIN `+s.db.accountingName("transaction")+` tx ON tx.transaction_id = jr.transaction_id
+	WHERE tx.transaction_id = ? AND tx.tombstoned_at IS NOT NULL
+)`, recordID, transactionID); err != nil {
+		return fmt.Errorf("mark a bank line as deleted by the bank: %w", err)
+	}
 
-// ForgetBankDeleted takes the id and the import details from the lines that the bank took back from a transaction.
-func (s *TransactionStore) ForgetBankDeleted(ctx context.Context, transactionID int64) error {
-	return s.forgetBankLines(ctx, `details.bank_deleted_at IS NOT NULL AND jr.transaction_id = ?`, transactionID)
-}
-
-// ForgetBankDeletedWithoutAccount does the same for the lines that the bank took back from an account that was deleted since.
-func (s *TransactionStore) ForgetBankDeletedWithoutAccount(ctx context.Context) error {
-	return s.forgetBankLines(ctx, s.db.isBankDeleted()+` AND jr.account_id IN (`+s.db.deletedIDs("account")+`)`)
-}
-
-// forgetBankLines selects by the aliases that isBankDeleted names.
-func (s *TransactionStore) forgetBankLines(ctx context.Context, condition string, args ...any) error {
-	forgotten := `record_id IN (
-	SELECT details.record_id FROM ` + s.db.accountingName("import_details") + ` details
-	JOIN ` + s.db.accountingName("journal_record") + ` jr ON jr.record_id = details.record_id
-	JOIN ` + s.db.accountingName("transaction") + ` tx ON tx.transaction_id = jr.transaction_id
-	WHERE ` + condition + `)`
-
-	return s.db.withTx(ctx, nil, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName("journal_record")+`
-SET external_system = NULL, external_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE `+forgotten, args...); err != nil {
-			return fmt.Errorf("free the ids of bank-deleted lines: %w", err)
-		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM `+s.db.accountingName("import_details")+` WHERE `+forgotten, args...); err != nil {
-			return fmt.Errorf("delete the import details of bank-deleted lines: %w", err)
-		}
-		return nil
-	})
+	return nil
 }
 
 func (s *TransactionStore) updateBankLine(ctx context.Context, recordID int64, table string, assignments string, args ...any) error {
@@ -283,7 +249,7 @@ func (s *AppDB) deletedIDs(entity string) string {
 	return `SELECT ` + entity + `_id FROM ` + s.accountingName(entity) + ` WHERE tombstoned_at IS NOT NULL`
 }
 
-// RestoreBankDeleted undoes the deletion of a bank line, and of its transaction when that was deleted too.
+// RestoreBankDeleted undoes the bank's deletion of a record, and of its transaction when that was deleted too.
 func (s *TransactionStore) RestoreBankDeleted(ctx context.Context, transactionID int64, recordID int64) error {
 	refersToDeleted := `COALESCE(account_id IN (` + s.db.deletedIDs("account") + `) OR category_id IN (` + s.db.deletedIDs("category") + `)
 	OR member_id IN (` + s.db.deletedIDs("member") + `) OR list_has_any(tag_ids, ARRAY(` + s.db.deletedIDs("tag") + `)), FALSE)`
@@ -305,9 +271,6 @@ WHERE transaction_id = ? AND (record_id = ? OR tombstoned_at = ? AND record_id N
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName("transaction")+` SET tombstoned_at = NULL WHERE transaction_id = ?`, transactionID); err != nil {
 			return fmt.Errorf("restore the transaction of a bank line: %w", err)
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName("import_details")+` SET bank_deleted_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE record_id = ?`, recordID); err != nil {
-			return fmt.Errorf("clear the bank-deleted mark: %w", err)
 		}
 		return touchTransactionsByIDs(ctx, tx, s.db, []int64{transactionID})
 	})

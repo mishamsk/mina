@@ -86,7 +86,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - The amount uses the journal sign convention: money entering the account is positive.
 - The initiated date is the day the bank says the line was authorized, else the bank's day for the line.
 - A pending line sets the bank record's pending time; a posted line sets its posted time and keeps a pending time it had. A pending time later than the posted time is dropped. Exact bank times are kept; a bank day without a time is stored as a manual settlement on that civil date is.
-- Every provider id belongs to exactly one bank line, counting tombstoned ones. The import sets it; only a named replacement or an approved match link moves or frees it. Generic transaction writes cannot change it on an existing record.
+- A provider id belongs to one bank line at a time, counting tombstoned ones. The import sets it; only a named replacement, the bank's deletion or an approved match link moves or frees it. Generic transaction writes cannot change it on an existing record.
 - Categorizing replaces or splits the suspense side through ordinary transaction editing. To divide a bank line, split the other side.
 
 ## Bank Changes
@@ -104,18 +104,16 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 
 - A bank line is deleted only when the provider explicitly reports its id as removed, or changes its amount to zero.
 - A missing line is not a deleted line: after a read from the start, a known line the bank no longer lists stays untouched.
-- A removal of a line in the books tombstones its transaction and sets the bank-deleted mark, whatever work the transaction carries. The mark is set only then.
+- A removal of a line in the books tombstones its transaction, sets the bank-deleted mark and frees the line's id, whatever work the transaction carries. The mark is set only then.
 - When the transaction holds another bank line, as an approved transfer does, only the removed record is tombstoned; the suspense rule of [bank changes](#bank-changes) rebalances the transaction and the remaining line returns to `UNRECONCILED`.
-- A bank line whose transaction a person deleted or cancelled stays as it is, also when the bank had taken the line back before. Removals, changes, and relistings do not touch it.
-- Any other line with the mark that the bank lists again with an amount comes back: the record is restored, the mark is cleared, and bank changes apply.
-- Another record of its transaction whose category, tag, member or account was deleted meanwhile does not come back; `system:suspense` takes its amount.
-- When the line's own Mina account was deleted meanwhile, the line is no longer known: listed again, it is a new line like any other.
+- A bank line whose transaction a person deleted or cancelled stays as it is. Removals, changes, and relistings do not touch it.
+- A load never brings a deleted line back. A line the bank took back is no longer known: the same id listed again, or a later line that names it, is a new line like any other. The work it carried returns only through an approved [possible duplicate](#proposals).
 - An approved match link makes one record of two, so a merged entry is deleted with its bank line.
 
 ## Replacements the Bank Names
 
 - A new id that names a known line as the one it replaces, as a posted line names its pending one, is the same record: the record takes the new id and the new bank facts, and everything else on it stays.
-- This holds when deletion and replacement arrive in different pages or different loads, and whatever the first day. A named line that an earlier load deleted is restored first.
+- This holds when deletion and replacement arrive in different pages of one load, and whatever the first day.
 - When the named line was deleted or cancelled by a person, only its id moves to the new id, so the replacement is not imported as new.
 - A new id that names an unknown line, or names nothing, is a new line like any other. The import infers no replacement; a pair that looks like one is at most a [possible duplicate](#proposals).
 
@@ -155,10 +153,9 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - **Typed entry:** the entry's record takes the bank line's id, import details, and settlement, the entry's transaction takes the bank's initiated date, and the bank line's own transaction is tombstoned. Category, tags, memo, member, counterparty, source, and recurring reference stay.
 - For both, the [amount rule](#bank-changes) applies to the surviving transaction with the bank's amount. The surviving transaction is reconciled, unless it still holds a suspense record or, as an exchange, could not take the bank's amount; then its bank record is `UNRECONCILED`.
 - **Transfer:** the outgoing line's transaction survives. Its suspense record becomes the incoming bank line, taking the other account and that line's id, import details, source, and settlement; the incoming line's own transaction is tombstoned. Both lines stay separate bank records, and approval reconciles neither. When the amounts differ, the difference stays on `system:suspense` and the transaction stays unreconciled.
-- **Possible duplicate:** the earlier record keeps its work and takes the current line's id and import details, restored first when the bank had deleted it. The retired id and its import details move to the current line's own record, which is tombstoned. While the link stands, no later message about the retired id changes the books.
+- **Possible duplicate:** the earlier record keeps its work and takes the current line's id and import details, restored first when the bank had deleted it. A record of its transaction whose category, tag, member or account was deleted meanwhile does not come back; `system:suspense` takes its amount. A line the bank deleted has no id to retire, so only its import details move. The retired id and its import details move to the current line's own record, which is tombstoned. While the link stands, no later message about the retired id changes the books.
 - A request naming one link approves any kind. A request naming several approves only exact expected-bill and typed-entry links whose bank line is posted and a plain import; it skips the others. Every answer lists what merged and what was skipped, with the reason.
 - After approval the bank id lives on the surviving record, so later bank changes and deletions apply there.
-- An approval that deletes a transaction lets go of a line in it that the bank had taken back before. When the bank lists that line again, it is a new line like any other. Splitting that approval apart later does not bring the line back to its old place; listed again, it is still a new line.
 
 ### Rejecting and Splitting Apart
 

@@ -35,7 +35,7 @@ func TestMatchLinksAreProposedAfterALoad(t *testing.T) {
 		t.Fatalf("proposed links of the load = %d, want 4", run.ProposedLinks)
 	}
 	household.requireLinks(
-		"possible_duplicate proposed exact bank_deleted: checking:Everyday -90 #current ~ checking:Everyday -90 #retired",
+		"possible_duplicate proposed exact bank_deleted: checking:Everyday -90 #current ~ checking:Everyday -90 of 2026-08-01",
 		"typed_entry proposed exact equal_amount: card:Travel -30 #lunch ~ card:Travel -30 of 2026-08-02",
 		"expected_bill proposed exact equal_amount: checking:Everyday -60 #power ~ checking:Everyday -60 of 2026-08-05",
 		"transfer proposed exact equal_amount: checking:Everyday -200 #out ~ card:Travel 200 #in",
@@ -90,7 +90,7 @@ func TestMatchLinksPinTheirWindows(t *testing.T) {
 		"typed_entry proposed not exact equal_amount: checking:Everyday -10 #entry before five days ~ checking:Everyday -10 of 2026-07-10",
 		"typed_entry proposed not exact close_amount: checking:Everyday -100 #a quarter more ~ checking:Everyday -75 of 2026-07-10",
 		"transfer proposed exact equal_amount: checking:Everyday -20000 #out ~ card:Travel 20000 #in after three days",
-		"possible_duplicate proposed exact bank_deleted: checking:Everyday -100000 #again after five days ~ checking:Everyday -100000 #deleted near",
+		"possible_duplicate proposed exact bank_deleted: checking:Everyday -100000 #again after five days ~ checking:Everyday -100000 of 2026-07-10",
 	)
 	household.requireReopens()
 }
@@ -108,7 +108,7 @@ func TestMatchLinksLeaveLinesApartThatTheBankListsSideBySide(t *testing.T) {
 	household.requireLinks()
 
 	household.requireMerged(household.linkByHand(household.recordOf("bus again"), deleted))
-	household.requireLinks("possible_duplicate approved exact by_hand: card:Travel -9 #bus ~ card:Travel -9 #bus again")
+	household.requireLinks("possible_duplicate approved exact by_hand: card:Travel -9 of 2026-08-04 ~ card:Travel -9 #bus again")
 	household.requireBooks(
 		"2026-08-03: card:Travel -4 posted 2026-08-03 #coffee | system:suspense 4",
 		"2026-08-03: card:Travel -4 posted 2026-08-03 #another coffee | system:suspense 4",
@@ -344,12 +344,11 @@ func (h *plaidHousehold) describe(link httpclient.MatchLink) string {
 		h.linked(link.Transaction, link.RecordId), h.linked(link.OtherTransaction, link.OtherRecordId))
 }
 
-// linked names a record by its bank line, or by the day of its transaction when it is none.
+// linked names a record by its bank line, or by the day of its transaction when it has no bank id.
 func (h *plaidHousehold) linked(transaction httpclient.Transaction, recordID int64) string {
-	h.t.Helper()
 	index := slices.IndexFunc(transaction.Records, func(record httpclient.JournalRecord) bool { return record.RecordId == recordID })
 	if index < 0 {
-		h.t.Fatalf("transaction %d of a match link does not hold record %d", transaction.TransactionId, recordID)
+		return "a line taken back from the transaction of " + transaction.InitiatedDate.String()
 	}
 	record := transaction.Records[index]
 	account := map[int64]string{h.checking.AccountId: h.checking.Fqn, h.card.AccountId: h.card.Fqn}[record.AccountId]

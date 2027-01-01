@@ -24,10 +24,8 @@ func TestMatchLinksMergeABillWithItsBankLine(t *testing.T) {
 	if bill.RecurringDefinitionId == nil || bill.Records[index].Source != httpclient.RecurringTemplate || textOf(bill.Records[index].ImportDetails.Description) != "Bank says power" {
 		t.Fatalf("merged bill = %+v, want its recurring definition and source kept beside the bank's details", bill)
 	}
-	household.requireCounts(household.load(apptest.PlaidPage{Removed: []string{"power"}}), 0, 0, 1)
-	household.requireBooks()
 	power.Amount = "70"
-	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{power}}), 0, 1, 0)
+	household.requireCounts(household.load(changed(power)), 0, 1, 0)
 	followed := "checking:Everyday -70 posted 2026-08-07 reconciled #power | expense:Grocer 70 [Food] reconciled"
 	household.requireBooks("2026-08-06: " + followed)
 
@@ -45,6 +43,8 @@ func TestMatchLinksMergeABillWithItsBankLine(t *testing.T) {
 	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{bankLine("water, dated tomorrow", bankChecking, "35", "2026-08-15")}})
 	household.requireMerged(household.linkOf("water"))
 	household.requireBooks(append(apart, "2026-08-15: checking:Everyday -35 posted 2026-08-15 reconciled #water, dated tomorrow | expense:Grocer 35 [Food] reconciled")...)
+	household.requireCounts(household.load(apptest.PlaidPage{Removed: []string{"water, dated tomorrow"}}), 0, 0, 1)
+	household.requireBooks(apart...)
 	household.requireReopens()
 }
 
@@ -136,7 +136,8 @@ func TestMatchLinksLoseOneSideOfAnExchange(t *testing.T) {
 
 	household.requireCounts(household.load(apptest.PlaidPage{Removed: []string{"bought"}}), 0, 0, 1)
 	household.requireBooks("2026-08-03: checking:Everyday -50 posted 2026-08-03 #sold | system:suspense 50")
-	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{bought}}), 0, 1, 0)
+	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{bought}}), 1, 0, 0)
+	household.requireMerged(household.linkOf("bought"))
 	household.requireBooks("2026-08-03: checking:Everyday -50 posted 2026-08-03 #sold | card:Euro 45 EUR posted 2026-08-03 #bought | system:suspense 50 | system:suspense -45 EUR")
 	household.requireReopens()
 }
@@ -184,11 +185,8 @@ func TestMatchLinksMergeATransfer(t *testing.T) {
 	household.requireCounts(household.load(changed(out)), 0, 1, 0)
 	household.requireBooks("2026-08-10: checking:Everyday -210 posted 2026-08-10 #out | card:Travel 200 posted 2026-08-11 reconciled #in | system:suspense 10")
 
-	household.requireCounts(household.load(apptest.PlaidPage{Removed: []string{"in"}}), 0, 0, 1)
-	household.requireBooks("2026-08-10: checking:Everyday -210 posted 2026-08-10 #out | system:suspense 210")
-
 	in.Amount = "-210"
-	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{in}}), 0, 1, 0)
+	household.requireCounts(household.load(changed(in)), 0, 1, 0)
 	household.requireBooks("2026-08-10: checking:Everyday -210 posted 2026-08-10 #out | card:Travel 210 posted 2026-08-11 #in")
 
 	household.splitLink(merged)
@@ -218,15 +216,11 @@ func TestMatchLinksLeaveATransferThatAPersonDeletedOrCancelled(t *testing.T) {
 	household.requireBooks(cancelled)
 	links := household.links()
 
-	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{in, heldIn}}), 0, 0, 0)
-	household.requireBooks(cancelled)
-	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{
-		bankLine("in posted", bankCard, "-200", "2026-08-11"), bankLine("held in posted", bankCard, "-300", "2026-08-11"),
-	}}), 2, 0, 0)
+	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{out, in, heldOut, heldIn}}), 2, 0, 0)
 	household.requireBooks(
 		cancelled,
-		"2026-08-11: card:Travel 200 posted 2026-08-11 #in posted | system:suspense -200",
-		"2026-08-11: card:Travel 300 posted 2026-08-11 #held in posted | system:suspense -300",
+		"2026-08-10: card:Travel 200 pending 2026-08-10 #in | system:suspense -200",
+		"2026-08-10: card:Travel 300 pending 2026-08-10 #held in | system:suspense -300",
 	)
 	if after := household.links(); !reflect.DeepEqual(after, links) {
 		t.Fatalf("match links = %+v, want no new one: %+v", after, links)
@@ -234,33 +228,86 @@ func TestMatchLinksLeaveATransferThatAPersonDeletedOrCancelled(t *testing.T) {
 	household.requireReopens()
 }
 
-func TestMatchLinksLetGoOfALegWhoseTransferIsMergedAway(t *testing.T) {
+func TestMatchLinksBringBackBothSidesOfATransferTakenBackInTwoLoads(t *testing.T) {
 	household := newMatchLinkHousehold(t)
 	out, in := bankLine("out", bankChecking, "200", "2026-08-10"), bankLine("in", bankCard, "-200", "2026-08-11")
 	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{out, in}})
 	household.requireMerged(household.linkOf("out"))
+	household.reconcileLine("in")
+	household.requireCounts(household.load(apptest.PlaidPage{Removed: []string{"out"}}), 0, 0, 1)
+	household.requireBooks("2026-08-10: card:Travel 200 posted 2026-08-11 #in | system:suspense -200")
 	household.requireCounts(household.load(apptest.PlaidPage{Removed: []string{"in"}}), 0, 0, 1)
-	household.enter("2026-08-09", side{account: household.checking, amount: "-200", settles: true}, side{account: household.grocer, category: &household.food, amount: "200"})
-	household.findLinks()
-	household.requireMerged(household.links()[1])
-	entry := "2026-08-10: checking:Everyday -200 posted 2026-08-10 reconciled #out | expense:Grocer 200 [Food] reconciled"
-	household.requireBooks(entry)
+	household.requireBooks()
 
-	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{in}}), 1, 0, 0)
-	household.requireBooks(entry, "2026-08-11: card:Travel 200 posted 2026-08-11 #in | system:suspense -200")
+	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{out, in}}), 2, 0, 0)
+	household.requireBooks(
+		"2026-08-10: checking:Everyday -200 posted 2026-08-10 #out | system:suspense 200",
+		"2026-08-11: card:Travel 200 posted 2026-08-11 #in | system:suspense -200",
+	)
+	leg := "a line taken back from the transaction of 2026-08-10"
+	household.requireLinks(
+		"transfer approved exact equal_amount: "+leg+" ~ card:Travel 200 of 2026-08-10",
+		"possible_duplicate proposed exact bank_deleted: checking:Everyday -200 #out ~ "+leg,
+		"transfer proposed exact equal_amount: checking:Everyday -200 #out ~ card:Travel 200 #in",
+		"possible_duplicate proposed exact bank_deleted: card:Travel 200 #in ~ card:Travel 200 of 2026-08-10",
+	)
+
+	links := household.links()
+	household.requireMerged(links[1])
+	household.requireMerged(links[3])
+	household.requireBooks("2026-08-10: checking:Everyday -200 posted 2026-08-10 #out | card:Travel 200 posted 2026-08-11 #in")
+	household.requireReopens()
+}
+
+func TestMatchLinksLeaveALegApartFromItsOwnTransaction(t *testing.T) {
+	household := newMatchLinkHousehold(t)
+	out, in := bankLine("out", bankChecking, "200", "2026-08-10"), bankLine("in", bankCard, "-200", "2026-08-11")
+	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{out, in}})
+	household.requireMerged(household.linkOf("out"))
+	household.load(apptest.PlaidPage{Removed: []string{"in"}})
+	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{in}})
+	household.requireMerged(household.links()[1])
+
+	household.load(apptest.PlaidPage{Removed: []string{"out"}})
+	leg := "a line taken back from the transaction of 2026-08-10"
+	household.requireLinks("transfer approved exact equal_amount: "+leg+" ~ "+leg, "transfer approved exact equal_amount: "+leg+" ~ card:Travel 200 #in")
+	household.requireReopens()
+}
+
+func TestMatchLinksBringBackTheWorkOfADeletedLine(t *testing.T) {
+	household := newMatchLinkHousehold(t)
+	gifts := household.Scenario().CategoryWithIntent("Gifts", httpclient.CategoryEconomicIntentExpense)
+	pending, posted := pendingAndPosted()
+	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{pending}})
+	household.categorize("pending", httpclient.Reconciled, "",
+		side{account: household.grocer, category: &household.food, amount: "30"}, side{account: household.grocer, category: &gifts, amount: "10"})
+	household.requireCounts(household.load(apptest.PlaidPage{Removed: []string{"pending"}}), 0, 0, 1)
+	deleteCategory(t, household.Client, gifts.CategoryId)
+
+	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{posted}}), 1, 0, 0)
+	plain := "2026-08-08: card:Travel -40 posted 2026-08-10 #posted | system:suspense 40"
+	household.requireBooks(plain)
+	household.requireLinks("possible_duplicate proposed exact bank_deleted: card:Travel -40 #posted ~ card:Travel -40 of 2026-08-08")
+
+	merged := household.requireMerged(household.linkOf("posted"))
+	household.requireBooks("2026-08-08: card:Travel -40 pending 2026-08-08 posted 2026-08-10 #posted | expense:Grocer 30 [Food] reconciled | system:suspense 10")
+	household.requireCounts(household.loadHistory(apptest.PlaidPage{Added: []apptest.PlaidLine{posted}}, apptest.PlaidPage{}), 0, 0, 0)
+	household.splitLink(merged)
+	household.requireBooks(plain)
+	household.requireLinks("possible_duplicate rejected exact bank_deleted: card:Travel -40 #posted ~ card:Travel -40 of 2026-08-08")
 	household.requireReopens()
 }
 
 func TestMatchLinksMergeAPossibleDuplicate(t *testing.T) {
 	household := newMatchLinkHousehold(t)
-	retired, current := bankLine("retired", bankChecking, "90", "2026-08-01"), bankLine("current", bankChecking, "90", "2026-08-03")
+	retired, current := bankLine("retired", bankChecking, "90", "2026-08-03"), bankLine("current", bankChecking, "90", "2026-08-01")
 	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{retired}})
 	household.replaceSuspense(http.StatusOK, household.grocer, &household.food, "retired")
-	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{current}, Removed: []string{"retired"}})
+	household.loadHistory(apptest.PlaidPage{Added: []apptest.PlaidLine{current}}, apptest.PlaidPage{})
 
 	merged := household.requireMerged(household.linkOf("current"))
-	household.requireLinks("possible_duplicate approved exact bank_deleted: checking:Everyday -90 #retired ~ checking:Everyday -90 #current")
-	one := "2026-08-03: checking:Everyday -90 posted 2026-08-03 #current | expense:Grocer 90 [Food]"
+	household.requireLinks("possible_duplicate approved exact left_out: checking:Everyday -90 #retired ~ checking:Everyday -90 #current")
+	one := "2026-08-01: checking:Everyday -90 posted 2026-08-01 #current | expense:Grocer 90 [Food]"
 	household.requireBooks(one)
 
 	live, _ := household.line("current")
@@ -276,13 +323,17 @@ func TestMatchLinksMergeAPossibleDuplicate(t *testing.T) {
 	household.requireBooks(one)
 	current.Amount = "91"
 	household.requireCounts(household.load(changed(current)), 0, 1, 0)
-	household.requireBooks("2026-08-03: checking:Everyday -91 posted 2026-08-03 #current | expense:Grocer 91 [Food]")
+	household.requireBooks("2026-08-01: checking:Everyday -91 posted 2026-08-01 #current | expense:Grocer 91 [Food]")
 
 	household.splitLink(merged)
-	household.requireBooks("2026-08-03: checking:Everyday -91 posted 2026-08-03 #current | system:suspense 91")
+	apart := []string{
+		"2026-08-01: checking:Everyday -91 posted 2026-08-01 #retired | expense:Grocer 91 [Food]",
+		"2026-08-01: checking:Everyday -91 posted 2026-08-01 #current | system:suspense 91",
+	}
+	household.requireBooks(apart...)
 	household.requireCounts(household.loadHistory(apptest.PlaidPage{Added: []apptest.PlaidLine{current}}, apptest.PlaidPage{}), 0, 0, 0)
-	household.requireBooks("2026-08-03: checking:Everyday -91 posted 2026-08-03 #current | system:suspense 91")
-	household.requireLinks("possible_duplicate rejected exact bank_deleted: checking:Everyday -91 #current ~ checking:Everyday -91 #retired")
+	household.requireBooks(apart...)
+	household.requireLinks("possible_duplicate rejected exact left_out: checking:Everyday -91 #current ~ checking:Everyday -91 #retired")
 	household.requireReopens()
 }
 

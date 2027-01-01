@@ -39,6 +39,8 @@ func (s *MatchLinkStore) Ledger(ctx context.Context) (matchlinks.Ledger, error) 
 	return matchlinks.Ledger{Lines: lines, Entries: entries}, err
 }
 
+// lines reads the bank lines in the books and those that the bank deleted. A deleted one whose transaction a person or an approval
+// deleted later is neither.
 func (s *MatchLinkStore) lines(ctx context.Context) ([]matchlinks.Line, error) {
 	rows, err := s.db.query().QueryContext(ctx, `WITH parents AS (
 	SELECT jr.transaction_id, COUNT(*) AS records, COUNT(details.record_id) AS bank_lines,
@@ -65,8 +67,10 @@ FROM `+s.db.accountingName("import_details")+` details
 JOIN `+s.db.accountingName("journal_record")+` jr ON jr.record_id = details.record_id
 JOIN `+s.db.accountingName("transaction")+` tx ON tx.transaction_id = jr.transaction_id
 JOIN parents ON parents.transaction_id = jr.transaction_id
-WHERE `+s.db.isBankDeleted()+`
-	OR jr.tombstoned_at IS NULL AND tx.lifecycle_status = CAST('ACTIVE' AS `+s.db.accountingName("transaction_lifecycle_status")+`)
+WHERE tx.lifecycle_status = CAST('ACTIVE' AS `+s.db.accountingName("transaction_lifecycle_status")+`) AND (
+	jr.tombstoned_at IS NULL
+	OR details.bank_deleted_at IS NOT NULL AND (tx.tombstoned_at IS NULL OR tx.tombstoned_at = details.bank_deleted_at)
+)
 ORDER BY jr.record_id`)
 	if err != nil {
 		return nil, fmt.Errorf("read bank lines to match: %w", err)

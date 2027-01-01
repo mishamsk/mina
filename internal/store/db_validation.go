@@ -20,7 +20,7 @@ import (
 )
 
 // PinnedMigrationContentHash is the validator-reviewed sha256 of embedded migration SQL.
-const PinnedMigrationContentHash = "f475242dd85654bd57ee18860cff9aff176228b10f3702600ed646c5c99cc403"
+const PinnedMigrationContentHash = "65368e3ff7ed4af2fc97a34b21fcb9cce5961831066d2a0688bd98e3f861a527"
 
 const validationTrimSpaceCharactersSQL = `' ' || ` +
 	`chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || ` +
@@ -267,11 +267,12 @@ HAVING COUNT(*) > 1
 )`, dbvalidation.SeverityError, "a journal record has more than one import_details row")
 }
 
-// duplicateBankLineIDFindings counts tombstoned records too: the id of a deleted bank line stays taken.
+// duplicateBankLineIDFindings counts tombstoned records too: a line that a person deleted keeps its id.
 func (s *DBValidationStore) duplicateBankLineIDFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
 	return s.existsFinding(ctx, `SELECT EXISTS (
 SELECT 1 FROM `+s.db.accountingName("import_details")+` AS details
 JOIN `+s.db.accountingName("journal_record")+` AS jr ON jr.record_id = details.record_id
+WHERE jr.external_id IS NOT NULL
 GROUP BY jr.external_system, jr.external_id
 HAVING COUNT(*) > 1
 )`, dbvalidation.SeverityError, "two bank lines share a provider id")

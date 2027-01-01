@@ -27,7 +27,7 @@ CREATE TABLE import_details (
 );
 
 COMMENT ON TABLE import_details IS 'What the bank last said about a bank line; the row makes its journal record a bank line and is never tombstoned.';
-COMMENT ON COLUMN import_details.record_id IS 'Journal record that is the bank line; it carries the provider''s id of the line in external_system and external_id.';
+COMMENT ON COLUMN import_details.record_id IS 'Journal record that is the bank line; it carries the provider''s id of the line in external_system and external_id until the bank takes the line back.';
 COMMENT ON COLUMN import_details.description IS 'The bank''s own text for the line.';
 COMMENT ON COLUMN import_details.merchant_name IS 'Merchant the bank or provider names.';
 COMMENT ON COLUMN import_details.bank_category IS 'Category the provider gives the line; never a Mina category.';
@@ -37,7 +37,7 @@ COMMENT ON COLUMN import_details.bank_date IS 'The bank''s day for the line.';
 COMMENT ON COLUMN import_details.bank_date_at IS 'Exact time behind bank_date when the bank gives one.';
 COMMENT ON COLUMN import_details.amount IS 'The bank''s last amount in Mina''s sign convention: money entering the account is positive.';
 COMMENT ON COLUMN import_details.currency IS 'The bank''s last currency.';
-COMMENT ON COLUMN import_details.bank_deleted_at IS 'When the bank removed the line while it was in the books; NULL for every other line.';
+COMMENT ON COLUMN import_details.bank_deleted_at IS 'When the bank removed the line while it was in the books, or later the rest of its transaction; NULL for every other line.';
 COMMENT ON COLUMN import_details.left_out_at IS 'When a read of the bank''s complete history last left the line out; NULL once a read lists it.';
 
 CREATE TABLE match_link (

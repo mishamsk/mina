@@ -132,14 +132,11 @@ func TestPlaidDeletesWhatTheBankTakesBack(t *testing.T) {
 	household.requireCounts(household.load(removed), 0, 0, 0)
 
 	line.Amount = "60"
-	household.requireCounts(household.loadHistory(apptest.PlaidPage{Added: []apptest.PlaidLine{line, other}}, apptest.PlaidPage{}), 0, 2, 0)
+	household.requireCounts(household.loadHistory(apptest.PlaidPage{Added: []apptest.PlaidLine{line, other}}, apptest.PlaidPage{}), 2, 0, 0)
 	household.requireBooks(
-		"2026-08-02: checking:Everyday -60 posted 2026-08-03 reconciled #groceries | expense:Grocer 60 [Food] reconciled",
+		"2026-08-02: checking:Everyday -60 posted 2026-08-03 #groceries | system:suspense 60",
 		"2026-08-04: card:Travel -4 posted 2026-08-04 #bakery | system:suspense 4",
 	)
-	if details := household.details("groceries"); details.BankDeletedAt != nil {
-		t.Fatalf("details = %+v, want the bank-deleted mark cleared", details)
-	}
 	household.restart(database)
 }
 
@@ -160,10 +157,10 @@ func TestPlaidDeletesWhatTheBankSetsToZero(t *testing.T) {
 	household.requireBooks(left)
 
 	line.Amount, in.Amount = "60", "-200"
-	household.requireCounts(household.load(apptest.PlaidPage{Modified: []apptest.PlaidLine{line, in}}), 0, 2, 0)
+	household.requireCounts(household.load(apptest.PlaidPage{Modified: []apptest.PlaidLine{line, in}}), 2, 0, 0)
 	household.requireBooks(
-		"2026-08-02: checking:Everyday -60 posted 2026-08-03 reconciled #groceries | expense:Grocer 60 [Food] reconciled",
-		"2026-08-10: checking:Everyday -200 posted 2026-08-10 #out | card:Travel 200 posted 2026-08-11 #in",
+		"2026-08-02: checking:Everyday -60 posted 2026-08-03 #groceries | system:suspense 60", left,
+		"2026-08-11: card:Travel 200 posted 2026-08-11 #in | system:suspense -200",
 	)
 	household.requireReopens()
 }
@@ -191,68 +188,25 @@ func pendingAndPosted() (apptest.PlaidLine, apptest.PlaidLine) {
 	return pending, apptest.PlaidLine{ID: "posted", AccountID: bankCard, Amount: "40", Date: "2026-08-10", AuthorizedDate: "2026-08-08", Name: "Bistro", Replaces: "pending"}
 }
 
-func TestPlaidPostsAPendingLineInOneLoad(t *testing.T) {
+func TestPlaidPostsPendingLinesInOneLoad(t *testing.T) {
 	household := newPlaidHousehold(t)
 	pending, posted := pendingAndPosted()
-	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{pending}})
-	household.requireBooks("2026-08-08: card:Travel -40 pending 2026-08-08 #pending | system:suspense 40")
+	taxi := apptest.PlaidLine{ID: "taxi", AccountID: bankCard, Amount: "10", Date: "2026-08-09", Name: "Taxi", Pending: true}
+	tipped := apptest.PlaidLine{ID: "taxi with a tip", AccountID: bankCard, Amount: "12", Date: "2026-08-09", Name: "Taxi", Replaces: "taxi"}
+	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{pending, taxi}})
+	household.requireBooks("2026-08-08: card:Travel -40 pending 2026-08-08 #pending | system:suspense 40", "2026-08-09: card:Travel -10 pending 2026-08-09 #taxi | system:suspense 10")
 	household.categorize("pending", httpclient.Reconciled, "", side{account: household.grocer, category: &household.food, amount: "40"})
+	household.categorize("taxi", httpclient.Unreconciled, "", side{account: household.grocer, category: &household.food, amount: "10"})
 
-	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{posted}, Removed: []string{"pending"}}), 0, 1, 0)
+	household.plaid.AnswerChanges(household.bank, household.position, apptest.PlaidChanges(apptest.PlaidPage{Removed: []string{"pending", "taxi"}, Next: "second page", HasMore: true}))
+	household.position = "second page"
+	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{posted, tipped}}), 0, 2, 0)
 
-	household.requireBooks("2026-08-08: card:Travel -40 pending 2026-08-08 posted 2026-08-10 reconciled #posted | expense:Grocer 40 [Food] reconciled")
-	household.requireCounts(household.load(apptest.PlaidPage{Removed: []string{"pending"}}), 0, 0, 0)
-}
-
-func TestPlaidPostsAPendingLineWithATipAcrossTwoLoads(t *testing.T) {
-	household := newPlaidHousehold(t)
-	pending, posted := pendingAndPosted()
-	posted.Amount = "48"
-	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{pending}})
-	household.categorize("pending", httpclient.Unreconciled, "", side{account: household.grocer, category: &household.food, amount: "40"})
-
-	household.requireCounts(household.load(apptest.PlaidPage{Removed: []string{"pending"}}), 0, 0, 1)
-	household.requireBooks()
-	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{posted}}), 0, 1, 0)
-
-	household.requireBooks("2026-08-08: card:Travel -48 pending 2026-08-08 posted 2026-08-10 #posted | expense:Grocer 48 [Food]")
-}
-
-func TestPlaidPostsAPendingLineWhoseCategoryIsGone(t *testing.T) {
-	household := newMatchLinkHousehold(t)
-	gifts := household.Scenario().CategoryWithIntent("Gifts", httpclient.CategoryEconomicIntentExpense)
-	pending, posted := pendingAndPosted()
-	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{pending}})
-	household.categorize("pending", httpclient.Reconciled, "",
-		side{account: household.grocer, category: &household.food, amount: "30"}, side{account: household.grocer, category: &gifts, amount: "10"})
-	household.load(apptest.PlaidPage{Removed: []string{"pending"}})
-	deleteCategory(t, household.Client, gifts.CategoryId)
-
-	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{posted}}), 0, 1, 0)
-	household.requireBooks("2026-08-08: card:Travel -40 pending 2026-08-08 posted 2026-08-10 #posted | expense:Grocer 30 [Food] reconciled | system:suspense 10")
-	posted.Amount = "48"
-	household.requireCounts(household.load(changed(posted)), 0, 1, 0)
-	household.requireBooks("2026-08-08: card:Travel -48 pending 2026-08-08 posted 2026-08-10 #posted | expense:Grocer 30 [Food] reconciled | system:suspense 18")
-	household.requireReopens()
-}
-
-func TestPlaidListsALineAgainWhoseAccountIsGone(t *testing.T) {
-	household := newMatchLinkHousehold(t)
-	pending, posted := pendingAndPosted()
-	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{pending}})
-	household.load(apptest.PlaidPage{Removed: []string{"pending"}})
-	deleteAccount(t, household.Client, household.card.AccountId)
-	shop := bankLine("shop", bankChecking, "9", "2026-08-09")
-	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{posted, shop}}), 1, 0, 0)
-	other := "2026-08-09: checking:Everyday -9 posted 2026-08-09 #shop | system:suspense 9"
-	household.requireBooks(other)
-
-	household.card = household.Scenario().AccountWithCurrency("card:Next", "USD")
-	setPlaidMapping(t, household.Client, mapTo("bank", bankCard+"-handle", household.card.AccountId, "2026-06-01"))
-	household.answerHistory(apptest.PlaidPage{Added: []apptest.PlaidLine{posted, shop}}, apptest.PlaidPage{})
-	household.requireCounts(connectionLoad(t, household.LoadPlaid(), "bank"), 1, 0, 0)
-	household.requireBooks("2026-08-08: card:Next -40 posted 2026-08-10 #posted | system:suspense 40", other)
-	household.requireReopens()
+	household.requireBooks(
+		"2026-08-08: card:Travel -40 pending 2026-08-08 posted 2026-08-10 reconciled #posted | expense:Grocer 40 [Food] reconciled",
+		"2026-08-09: card:Travel -12 pending 2026-08-09 posted 2026-08-09 #taxi with a tip | expense:Grocer 12 [Food]",
+	)
+	household.requireCounts(household.load(apptest.PlaidPage{Removed: []string{"pending", "taxi"}}), 0, 0, 0)
 }
 
 func TestPlaidDropsAPendingTimeAfterThePostedOne(t *testing.T) {

@@ -436,15 +436,13 @@ type Repository interface {
 	AddImportDetails(ctx context.Context, recordID int64, facts BankFacts) error
 	SetImportDetails(ctx context.Context, recordID int64, facts BankFacts) error
 	SetBankLineID(ctx context.Context, recordID int64, id string) error
-	MarkBankDeleted(ctx context.Context, recordID int64) error
-	// RestoreBankDeleted reactivates a bank line and clears its mark. A transaction that was deleted returns with the records
-	// deleted together with it, but for other lines that the bank deleted and records whose account, category, member or tag is gone.
-	// The bank line itself returns without its member and tags when one of them is gone.
+	// MarkBankDeleted frees the id of a deleted bank line and marks the line, together with those that the bank took back from the
+	// transaction before when it is deleted now.
+	MarkBankDeleted(ctx context.Context, transactionID int64, recordID int64) error
+	// RestoreBankDeleted reactivates a record that the bank deleted. A transaction that was deleted returns with the records deleted
+	// together with it, but for other lines that the bank deleted and records whose account, category, member or tag is gone. The
+	// record itself returns without its member and tags when one of them is gone.
 	RestoreBankDeleted(ctx context.Context, transactionID int64, recordID int64) error
-	// ForgetBankDeleted makes the lines that the bank took back from a transaction unknown: their records are no bank lines any more.
-	ForgetBankDeleted(ctx context.Context, transactionID int64) error
-	// ForgetBankDeletedWithoutAccount does the same for the lines that the bank took back from an account that was deleted since.
-	ForgetBankDeletedWithoutAccount(ctx context.Context) error
 	// BankLinesByRecord reads the bank lines that records are, whatever their state, keyed by record.
 	BankLinesByRecord(ctx context.Context, recordIDs []int64) (map[int64]BankLine, error)
 	// MoveBankLines gives each bank line, id and import details, to another record, all at once. A record that gives one away and

@@ -40,31 +40,19 @@ type BankFacts struct {
 // ImportDetails is what Mina keeps of the bank's side of a bank line.
 type ImportDetails struct {
 	BankFacts
-	// BankDeletedAt is set while the bank has taken the line back.
+	// BankDeletedAt is set on a line that the bank took back.
 	BankDeletedAt *time.Time
 }
 
-// BankLineState tells which bank changes a known line takes.
-type BankLineState string
-
-const (
-	// BankLineInBooks is a line of an active transaction; it follows the bank.
-	BankLineInBooks BankLineState = "in_books"
-	// BankLineBankDeleted is a line the bank took back; it returns when the bank lists it again.
-	BankLineBankDeleted BankLineState = "bank_deleted"
-	// BankLineClosed is a line whose transaction a person deleted or cancelled, also when the bank had taken the line back before, or one
-	// that an approved possible duplicate retired; no bank change reopens it.
-	BankLineClosed BankLineState = "closed"
-)
-
-// BankLine is a journal record that carries an outside id and import details.
+// BankLine is a journal record with import details.
 type BankLine struct {
-	// ID is the provider's id of the line.
+	// ID is the provider's id of the line, which a line that the bank took back has no more.
 	ID            string
 	TransactionID int64
 	RecordID      int64
-	State         BankLineState
-	Details       ImportDetails
+	// InBooks tells that the line is in an active transaction and follows the bank. No bank change reaches any other line.
+	InBooks bool
+	Details ImportDetails
 }
 
 // NewBankLine is a line that no record carries yet. Provider is the outside system that ID belongs to.
@@ -252,13 +240,13 @@ func recordSettlement(record JournalRecord) *SettlementIntent {
 	}
 }
 
-// MoveBankLine gives a line, whatever its state, the id the provider now uses for it.
+// MoveBankLine gives a line, in the books or not, the id the provider now uses for it.
 func (s *Service) MoveBankLine(ctx context.Context, line BankLine, id string) error {
 	return s.repo.SetBankLineID(ctx, line.RecordID, id)
 }
 
-// DeleteBankLine deletes the transaction of a line in the books because the bank took the line back. A transaction that holds
-// another bank line stays, without this one.
+// DeleteBankLine deletes the transaction of a line in the books because the bank took the line back, and frees the line's id. A
+// transaction that holds another bank line stays, without this one.
 func (s *Service) DeleteBankLine(ctx context.Context, line BankLine) error {
 	current, err := s.Get(ctx, line.TransactionID, false)
 	if err != nil {
@@ -268,32 +256,16 @@ func (s *Service) DeleteBankLine(ctx context.Context, line BankLine) error {
 		if err := s.repo.Tombstone(ctx, line.TransactionID); err != nil {
 			return err
 		}
-		return s.repo.MarkBankDeleted(ctx, line.RecordID)
+		return s.repo.MarkBankDeleted(ctx, line.TransactionID, line.RecordID)
 	}
 	if err := s.repo.TombstoneRecord(ctx, line.RecordID); err != nil {
 		return err
 	}
-	if err := s.repo.MarkBankDeleted(ctx, line.RecordID); err != nil {
+	if err := s.repo.MarkBankDeleted(ctx, line.TransactionID, line.RecordID); err != nil {
 		return err
 	}
 
 	return s.rebalance(ctx, line.TransactionID, func(record JournalRecord) bool { return record.Import != nil })
-}
-
-// ForgetBankLinesWithoutAccount lets go of each line that the bank took back from an account that was deleted since. It has no place to
-// return to, so the bank can list it again only as a new one.
-func (s *Service) ForgetBankLinesWithoutAccount(ctx context.Context) error {
-	return s.repo.ForgetBankDeletedWithoutAccount(ctx)
-}
-
-// RestoreBankLine brings back what DeleteBankLine deleted. A transaction that went on without the line, or that returns without a record
-// whose category, tag, member or account is gone, is balanced again.
-func (s *Service) RestoreBankLine(ctx context.Context, line BankLine) error {
-	if err := s.repo.RestoreBankDeleted(ctx, line.TransactionID, line.RecordID); err != nil {
-		return err
-	}
-
-	return s.rebalance(ctx, line.TransactionID, func(record JournalRecord) bool { return record.ID == line.RecordID })
 }
 
 // rebalance lets system:suspense take the difference in every currency of a transaction that lost or regained a record, and reopens the

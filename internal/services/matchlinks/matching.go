@@ -282,6 +282,8 @@ func duplicateRefusal(earlier Line, current Line) string {
 	switch {
 	case !current.InBooks || current.IsLeftOut || earlier.Order >= current.Order || earlier.InBooks && !earlier.IsLeftOut:
 		return "of two bank lines on one account, the earlier must be one that the bank no longer lists, and the later one that it lists; to drop one of two lines that the bank lists, delete its transaction"
+	case earlier.TransactionID == current.TransactionID:
+		return "both records belong to one transaction"
 	case earlier.Currency != current.Currency:
 		return "the bank lines are in different currencies"
 	case earlier.Amount.Sign() != current.Amount.Sign():
