@@ -8,6 +8,7 @@ import (
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/recurring"
 	"github.com/mishamsk/mina/internal/services/transactions"
+	"github.com/mishamsk/mina/internal/services/values"
 )
 
 // Approve merges the records of each named link as they are now, in one database transaction. A link that cannot be approved is
@@ -26,7 +27,7 @@ func (s *Service) Approve(ctx context.Context, ids []int64) (ApprovalResult, err
 		}
 		batch := approvalBatch{
 			books: books, waiting: byKey(match(ledger, links)), lines: make(map[int64]Line, len(ledger.Lines)),
-			confirmed: map[int64]bool{}, isOne: len(ids) == 1,
+			confirmed: map[int64]bool{}, isOne: len(ids) == 1, today: values.LocalCivilDateFromTime(s.clock.Now()),
 		}
 		for _, line := range ledger.Lines {
 			batch.lines[line.RecordID] = line
@@ -59,6 +60,7 @@ type approvalBatch struct {
 	// confirmed holds the expected transactions that the batch confirmed. Another bank line matches them as typed entries by now.
 	confirmed map[int64]bool
 	isOne     bool
+	today     values.CivilDate
 }
 
 func (b approvalBatch) approve(ctx context.Context, id int64) (Link, SkipReason, error) {
@@ -103,9 +105,14 @@ func (b approvalBatch) merge(ctx context.Context, link Link) (Link, error) {
 	var err error
 	switch link.Kind {
 	case KindExpectedBill:
-		posted := transactions.SettlementTimestampFromInitiatedDate(b.lines[link.Record.RecordID].InitiatedDay)
+		// A bank can date a line ahead, and nothing is confirmed on a day to come. The merge sets the bank's day.
+		day := b.lines[link.Record.RecordID].InitiatedDay
+		if day.Time().After(b.today.Time()) {
+			day = b.today
+		}
+		posted := transactions.SettlementTimestampFromInitiatedDate(day)
 		if _, err = b.books.Recurring.ConfirmExpected(ctx, link.Other.TransactionID, recurring.ConfirmExpectedInput{
-			Settlement: transactions.SettlementIntent{Status: transactions.SettlementStatusPosted, PostedDate: &posted},
+			ActualDate: &day, Settlement: transactions.SettlementIntent{Status: transactions.SettlementStatusPosted, PostedDate: &posted},
 		}); err != nil {
 			return Link{}, err
 		}

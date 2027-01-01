@@ -48,6 +48,25 @@ func TestMatchLinksMergeABillWithItsBankLine(t *testing.T) {
 	household.requireReopens()
 }
 
+func TestMatchLinksValueABillOnTheBanksDay(t *testing.T) {
+	household := newMatchLinkHousehold(t)
+	createExchangeRate(t, household.Client, "USD", "EUR", "2.00000000", "2026-08-05T00:00:00Z")
+	createExchangeRate(t, household.Client, "USD", "EUR", "4.00000000", "2026-08-07T00:00:00Z")
+	euros := household.Scenario().AccountWithCurrency("checking:Euro", "EUR")
+	setPlaidMapping(t, household.Client, mapTo("bank", bankChecking+"-handle", euros.AccountId, "2026-06-01"))
+	household.recurs("Bills:Rent", "2026-08-05", side{account: euros, amount: "-60", currency: "EUR"}, side{account: household.grocer, category: &household.food, amount: "60", currency: "EUR"})
+	rent := bankLine("rent", bankChecking, "60", "2026-08-07")
+	rent.Currency = "EUR"
+	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{rent}})
+
+	household.requireMerged(household.linkOf("rent"))
+	bill, index := household.line("rent")
+	if usd := textOf(bill.Records[index].AmountUsd); usd != "-15.00000000" {
+		t.Fatalf("amount_usd of the bill = %s, want the bank's day to value it at -15.00000000", usd)
+	}
+	household.requireReopens()
+}
+
 func TestMatchLinksMergeATypedEntryWithItsBankLine(t *testing.T) {
 	household := newMatchLinkHousehold(t)
 	market := household.Scenario().Account("expense:Market")

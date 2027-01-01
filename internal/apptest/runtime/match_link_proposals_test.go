@@ -283,7 +283,8 @@ func (h *plaidHousehold) recurs(fqn string, anchor string, sides ...side) {
 	h.t.Helper()
 	records := make([]httpclient.RecurringDefinitionRecordRequest, 0, len(sides))
 	for _, side := range sides {
-		record := httpclient.RecurringDefinitionRecordRequest{AccountId: &side.account.AccountId, Currency: recurringStringPtr("USD"), Amount: recurringStringPtr(side.amount)}
+		currency := side.record().Currency
+		record := httpclient.RecurringDefinitionRecordRequest{AccountId: &side.account.AccountId, Currency: &currency, Amount: &side.amount}
 		if side.category != nil {
 			record.CategoryId.Set(side.category.CategoryId)
 		}
