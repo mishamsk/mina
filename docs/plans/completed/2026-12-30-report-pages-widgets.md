@@ -2,7 +2,7 @@
 
 ## Goal
 
-A Mina page can be a household spending report: big numbers fed by a sum over one filter or by text, sentences that quote the page's figures, bar and other chart displays on the SQL widget, group cards, an input control, flow reports and transaction lists that take a page filter, and a print layout. This is pull request 2 of three and builds on the [groundwork](completed/2026-12-30-report-pages-groundwork.md), which owns variables, filters and page SQL.
+A Mina page can be a household spending report: big numbers fed by a sum over one filter or by text, sentences that quote the page's figures, bar and other chart displays on the SQL widget, group cards, an input control, flow reports and transaction lists that take a page filter, and a print layout. This is pull request 2 of three and builds on the [groundwork](2026-12-30-report-pages-groundwork.md), which owns variables, filters and page SQL.
 
 - It ends with the approved four-sheet report as one printable page on demo data, every element in its form.
 - Every new block is authored through REST, CLI and MCP. The browser gets no page editor.
@@ -51,7 +51,7 @@ A Mina page can be a household spending report: big numbers fed by a sum over on
 | `compare` | optional `previous_year` |
 
 - A sum counts active transactions whose initiated date is inside the window. Over a filter on transactions it counts, by role, every record of each picked transaction; over a filter on records, only the picked records.
-- `net_spend`, `net_income` and `net_flow` add each record's [contribution](../accounting-semantics.md#contributions). `amount` adds the picked records' stored USD amounts with their stored signs and no roles.
+- `net_spend`, `net_income` and `net_flow` add each record's [contribution](../../accounting-semantics.md#contributions). `amount` adds the picked records' stored USD amounts with their stored signs and no roles.
 - `count` is the transactions or the records the filter picks inside the window, by what the filter picks.
 - A record that would count but has no stored USD amount is left out and counted as unconverted.
 - `previous_year` moves both ends of the window back one calendar year, February 29 to February 28, and never touches the filter.
@@ -276,8 +276,8 @@ Drop from the end: Task 14 (donut), then 13 (scatter), 12 (combined), 11 (input 
 - [x] Every screen and stored page that uses none of the new fields looks and behaves as before, except what the approved look gives every chart: axis text in mono, a 30% grid, compact amounts on the flow report's axis, its filled hover band and the shared tooltip on the trend, whose value axis starts below its lowest point.
 - [x] The pull request description states `UI impact: yes`, attaches the [screenshots](#screenshots), lists every ground-truth sentence it adds or changes with its document and marks those beyond or amending the approved wording, and has a "Known limits" list that names the missing View all and chip links on a list preview whose expression reads the page's names.
 - [x] `just pre-commit`, `just test`, `just test-integration` and `just test-frontend-e2e` pass on the final commit.
-- [ ] The PR owner records the pull request on Kata `mina#aasm` and leaves it open; the implementer does not write to Kata.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
+- [x] The PR owner records the pull request on Kata `mina#aasm` and leaves it open; the implementer does not write to Kata.
+- [x] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
 ## Tasks
 
