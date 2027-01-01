@@ -10,10 +10,16 @@ import {
 } from "@/features/accounts";
 import { CategoryListWidget } from "@/features/categories";
 import { FlowReportWidget } from "@/features/entity-overviews";
-import { DividerWidget, MarkdownWidget } from "@/features/layout-widgets";
+import { InputControlWidget } from "@/features/input-control";
+import {
+  DividerWidget,
+  GroupWidget,
+  MarkdownWidget,
+} from "@/features/layout-widgets";
 import { listParamNames, TransactionsWidget } from "@/features/ledger";
 import { MemberListWidget } from "@/features/members";
 import { BalancesWidget, MonthPulseWidget } from "@/features/overview";
+import { StatWidget } from "@/features/page-figures";
 import { PeriodControlWidget } from "@/features/period-control";
 import { RecurringListWidget } from "@/features/recurring";
 import {
@@ -68,6 +74,8 @@ export const widgetRegistry: WidgetRegistry = {
   controls: { render: ControlsWidget },
   divider: { render: DividerWidget },
   flow_report: { render: FlowReportWidget },
+  group: { render: GroupWidget },
+  input: { render: InputControlWidget },
   markdown: { render: MarkdownWidget },
   month_pulse: { render: MonthPulseWidget },
   member_list: { render: MemberListWidget, address: list(referenceParamNames) },
@@ -77,6 +85,7 @@ export const widgetRegistry: WidgetRegistry = {
     address: list(searchParamNames),
   },
   sql: { render: SqlWidget },
+  stat: { render: StatWidget },
   tag_list: { render: TagListWidget, address: list(referenceParamNames) },
   template_list: {
     render: TemplateListWidget,
@@ -104,8 +113,13 @@ export const addressOwner = (definition: PageDefinition): AddressOwner => {
   return primary ? ownerFor(primary.kind, primary.config) : noAddress;
 };
 
-/** A row moved to the compact Controls sheet reserves no place in a shared row or the header band. */
-export const widgetPlacement = (kind: WidgetKind) =>
-  widgetRegistry[kind].render === ControlsWidget
-    ? "compact-shell:hidden"
-    : undefined;
+/**
+ * What a kind changes about its place in a row, the header band or a sheet: a table's controls move to the compact
+ * Controls sheet, no control takes room on paper, and a divider ends its row and its sheet.
+ */
+export const widgetPlacement: { readonly [TKind in WidgetKind]?: string } = {
+  controls: "compact-shell:hidden paper:hidden",
+  // It takes back the margin of the row above, or a full sheet would leave it a blank one of its own.
+  divider: "paper:-mt-2.5 paper:mb-0 paper:basis-full paper:break-after-page",
+  period_control: "paper:hidden",
+};

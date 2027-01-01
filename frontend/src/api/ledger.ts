@@ -124,6 +124,8 @@ export interface TransactionPageParams {
   readonly filters?: Partial<TransactionFilters>;
   readonly limit: number;
   readonly offset: number;
+  /** The page whose names the filter reads, with its session inputs. */
+  readonly page?: { readonly id: string; readonly inputs: string[] };
   readonly sort: TransactionSort;
   readonly sortDirection: TransactionSortDirection;
 }
@@ -473,6 +475,8 @@ export const fetchTransactionPage = (params: TransactionPageParams) =>
       limit: params.limit,
       offset: params.offset,
       anchor_date: params.anchorDate,
+      page_id: params.page?.id,
+      input: params.page?.inputs,
       ...transactionFilterQuery(params.filters),
       sort: params.sort,
       sort_dir: params.sortDirection,

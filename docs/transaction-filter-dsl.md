@@ -44,7 +44,7 @@ This document owns the transaction filter language: grammar, fields, matching se
 ## Matching semantics
 
 - Every leaf term is a transaction-level predicate unless a page's filter variable picks [records](#over-records). For record-derived fields — account, category, tag, member, currency, role, memo, record, bank_line, pending, posted — the term means "at least one active journal record satisfies this". Transaction-derived fields test the attribute directly: `transaction` reads the transaction's own ID, `lifecycle` reads the lifecycle column, `settlement`, `shape`, and `class` use their server-derived summaries, and `initiated` compares the transaction's initiated civil date. Amount terms test semantic candidates below. Boolean operators compose complete transaction-level predicates.
-- A record keeps its ID only while an edit retains it, so a `record` term stops matching once its record is removed or replaced. Projected transactions have no stored IDs: `transaction` and `record` terms never match them, and their negations do. A page's filter variable never picks a projected transaction.
+- A record keeps its ID only while an edit retains it, so a `record` term stops matching once its record is removed or replaced. Projected transactions have no stored IDs: `transaction` and `record` terms never match them, and their negations do. The table a page's filter variable gives SQL never holds a projected transaction, but a list that names the variable may show one.
 - Entity-ID literals compare journal-record references or direct recurring-definition provenance directly by stable ID without name/FQN resolution. When a filter runs, a well-formed ID that does not exist matches nothing; [Errors](#errors) says when a page refuses one.
 - `account:A and account:B` matches a transaction holding records on both accounts, because each term is an independent record-level existence test. Only a filter over records asks for both on one record.
 - `not term` matches transactions where the complete transaction-level predicate `term` is false, including amount terms evaluated over semantic candidates. Negation respects hierarchy scoping identically to the positive form.
@@ -88,7 +88,7 @@ These rules hold over transactions.
 
 ## Named values
 
-- In a page's filter variable, `$(name)` reads one of the page's values or lists, `$(query.figure)` one figure of its queries, and `$(today)` the page's date. A filter names no other filter. Everywhere else a name is an invalid request.
+- `$(name)` reads one of a page's values or lists, `$(query.figure)` one figure of its queries, and `$(today)` the page's date. A page's filter variables, a widget's own `filter` and a list request that names a page may read names. Everywhere else a name is an invalid request. A filter names no other filter.
 - A name is the whole value, unquoted: no interval, currency suffix, offset or other text around it. `category:"$(housing)"` is a category with that name.
 
 | Position | Takes |
@@ -101,6 +101,7 @@ These rules hold over transactions.
 
 - A text on `account`, `category`, `tag` or `recurring_definition` is a path: it matches the active entity at that path and every active entity under it, without `:*`. A text on `member` is that exact name, which must exist.
 - A name's value follows the rules for a literal in its place, whether the page saves it, one read is given it or a query returns it: a negative or out-of-range amount, an ID below 1, an invalid FQN and a missing member fail the filter.
+- A name reads alike for stored and projected transactions.
 - A list matches when any element does. An empty list or a missing figure matches nothing and its negation everything.
 
 ## Default exclusion
@@ -126,5 +127,5 @@ These rules hold over transactions.
 
 ## Reference zone
 
-- Relative offsets use the transactions service clock, or in a page's filter variable the instant that fixes `today` for the read. `initiated` applies the offset in the server clock's location and compares the resulting civil date there. `pending` and `posted` apply the offset in UTC and compare instants. Days and weeks are calendar units. Seconds, minutes and hours measure elapsed time.
+- Relative offsets use the transactions service clock, or in a filter that reads a page's names the instant that fixes `today` for the read. `initiated` applies the offset in the server clock's location and compares the resulting civil date there. `pending` and `posted` apply the offset in UTC and compare instants. Days and weeks are calendar units. Seconds, minutes and hours measure elapsed time.
 - RFC3339 timestamps require an explicit `Z` or numeric offset and normalize to UTC. `initiated` compares literal civil dates directly and uses the UTC civil date of an RFC3339 timestamp. Bare civil dates used with `pending` or `posted` resolve to midnight UTC, so an upper bound such as `posted<=2024-06-04` excludes timestamps later that day.

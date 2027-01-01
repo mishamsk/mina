@@ -69,6 +69,10 @@ func (s *strictServer) GetHouseholdFlowReport(ctx context.Context, request opena
 		ExcludeCategories: flowTerms(p.ExcludeCategoryId, p.ExcludeCategoryPath),
 		IncludeTags:       flowTerms(p.IncludeTagId, p.IncludeTagPath),
 		ExcludeTags:       flowTerms(p.ExcludeTagId, p.ExcludeTagPath),
+		Page:              pageRead(p.PageId, p.Input),
+	}
+	if p.Filter != nil {
+		input.Selection.Filter = *p.Filter
 	}
 	dataset, err := s.deps.DataAggregates.Household(ctx, input)
 	if err != nil {
@@ -165,11 +169,15 @@ func flowSelectionResponse(scope *dataaggregates.Selection) *openapi.FlowSelecti
 		}
 		return out
 	}
-	return &openapi.FlowSelection{
+	selection := &openapi.FlowSelection{
 		EconomicIntent: (*openapi.CategoryEconomicIntent)(scope.EconomicIntent), CategoriesAvailable: scope.CategoriesAvailable,
 		IncludeCategories: selectors(scope.IncludeCategories), ExcludeCategories: selectors(scope.ExcludeCategories),
 		IncludeTags: selectors(scope.IncludeTags), ExcludeTags: selectors(scope.ExcludeTags),
 	}
+	if scope.Filter != "" {
+		selection.Filter = &scope.Filter
+	}
+	return selection
 }
 
 func flowDatasetAPIResponse(dataset dataaggregates.Dataset) openapi.HouseholdFlowDataset {

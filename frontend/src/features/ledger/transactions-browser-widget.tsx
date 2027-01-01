@@ -8,6 +8,7 @@ import {
 } from "@/api";
 import { Toast, toastDurationMs } from "@/components/toast";
 import { WidgetToolbar } from "@/features/app-shell";
+import { useVariableFailure } from "@/features/page-names";
 import { NamesControlsContext, WidgetFrame } from "@/features/widget-frame";
 import { useWidgetControls, useWidgetUrl } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
@@ -33,7 +34,10 @@ import {
 } from "./transaction-browser-toolbar";
 import { TransactionDetailPanel } from "./transaction-detail-panel";
 import { useTransactionBrowserPage } from "./use-transaction-browser-page";
-import { useTransactionListUrl } from "./use-transaction-list-url";
+import {
+  useFilterInputsChange,
+  useTransactionListUrl,
+} from "./use-transaction-list-url";
 
 /** In Edit mode a browser that does not fill takes a screen's height too, so its rows scroll and its dock stays by them. */
 const editHeightClassName =
@@ -54,7 +58,7 @@ export const TransactionsBrowserWidget = ({
   readonly resolved?: ResolvedScope;
 }) => {
   const controls = useWidgetControls(pageRead, widgetId, resolved);
-  const list = useTransactionListUrl(config, controls);
+  const list = useTransactionListUrl(pageRead, config, controls);
   const { filters, operations, position } = list;
   const bound = useBoundEntity(resolved, filters);
   const ready = list.ready && bound.ready;
@@ -66,11 +70,17 @@ export const TransactionsBrowserWidget = ({
     detailKey,
     ready,
     filters,
+    pageRead,
     position,
     scope: resolved,
     setSearchParams,
   });
+  const failure = useVariableFailure(
+    pageRead,
+    browser.errorMessage ?? browser.refreshErrorMessage,
+  );
   const actions = operations(browser);
+  useFilterInputsChange(list, actions);
   const describedFilters = useDescribedFilters(list.intended, browser.rowsKept);
   const { chips, onClearFilterChips, onClearFilters } = useTransactionChips(
     bound.destination,
@@ -266,6 +276,7 @@ export const TransactionsBrowserWidget = ({
         ready={ready}
         amountDisplayMode={browser.amountDisplayMode}
         dateJumpAnchor={browser.dateJumpAnchor}
+        failure={failure}
         errorMessage={browser.errorMessage}
         filterError={browser.filterError}
         loading={browser.loading}

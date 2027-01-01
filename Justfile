@@ -556,6 +556,56 @@ ui-evidence port="18083": build
     fi
     exit "$status"
 
+[doc('''Serve the example report page on demo data until interrupted: five years of history, CPI months and `/pages/custom_household_spending`.
+Uses a throwaway in-memory database, no login and the next port up for a local CPI answer while it loads. Without a date the household and the page live today; with one (YYYY-MM-DD) both take it for today, so its screenshots and prints repeat.''')]
+[group('demo')]
+report-demo port="18083" date="": build
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    port={{ quote(port) }}
+    pinned_date={{ quote(date) }}
+    anchor_date="${pinned_date:-$(date +%F)}"
+    port_in_use() {
+        (exec 3<>"/dev/tcp/127.0.0.1/$1") >/dev/null 2>&1
+    }
+    for needed in "$port" "$((port + 1))"; do
+        if port_in_use "$needed"; then
+            echo "Port $needed is in use: give this recipe another port." >&2
+            exit 1
+        fi
+    done
+    root="$(mktemp -d "${TMPDIR:-/tmp}/mina-report-demo.XXXXXX")"
+    trap 'rm -rf "$root"' EXIT
+    printf '[inflation.bls]\nbase_url = "http://127.0.0.1:%s"\n' "$((port + 1))" > "$root/config.toml"
+    while IFS= read -r name; do
+        unset "$name"
+    done < <(compgen -e | grep '^MINA_' || true)
+    export XDG_CACHE_HOME="$root/cache" MINA_BACKUP_FILE_DIRECTORY="$root/backups" MINA_FX_AUTO_LOAD_ENABLED=false MINA_INFLATION_AUTO_LOAD_ENABLED=false
+
+    echo "Report demo: demo data anchored at $anchor_date on a throwaway database"
+    ./bin/mina --config-file "$root/config.toml" serve --quiet --host 127.0.0.1 --port "$port" --demo --demo-anchor-date "$anchor_date" &
+    pid="$!"
+    interrupted=false
+    trap 'interrupted=true; kill -TERM "$pid" 2>/dev/null || true' INT TERM
+    status=0
+    until port_in_use "$port" || ! kill -0 "$pid" 2>/dev/null; do
+        sleep 0.25
+    done
+    # Only the server started here is seeded: without it, whoever answers on the port is another one.
+    if kill -0 "$pid" 2>/dev/null; then
+        mise exec -- node scripts/report-demo/seed.mjs "http://127.0.0.1:$port" "$((port + 1))" "$anchor_date" ${pinned_date:+pin} || status="$?"
+        if [ "$status" -ne 0 ]; then
+            kill -TERM "$pid" 2>/dev/null || true
+        fi
+    fi
+    wait "$pid" || [ "$status" -ne 0 ] || status="$?"
+    if [ "$interrupted" = true ]; then
+        wait "$pid" 2>/dev/null || true
+        exit 0
+    fi
+    exit "$status"
+
 # List a PR's review threads with their state and comments: [--pr N] [--unresolved].
 [group('dev-tooling')]
 [positional-arguments]

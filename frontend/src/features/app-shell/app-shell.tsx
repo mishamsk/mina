@@ -1090,11 +1090,11 @@ const ShellFrame = () => {
   }, []);
 
   return (
-    <div className="bg-background text-foreground min-h-svh">
+    <div className="bg-background text-foreground paper:min-h-0 min-h-svh">
       <aside
         ref={desktopNavigationRef}
         className={cn(
-          "roomy-shell:flex fixed inset-y-0 left-0 z-10 hidden flex-col border-r-2 border-[var(--border-ink)] bg-[var(--frame)] text-[var(--frame-foreground)] shadow-[var(--shadow-pixel)]",
+          "roomy-shell:flex paper:hidden fixed inset-y-0 left-0 z-10 hidden flex-col border-r-2 border-[var(--border-ink)] bg-[var(--frame)] text-[var(--frame-foreground)] shadow-[var(--shadow-pixel)]",
           sidebarCollapsed ? "w-[76px]" : "w-64",
         )}
         aria-label="Primary"
@@ -1160,13 +1160,13 @@ const ShellFrame = () => {
 
       <main
         className={cn(
-          "roomy-shell:px-8 roomy-shell:pb-3 min-h-svh bg-[var(--ground)] bg-[linear-gradient(90deg,rgb(237_234_247_/_4%)_1px,transparent_1px),linear-gradient(180deg,rgb(237_234_247_/_4%)_1px,transparent_1px)] bg-[size:16px_16px] px-5 pt-7 pb-[calc(5.5rem+env(safe-area-inset-bottom))] transition-[margin] duration-150 ease-[steps(2)]",
+          "paper:m-0 paper:min-h-0 paper:w-[calc(10.2in-2px)] paper:bg-none paper:p-0 paper:transition-none roomy-shell:px-8 roomy-shell:pb-3 min-h-svh bg-[var(--ground)] bg-[linear-gradient(90deg,rgb(237_234_247_/_4%)_1px,transparent_1px),linear-gradient(180deg,rgb(237_234_247_/_4%)_1px,transparent_1px)] bg-[size:16px_16px] px-5 pt-7 pb-[calc(5.5rem+env(safe-area-inset-bottom))] transition-[margin] duration-150 ease-[steps(2)]",
           sidebarCollapsed ? "roomy-shell:ml-[76px]" : "roomy-shell:ml-64",
         )}
       >
         <MobileTableControlsProvider>
           <MobileTableEditPanelProvider>
-            <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+            <div className="paper:block paper:max-w-none mx-auto flex w-full max-w-7xl flex-col gap-6">
               <Outlet />
             </div>
             <div

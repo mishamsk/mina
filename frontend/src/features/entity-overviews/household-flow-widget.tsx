@@ -3,6 +3,7 @@ import { Reload } from "pixelarticons/react";
 import type { FlowReportWidgetConfig } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useFilterVariable, useVariableFailure } from "@/features/page-names";
 import {
   isMissingScope,
   MissingScopeNotice,
@@ -104,13 +105,16 @@ const HouseholdFlowWidget = ({
   readonly widgetId: string;
 }) => {
   const flow = useHouseholdFlowWidget(pageRead, widgetId, config, entity);
+  const failure = useVariableFailure(pageRead, flow.errorMessage);
   const dataset = flow.displayed?.dataset;
   const scope = dataset?.configuration.scope;
+  const filter = useFilterVariable(pageRead, scope?.filter);
   const selected =
     entity !== undefined ||
     Object.keys(config).some(
       (key) =>
         key === "economic_intent" ||
+        key === "filter" ||
         key.startsWith("include_") ||
         key.startsWith("exclude_"),
     );
@@ -149,7 +153,7 @@ const HouseholdFlowWidget = ({
                 : "Household flow could not be refreshed."}
             </p>
             <p className="text-muted-foreground mt-1 text-xs">
-              {flow.errorMessage}
+              {failure ?? flow.errorMessage}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -184,6 +188,7 @@ const HouseholdFlowWidget = ({
             }
             dataset={flow.displayed.dataset}
             following={flow.following}
+            filterLabel={filter?.label}
             displayedRequest={flow.displayed.request}
             pending={flow.loading}
             failed={!!flow.errorMessage}

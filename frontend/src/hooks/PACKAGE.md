@@ -13,6 +13,8 @@
 - Shortcut registration passes the same group to both callbacks so cleanup can identify its owner. Keep the group and callbacks stable until registration changes.
 
 - `useElementOverflow` tracks the attached element through layout, child, and content changes; a detached ref is not overflowing. The default tolerance is one pixel. Pass zero to detect single-pixel clipping.
+- `useElementSize` measures synchronously in a layout effect, so what depends on it paints once at its size. It measures again in the turn that lays the page out for paper.
+- `watchPrinting` puts the root's `paper` class on before it redraws synchronously and takes it off after printing; `usePaper` is for what CSS cannot size. App startup registers it once.
 - `useOutsidePointerClose` closes on capture-phase outside `pointerdown` but treats the referenced panel, dialogs, alert dialogs, modal backdrops, popovers, pickers, selects, tooltips and toasts as inside. Callers add selectors for anything else that leaves the panel open, such as rows, page help or a working panel without a dialog role.
 
 ## Boundaries

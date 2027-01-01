@@ -91,6 +91,8 @@ export type TransactionFilterExpression =
       readonly kind: "term";
       readonly field: string;
       readonly entityId?: boolean;
+      /** The value is a name of the page, written `$(name)`. */
+      readonly named?: boolean;
       readonly operator: TransactionFilterOperator;
       readonly scoped?: boolean;
       readonly value: string;
@@ -188,8 +190,10 @@ const term = (
   value: string,
   scoped = false,
   entityId = false,
+  named = false,
 ): TransactionFilterExpression => ({
   ...(entityId ? { entityId } : {}),
+  ...(named ? { named } : {}),
   field,
   kind: "term",
   operator,
@@ -429,7 +433,7 @@ const serializeTransactionFilterExpression = (
   switch (expression.kind) {
     case "term":
       return `${expression.field}${expression.operator}${
-        expression.entityId
+        expression.entityId || expression.named
           ? expression.value
           : quoteFilterValue(
               expression.value,
@@ -512,6 +516,11 @@ const tokenizeFilterExpression = (
       position += 1;
     }
     while (filterWhitespace.test(text[position] ?? "")) position += 1;
+    if (text.startsWith("$(", position)) {
+      const end = text.indexOf(")", position);
+      if (end < 0) return undefined;
+      position = end + 1;
+    }
     if (text[position] === '"') {
       let closed = false;
       position += 1;
@@ -588,6 +597,25 @@ const splitFilterTerm = (
   }
   return undefined;
 };
+
+const namePattern = /^\$\(([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)\)$/;
+
+/** The variable a list's `filter` names when it is `$(id)` alone, in place of an expression. */
+export const namedFilterVariable = (filter: string | undefined) =>
+  filter && namePattern.exec(filter)?.[1];
+
+/** The page variables that terms take their values from. Only a read that names the page can answer such a filter. */
+export const filterVariables = (
+  source: string | undefined,
+): readonly string[] =>
+  (tokenizeFilterExpression(source ?? "") ?? []).flatMap((token) => {
+    if (token.kind !== "word") return [];
+    const { rawValue = "" } = splitFilterTerm(token.text) ?? {};
+    return namePattern.exec(rawValue)?.[1]?.split(".", 1) ?? [];
+  });
+
+export const filterReadsNames = (source: string | undefined): boolean =>
+  filterVariables(source).length > 0;
 
 const isEntityLiteral = (field: string, operator: string, rawValue: string) =>
   operator === ":" && idLiteralFields.has(field) && rawValue.startsWith("#");
@@ -727,6 +755,7 @@ const parseTransactionFilterExpression = (
           value,
           scoped,
           isEntityLiteral(split.field, split.operator, split.rawValue),
+          namePattern.test(split.rawValue),
         );
   };
   const expression = parseOr(0);
@@ -1215,6 +1244,7 @@ const filterRowsFromExplicitGroups = (
 export const transactionFilterRows = (
   filters: TransactionFilters,
 ): readonly TransactionFilterRow[] | undefined => {
+  if (filterReadsNames(filters.filterText)) return undefined;
   if (!filters.expression) {
     return filters.filterText !== undefined ? undefined : [{ chips: [] }];
   }

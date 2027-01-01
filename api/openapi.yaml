@@ -496,7 +496,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "200":
-          description: SQL result in query order.
+          description: SQL result with its rows in display order.
           content:
             application/json:
               schema:
@@ -515,30 +515,45 @@ paths:
       summary: Run a stored SQL widget by page and widget ID.
       parameters:
         - $ref: "#/components/parameters/PageID"
-        - name: widget_id
-          in: path
-          required: true
-          schema:
-            $ref: "#/components/schemas/PageWidgetID"
-        - name: input
-          description: "One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables."
-          in: query
-          required: false
-          style: form
-          explode: true
-          schema:
-            type: array
-            minItems: 1
-            items: {type: string, minLength: 1}
+        - $ref: "#/components/parameters/WidgetID"
+        - $ref: "#/components/parameters/PageInput"
       responses:
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "200":
-          description: SQL result in query order.
+          description: SQL result with its rows in display order.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/SQLWidgetResult"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+  /api/pages/{page_id}/widgets/{widget_id}/figures:
+    get:
+      operationId: getWidgetFigures
+      tags:
+        - pages
+      summary: Read the figures a stored big number or live text widget quotes.
+      description: Answers for a `stat` widget and for a `markdown` widget with `live`; any other widget is not found. A variable that cannot be worked out fails only the figures that need it, so the read still answers 200 with each figure's own state.
+      parameters:
+        - $ref: "#/components/parameters/PageID"
+        - $ref: "#/components/parameters/WidgetID"
+        - $ref: "#/components/parameters/PageInput"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: The widget's figures.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WidgetFigures"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "404":
@@ -700,8 +715,17 @@ paths:
       tags:
         - overview
       summary: Get a household or selected flow report.
-      description: Returns household net flow by default. Select by expense or income intent and include or exclude Categories and Tags by leaf ID or literal path. Match any inclusion per dimension, then apply exclusions. Categories filter economic records. Tags match whole transactions. Selection applies to cards and chart. Contributor exclusions affect only the chart after ranking. The metric is net spend, net income or net flow. Net flow measures the selected checkbook-accounting change in the tracked household position. It does not measure exact household net worth. Transfer movement is excluded.
+      description: Returns household net flow by default. Select by expense or income intent and include or exclude Categories and Tags by leaf ID or literal path. Match any inclusion per dimension, then apply exclusions. Categories filter economic records. Tags match whole transactions. Selection applies to cards and chart. Contributor exclusions affect only the chart after ranking. The metric is net spend, net income or net flow. Net flow measures the selected checkbook-accounting change in the tracked household position. It does not measure exact household net worth. Transfer movement is excluded. With `page_id` and `filter`, a filter variable of that page narrows the report further.
       parameters:
+        - name: page_id
+          in: query
+          description: The page that declares `filter`.
+          schema: {type: string, minLength: 1}
+        - name: filter
+          in: query
+          description: The ID of a filter variable of the page. Over transactions it narrows the transactions the report matches, over records the records it sums, beside the other selectors.
+          schema: {type: string, minLength: 1}
+        - $ref: "#/components/parameters/PageInput"
         - name: economic_intent
           in: query
           style: form
@@ -800,6 +824,8 @@ paths:
                 $ref: "#/components/schemas/HouseholdFlowDataset"
         "400":
           $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
   /api/background-operations:
@@ -3729,11 +3755,19 @@ paths:
             pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}$
             format: date
         - name: filter
-          description: "Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:\"%lisbon%\"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:\"Food:*\"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:\"Food:*\" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND."
+          description: "Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:\"%lisbon%\"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:\"Food:*\"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:\"Food:*\" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND."
           in: query
           required: false
           schema:
             type: string
+        - name: page_id
+          in: query
+          required: false
+          description: "The page whose names `filter` may read, each written `$(name)` as the whole value of a term: a `value` or `list` variable, one figure of a `query` variable, or `today`. Without it a filter reads no names."
+          schema:
+            type: string
+            minLength: 1
+        - $ref: "#/components/parameters/PageInput"
         - name: transaction_class
           description: "Filter by one or more server-derived transaction classes."
           in: query
@@ -3761,6 +3795,8 @@ paths:
                 $ref: "#/components/schemas/TransactionListResponse"
         "400":
           $ref: "#/components/responses/InvalidRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
     post:
       operationId: createTransaction
       tags:
@@ -4771,6 +4807,23 @@ components:
       schema:
         type: string
         minLength: 1
+    WidgetID:
+      name: widget_id
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/PageWidgetID"
+    PageInput:
+      name: input
+      description: "One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables."
+      in: query
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: array
+        minItems: 1
+        items: {type: string, minLength: 1}
     PageView:
       name: view
       in: query
@@ -6726,11 +6779,12 @@ components:
     FlowSelection:
       type: object
       additionalProperties: false
-      description: Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path.
+      description: Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path. `filter` is the ID of the page's filter variable the request names.
       required: [include_categories, exclude_categories, include_tags, exclude_tags, categories_available]
       properties:
         economic_intent:
           $ref: "#/components/schemas/CategoryEconomicIntent"
+        filter: {type: string}
         categories_available: {type: boolean}
         include_categories:
           type: array
@@ -8033,8 +8087,11 @@ components:
         - $ref: "#/components/schemas/SQLPageWidget"
         - $ref: "#/components/schemas/MarkdownPageWidget"
         - $ref: "#/components/schemas/DividerPageWidget"
+        - $ref: "#/components/schemas/GroupPageWidget"
         - $ref: "#/components/schemas/ControlsPageWidget"
         - $ref: "#/components/schemas/PeriodControlPageWidget"
+        - $ref: "#/components/schemas/StatPageWidget"
+        - $ref: "#/components/schemas/InputPageWidget"
     PageScope:
       description: "The entity a page's shell supplies to widgets that bind `{\"source\":\"shell\"}`: one Account, Category or Tag leaf by `id` or group by `path`, one Member by `id`, or one read from the URL. Any page may declare one or none; a page serving a page role keeps the scope that role needs, so a write leaving a role without it is rejected as a conflict."
       oneOf:
@@ -8149,7 +8206,7 @@ components:
     PageWidgetTitle:
       type: string
       minLength: 1
-      description: Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+      description: Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
     PageWidgetShowHeader:
       type: boolean
       description: Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
@@ -8163,6 +8220,10 @@ components:
       allOf:
         - $ref: "#/components/schemas/PageWidgetID"
       description: The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and, as the page's `primary_widget`, the page address.
+    PageWidgetGroup:
+      allOf:
+        - $ref: "#/components/schemas/PageWidgetID"
+      description: The `group` widget on the same page whose card holds this widget, drawn flat under a smaller title.
     ControlsPageWidget:
       type: object
       additionalProperties: false
@@ -8448,6 +8509,8 @@ components:
           $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
+        group:
+          $ref: "#/components/schemas/PageWidgetGroup"
         config:
           $ref: "#/components/schemas/SQLWidgetConfig"
     MarkdownPageWidget:
@@ -8472,6 +8535,8 @@ components:
           $ref: "#/components/schemas/PageWidgetTitle"
         show_header:
           $ref: "#/components/schemas/PageWidgetShowHeader"
+        group:
+          $ref: "#/components/schemas/PageWidgetGroup"
         config:
           $ref: "#/components/schemas/MarkdownWidgetConfig"
     MarkdownWidgetConfig:
@@ -8483,6 +8548,270 @@ components:
           type: string
           minLength: 1
           description: Nonblank CommonMark with GFM tables, strikethrough and task lists, stored as written. Headings rank below the widget heading. Raw HTML shows as written text, images show only their alt text, and links open in-app paths in place and other URLs natively.
+        live:
+          type: boolean
+          description: Makes `text` live text, which quotes the page's figures as `label` of a `stat` widget does. A figure's value is never read as Markdown, and one inside code or a link address stays as written. Without it `{{` is written text.
+    GroupPageWidget:
+      type: object
+      additionalProperties: false
+      description: One titled card holding the `markdown`, `sql` and `stat` widgets that name it in `group`, in the page's order. A group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - group
+          x-enum-varnames: [GroupPageWidgetKindGroup]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        config:
+          $ref: "#/components/schemas/GroupWidgetConfig"
+    GroupWidgetConfig:
+      type: object
+      additionalProperties: false
+      properties:
+        split:
+          type: array
+          description: How the card's columns share a row, such as `[1,3]` to give text more room than a figure. Its narrow and wide widgets then fill the columns in order, whichever of the two they are.
+          items: {type: number, format: double}
+    StatPageWidget:
+      type: object
+      additionalProperties: false
+      description: A big number, one value under its label with caption lines.
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - stat
+          x-enum-varnames: [StatPageWidgetKindStat]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        group:
+          $ref: "#/components/schemas/PageWidgetGroup"
+        config:
+          $ref: "#/components/schemas/StatWidgetConfig"
+    StatWidgetConfig:
+      type: object
+      additionalProperties: false
+      description: 'Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}` or `{"label":"Travel","measure":"net_spend","filter":"travel","from":"$(dates.year_start)","to":"$(dates.cutoff)","compare":"previous_year"}`. Give `value`, or `measure` with its `filter`, `from` and `to`, which wins over a `value`.'
+      required: [label]
+      properties:
+        label:
+          $ref: "#/components/schemas/LiveText"
+        value:
+          $ref: "#/components/schemas/LiveText"
+        measure:
+          $ref: "#/components/schemas/PageMeasure"
+        filter:
+          type: string
+          description: The ID of the filter variable whose picks the measure adds up or counts.
+        from:
+          type: string
+          description: "The first initiated date of the window: YYYY-MM-DD, or `$(name)` for a date value, a date figure or `today`."
+        to:
+          type: string
+          description: The last initiated date of the window, written as `from` is.
+        compare:
+          type: string
+          enum: [previous_year]
+          x-enum-varnames: [StatComparePreviousYear]
+          description: Compares with the same window a year earlier and the same filter.
+        captions:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveText"
+        align:
+          type: string
+          enum: [left, center]
+          x-enum-varnames: [StatLeft, StatCenter]
+          description: Left when omitted. Centered, the value always sits above its details.
+    InputPageWidget:
+      type: object
+      additionalProperties: false
+      description: A date field, a number field or a choice that sets one page value for the session. Every block that reads the variable follows it. The label is the variable's own.
+      required:
+        - id
+        - kind
+        - config
+      properties:
+        id:
+          $ref: "#/components/schemas/PageWidgetID"
+        kind:
+          type: string
+          enum:
+            - input
+          x-enum-varnames: [InputPageWidgetKindInput]
+        width:
+          $ref: "#/components/schemas/PageWidgetWidth"
+        title:
+          $ref: "#/components/schemas/PageWidgetTitle"
+        show_header:
+          $ref: "#/components/schemas/PageWidgetShowHeader"
+        config:
+          $ref: "#/components/schemas/InputWidgetConfig"
+    InputWidgetConfig:
+      type: object
+      additionalProperties: false
+      description: 'Example: `{"variable":"as_of"}` or `{"variable":"trip","choices":["Trips:Lisbon","Trips:Kyoto"]}`.'
+      required: [variable]
+      properties:
+        variable:
+          type: string
+          description: The ID of the `value` variable it sets. A text variable needs `choices`.
+        choices:
+          type: array
+          description: Offers these values and the variable's own instead of a field, written as its `value` is. Up to four are buttons and more are a select.
+          items:
+            oneOf:
+              - type: string
+              - type: integer
+                format: int64
+    PageMeasure:
+      type: string
+      enum: [net_spend, net_income, net_flow, count, amount]
+      x-enum-varnames: [PageMeasureNetSpend, PageMeasureNetIncome, PageMeasureNetFlow, PageMeasureCount, PageMeasureAmount]
+      description: "What to add up in USD over the active transactions the window holds. `net_spend`, `net_income` and `net_flow` add each record's contribution by its role, over every record of the transactions a filter picks or over the records it picks. `count` counts what the filter picks. `amount` takes a filter over records and adds their stored USD amounts with their signs, whatever their roles."
+    LiveText:
+      type: string
+      description: "Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it."
+    WidgetFigures:
+      type: object
+      required: [today, today_ends_at, figures, failures]
+      properties:
+        today:
+          $ref: "#/components/schemas/ReadToday"
+        today_ends_at:
+          $ref: "#/components/schemas/ReadTodayEndsAt"
+        figures:
+          type: array
+          description: One entry for each different `{{…}}` of the widget, in order of first appearance.
+          items:
+            $ref: "#/components/schemas/WidgetFigure"
+        measure:
+          $ref: "#/components/schemas/WidgetMeasure"
+        failures:
+          type: array
+          description: One entry for each variable the widget needs that could not be worked out by itself.
+          items:
+            $ref: "#/components/schemas/WidgetFailure"
+    WidgetFigure:
+      type: object
+      required: [text, type, state]
+      properties:
+        text:
+          type: string
+          description: What stands between the braces, as written.
+        type:
+          type: string
+          enum: [text, integer, decimal, date]
+          x-enum-varnames: [FigureText, FigureInteger, FigureDecimal, FigureDate]
+        format:
+          $ref: "#/components/schemas/FigureFormat"
+        state:
+          type: string
+          enum: [value, missing, failed]
+          x-enum-varnames: [FigureHasValue, FigureMissing, FigureFailed]
+          description: "`missing` when its query returned NULL or no row, and `failed` when a variable it needs could not be worked out."
+        value:
+          type: string
+          description: The value as a SQL cell gives it. Only in state `value`.
+        variable:
+          type: string
+          description: The ID of the variable in `failures` that failed it. Only in state `failed`.
+    WidgetMeasure:
+      type: object
+      description: The measure of a `stat` widget that has one. In the states `missing` and `failed` its `value` and `change_percent` are null and its window, `matched`, `unconverted` and baseline are absent.
+      required: [measure, counts, state, value, change_percent]
+      properties:
+        measure:
+          $ref: "#/components/schemas/PageMeasure"
+        counts:
+          type: string
+          enum: [transactions, records]
+          x-enum-varnames: [MeasureCountsTransactions, MeasureCountsRecords]
+          description: What its filter picks.
+        state:
+          type: string
+          enum: [value, missing, failed]
+          x-enum-varnames: [MeasureHasValue, MeasureMissing, MeasureFailed]
+          description: "`missing` when a date of the window has no value, and `failed` when its filter or a date could not be worked out."
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        matched:
+          type: integer
+          format: int64
+          description: How many transactions or records the filter picks in the window. This is what `count` shows.
+        value:
+          type: string
+          nullable: true
+          description: The sum in USD. Null for `count`, and when records count but none has a stored USD amount.
+        unconverted:
+          type: integer
+          format: int64
+          description: How many records the sum leaves out for lack of a stored USD amount.
+        baseline:
+          $ref: "#/components/schemas/WidgetMeasureBaseline"
+        change_percent:
+          type: string
+          nullable: true
+          description: The signed change from the baseline in percent, of `matched` for `count` and of `value` for a sum. Null without `compare`, when a sum has no value on either side, when the baseline is zero and when the percent does not fit DECIMAL(18,8).
+    WidgetMeasureBaseline:
+      type: object
+      description: The same window a year earlier. Only with `compare`.
+      required: [from, to, matched, unconverted, value]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        matched:
+          type: integer
+          format: int64
+        unconverted:
+          type: integer
+          format: int64
+          description: As in the measure.
+        value:
+          type: string
+          nullable: true
+          description: As in the measure.
+    WidgetFailure:
+      type: object
+      required: [variable, label, message]
+      properties:
+        variable:
+          type: string
+        label:
+          type: string
+          description: The variable's name for people.
+        message:
+          type: string
+          description: The reason by field, such as `variables[2].sql`, as the SQL data read gives it.
     DividerPageWidget:
       type: object
       additionalProperties: false
@@ -8512,6 +8841,59 @@ components:
           $ref: "#/components/schemas/SQLWidgetQuery"
         display:
           $ref: "#/components/schemas/SQLWidgetDisplay"
+        formats:
+          $ref: "#/components/schemas/SQLWidgetFormats"
+        chart:
+          $ref: "#/components/schemas/SQLWidgetChart"
+    SQLWidgetChart:
+      type: object
+      additionalProperties: false
+      description: 'How a `bar`, `combo` or `scatter` display draws. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines` and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.'
+      properties:
+        orientation:
+          type: string
+          enum: [upright, sideways]
+          x-enum-varnames: [BarUpright, BarSideways]
+          description: Upright when omitted.
+        stack:
+          type: boolean
+          description: Stacks a row's series into one bar that carries its total.
+        shares:
+          type: boolean
+          description: Stacks a row's series into one bar of shares of 100%, which draws positive amounts only. A single sideways bar of shares draws as a strip whose legend carries the amounts.
+        light:
+          type: array
+          description: Bars drawn lighter, each as an estimate or a restatement of the bars before it, whose color it shares.
+          items: {type: string}
+        lines:
+          type: array
+          description: Up to two series drawn as lines, such as a forecast or a target.
+          items: {type: string}
+        x:
+          type: string
+          description: The numeric column that places a mark along the horizontal axis, whose title is the column's name.
+        y:
+          type: string
+          description: The numeric column that places a mark along the vertical axis, whose title is the column's name.
+        size:
+          type: string
+          description: The numeric column that scales a mark's area.
+        series:
+          type: string
+          description: The column that gives a mark its color and shape and names them in the legend.
+        name:
+          type: string
+          description: The column that names a mark in its tooltip.
+    SQLWidgetFormats:
+      type: object
+      description: 'How columns read, by the name the query returns, in table cells and in a chart''s axis, labels, legend and tooltip. The read refuses a name that is not a column. Example: `{"Recorded":"usd","Bought":"month"}`.'
+      additionalProperties:
+        $ref: "#/components/schemas/FigureFormat"
+    FigureFormat:
+      type: string
+      description: "How one figure reads. `usd` is Mina's exact amount (19,604.72 $), `usd_compact` $18.4k, `usd_compact_signed` +$1.1k, `pct` 34% and `pct_signed` +12.4% of a value already in percent, and `number` 1,204; these take integers and decimals. `date` is Oct 31, `month` Sep 2026 and `month_name` Sep; these take dates. In a chart a `usd` format reads compact on the axis and labels and exact in the tooltip."
+      enum: [usd, usd_compact, usd_compact_signed, pct, pct_signed, number, date, month, month_name]
+      x-enum-varnames: [FormatUSD, FormatUSDCompact, FormatUSDCompactSigned, FormatPct, FormatPctSigned, FormatNumber, FormatDate, FormatMonth, FormatMonthName]
     SQLWidgetQuery:
       type: string
       description: >-
@@ -8520,12 +8902,12 @@ components:
         Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index.
         Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads.
         Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database.
-        Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
+        Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
     SQLWidgetDisplay:
       type: string
-      description: Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
-      enum: [table, trend]
-      x-enum-varnames: [SQLDisplayTable, SQLDisplayTrend]
+      description: Table keeps every column. Trend draws numeric series over its first column, with nulls for gaps, and puts the rows in date order when that column is a date. Bar draws numeric series over its first column, in row order. Combo draws what bar does, and the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut takes a name first and then a numeric amount. Rows with a negative amount are no slices and come last; of more than five others the read keeps the five largest not named Other, in row order, and adds up the rest in a row named Other after them.
+      enum: [table, trend, bar, combo, scatter, donut]
+      x-enum-varnames: [SQLDisplayTable, SQLDisplayTrend, SQLDisplayBar, SQLDisplayCombo, SQLDisplayScatter, SQLDisplayDonut]
     SQLWidgetPreview:
       type: object
       additionalProperties: false
@@ -8536,6 +8918,10 @@ components:
           $ref: "#/components/schemas/SQLWidgetQuery"
         display:
           $ref: "#/components/schemas/SQLWidgetDisplay"
+        formats:
+          $ref: "#/components/schemas/SQLWidgetFormats"
+        chart:
+          $ref: "#/components/schemas/SQLWidgetChart"
         variables:
           $ref: "#/components/schemas/PageVariables"
         inputs:
@@ -8559,14 +8945,40 @@ components:
             items:
               type: string
               nullable: true
+        chart:
+          $ref: "#/components/schemas/SQLWidgetChartFigures"
         today:
-          type: string
-          format: date
-          description: The server's date this read used as `$today`.
+          $ref: "#/components/schemas/ReadToday"
         today_ends_at:
+          $ref: "#/components/schemas/ReadTodayEndsAt"
+    ReadToday:
+      type: string
+      format: date
+      description: The server's date this read used as `today`.
+    ReadTodayEndsAt:
+      type: string
+      format: date-time
+      description: The instant the server's date next changes, when a new read may differ.
+    SQLWidgetChartFigures:
+      type: object
+      description: What a display adds to its rows, so that no reader sums or divides. Absent for a display that adds nothing.
+      properties:
+        totals:
+          type: array
+          description: The sum of each row of a stack, without negative amounts in a bar of shares. Null when the row holds no value to add up.
+          items: {type: string, nullable: true}
+        total:
           type: string
-          format: date-time
-          description: The instant the server's date next changes, when a new read may differ.
+          description: The sum of a donut's slices. Absent when no slice holds an amount.
+        shares:
+          type: array
+          description: The percent of its row for each series of each row of a bar of shares, or the percent of the total for each row of a donut. Null for a missing or negative value and for a sum of zero.
+          items:
+            type: array
+            items: {type: string, nullable: true}
+        not_drawn:
+          type: integer
+          description: How many negative amounts a donut or a bar of shares leaves out. Absent when there is none.
     SQLWidgetColumn:
       type: object
       required: [name, type]
@@ -8584,7 +8996,7 @@ components:
     FlowReportWidgetConfig:
       type: object
       additionalProperties: false
-      description: The flow report request, field for field; omitted fields take the report defaults, and a report following a Category leaf requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
+      description: The flow report request, field for field, without its `page_id` and `input`, which the page supplies. Omitted fields take the report defaults, and a report following a Category leaf requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
       properties:
         economic_intent:
           $ref: "#/components/schemas/CategoryEconomicIntent"
@@ -8604,6 +9016,10 @@ components:
           $ref: "#/components/schemas/FlowPaths"
         exclude_tag_path:
           $ref: "#/components/schemas/FlowPaths"
+        filter:
+          type: string
+          minLength: 1
+          description: The ID of a filter variable of the page. Over transactions it narrows the transactions the report matches, over records the records it sums, beside its other selectors.
         breakdown:
           $ref: "#/components/schemas/HouseholdFlowBreakdownDimension"
         grain:
@@ -8659,7 +9075,7 @@ components:
           description: Number of rows.
         filter:
           type: string
-          description: Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
+          description: Fixed transaction filter expression in the transaction filter DSL, whose terms may read the page's names as `$(name)`, or `$(id)` alone for a filter variable over transactions. Entities it names must resolve when saved.
         style:
           type: string
           enum:
@@ -9018,7 +9434,7 @@ components:
             - browse
           x-enum-varnames: [TransactionsBrowseWidgetConfigFormBrowse]
         filter:
-          description: "Default transaction filter expression; see the transaction list `filter` parameter."
+          description: "Default transaction filter expression; see the transaction list `filter` parameter. Its terms may read the page's names as `$(name)`, and `$(id)` alone stands for a filter variable over transactions."
           type: string
         transaction_class:
           description: "Default transaction classes."
@@ -9056,7 +9472,7 @@ components:
             - full
           x-enum-varnames: [TransactionsFullWidgetConfigFormFull]
         filter:
-          description: "Default transaction filter expression; see the transaction list `filter` parameter."
+          description: "Default transaction filter expression; see the transaction list `filter` parameter. Its terms may read the page's names as `$(name)`, and `$(id)` alone stands for a filter variable over transactions."
           type: string
         transaction_class:
           description: "Default transaction classes."
@@ -9341,6 +9757,7 @@ components:
         - definition
         - source
         - notices
+        - reads
       properties:
         definition:
           $ref: "#/components/schemas/PageDefinition"
@@ -9350,6 +9767,30 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PageNotice"
+        reads:
+          $ref: "#/components/schemas/PageReads"
+    PageReads:
+      type: object
+      additionalProperties: false
+      description: The variables that each variable and each widget of the page reads, directly or through other variables, by ID and in the page's order. Worked out from the definition and never part of it. What reads no variable is left out.
+      required:
+        - variables
+        - widgets
+      properties:
+        variables:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          description: By the reading variable's ID.
+        widgets:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          description: By the reading widget's ID.
     InflationIndexChoice:
       type: object
       additionalProperties: false

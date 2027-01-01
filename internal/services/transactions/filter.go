@@ -9,13 +9,10 @@ const (
 	maxFilterRelativeMagnitude = 100000
 )
 
-func (s *Service) resolveTransactionFilter(ctx context.Context, text string) (*ResolvedFilter, error) {
-	expression, err := ParseFilter(text, s.clock.Now(), nil)
-	if err != nil {
-		return nil, err
+// parseListFilter parses a list's filter, with the names of its page when it has one.
+func (s *Service) parseListFilter(ctx context.Context, text string, page PageRead) (FilterExpression, error) {
+	if page.ID != "" {
+		return s.pages.ParsePageFilter(ctx, page, text)
 	}
-	if err := ResolveFilterEntities(expression, s.activeFilterEntity(ctx)); err != nil {
-		return nil, err
-	}
-	return &ResolvedFilter{Expression: expression}, nil
+	return ParseFilter(text, s.clock.Now(), nil)
 }

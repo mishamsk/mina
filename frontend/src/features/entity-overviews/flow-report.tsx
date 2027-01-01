@@ -15,11 +15,16 @@ import type {
   AccountingHistoryRange,
   HouseholdFlowBreakdownSeries,
   HouseholdFlowDataset,
-  HouseholdFlowMetricValue,
   HouseholdFlowReportQuery,
   HouseholdFlowSelection,
 } from "@/api";
 import { householdFlowSelectionFromDataset } from "@/api";
+import {
+  BarSwatch,
+  HoverBand,
+  overlayLine,
+  seriesSlot,
+} from "@/components/chart-parts";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,7 +41,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { UnconvertedDisclosure } from "@/components/unconverted-disclosure";
 import { formatDecimalAmount } from "@/features/ledger";
+import { seriesFormat } from "@/features/page-figures";
 import {
   anchorDateFromPeriod,
   FlowWindowControl,
@@ -44,6 +51,7 @@ import {
   periodLabel,
   useHistoryRange,
 } from "@/features/period-control";
+import { axisTicks } from "@/utils/chart-layout";
 
 import { FlowReportDetails } from "./flow-report-details";
 import {
@@ -56,23 +64,8 @@ type ChartDatum = Record<string, number | string | null> & {
   readonly periodLabel: string;
 };
 
-const seriesPalette = [
-  "var(--chart-1)",
-  "var(--chart-2)",
-  "var(--chart-3)",
-  "var(--chart-4)",
-  "var(--chart-5)",
-  "var(--muted-foreground)",
-] as const;
-
-const seriesColor = (index: number): string =>
-  seriesPalette[index % seriesPalette.length] ?? "var(--muted-foreground)";
-
 const formatUSDAmount = (amount: string, positiveSign = false): string =>
   `≈ ${formatDecimalAmount(amount, "USD", { positiveSign })}`;
-
-const formatUSDAxisTick = (amount: string, positiveSign = false): string =>
-  `${formatUSDAmount(amount, positiveSign)} USD`;
 
 const USDValue = ({
   amount,
@@ -97,20 +90,6 @@ export const metricLabel = (dataset: HouseholdFlowDataset): string =>
     net_flow: "Net flow",
   })[dataset.configuration.core_metric];
 
-const UnconvertedDisclosure = ({
-  label,
-  value,
-}: {
-  readonly label?: string;
-  readonly value: HouseholdFlowMetricValue;
-}) =>
-  value.unconverted_count > 0 ? (
-    <span className="text-muted-foreground text-xs">
-      {label ? `${label}: ` : ""}
-      {value.unconverted_count} unconverted
-    </span>
-  ) : null;
-
 const ComparisonMetric = ({
   label,
   comparison,
@@ -132,8 +111,14 @@ const ComparisonMetric = ({
       {monthLabel(comparison.baseline_month)}
     </p>
     <div className="flex flex-wrap gap-x-3">
-      <UnconvertedDisclosure label="Current" value={comparison.current} />
-      <UnconvertedDisclosure label="Baseline" value={comparison.baseline} />
+      <UnconvertedDisclosure
+        label="Current"
+        count={comparison.current.unconverted_count}
+      />
+      <UnconvertedDisclosure
+        label="Baseline"
+        count={comparison.baseline.unconverted_count}
+      />
     </div>
   </div>
 );
@@ -161,7 +146,9 @@ export const FlowReportTopLine = ({
         <p className="text-muted-foreground mt-1 text-xs">
           Through today · {monthLabel(dataset.top_line.current_month, true)}
         </p>
-        <UnconvertedDisclosure value={dataset.top_line.current_month_total} />
+        <UnconvertedDisclosure
+          count={dataset.top_line.current_month_total.unconverted_count}
+        />
       </div>
       <div className="min-w-0 px-4 py-3">
         <dt className="font-heading text-muted-foreground text-xs font-semibold uppercase">
@@ -178,7 +165,9 @@ export const FlowReportTopLine = ({
           {monthLabel(dataset.top_line.trailing_three_month_end)}
         </p>
         <UnconvertedDisclosure
-          value={dataset.top_line.trailing_three_month_average}
+          count={
+            dataset.top_line.trailing_three_month_average.unconverted_count
+          }
         />
       </div>
       <ComparisonMetric
@@ -235,6 +224,27 @@ const chartPresentation = (dataset: HouseholdFlowDataset) => {
     return row as ChartDatum;
   });
   return data;
+};
+
+const formatTick = seriesFormat("usd").axis;
+
+/** The ticks of the value axis, which hold every bar, each group of a period stacked by itself, and the line. */
+const chartTicks = ({
+  configuration,
+  periods,
+}: HouseholdFlowDataset): number[] => {
+  const ends = periods.flatMap(({ stacks, trend }) => [
+    Number(trend.amount_usd),
+    ...configuration.bar_groups.flatMap((group) => {
+      const amounts = stacks
+        .filter((stack) => stack.bar_group === group)
+        .map((stack) => Number(stack.amount_usd));
+      return [Math.min, Math.max].map((end) =>
+        amounts.reduce((total, amount) => total + end(0, amount), 0),
+      );
+    }),
+  ]);
+  return axisTicks(Math.min(...ends), Math.max(...ends), formatTick);
 };
 
 const orderedSeriesIndexes = (
@@ -370,11 +380,7 @@ const BreakdownControl = ({
                   onExcludedChange([...next]);
                 }}
               />
-              <span
-                className="size-3 shrink-0 border border-[var(--border-ink)]"
-                style={{ backgroundColor: seriesColor(index) }}
-                aria-hidden="true"
-              />
+              <BarSwatch slot={seriesSlot(index)} />
               {deeperHref ? (
                 <Tooltip asChild label={series.fqn ?? series.label}>
                   <Link
@@ -403,7 +409,7 @@ const BreakdownControl = ({
           );
         })}
       </ul>
-      <div className="mt-auto flex flex-wrap items-end justify-between gap-3 border-t-2 border-[var(--border-ink)] pt-4">
+      <div className="paper:hidden mt-auto flex flex-wrap items-end justify-between gap-3 border-t-2 border-[var(--border-ink)] pt-4">
         <div>
           <span className="font-heading block text-xs font-semibold uppercase">
             Named
@@ -516,7 +522,7 @@ const RealUnavailableHintRow = ({
 }) => {
   const hint = realUnavailableHint(readiness);
   return (
-    <div className="text-muted-foreground mt-2 grid text-xs">
+    <div className="paper:hidden text-muted-foreground mt-2 grid text-xs">
       {realUnavailableStates.map((state, index) => (
         <div
           key={index}
@@ -617,6 +623,7 @@ const InflationAdjustmentControl = ({
 
 const FlowChart = ({
   dataset,
+  filterLabel,
   historyRange,
   onRetryReadiness,
   onSelectionChange,
@@ -624,6 +631,7 @@ const FlowChart = ({
   selection,
 }: {
   readonly dataset: HouseholdFlowDataset;
+  readonly filterLabel: string | undefined;
   readonly historyRange?: AccountingHistoryRange;
   readonly onRetryReadiness: () => void;
   readonly onSelectionChange: (next: HouseholdFlowSelection) => void;
@@ -634,6 +642,7 @@ const FlowChart = ({
   const chartTitleId = useId();
   const trendId = useId();
   const data = useMemo(() => chartPresentation(dataset), [dataset]);
+  const ticks = chartTicks(dataset);
   const signedValues = dataset.configuration.core_metric === "net_flow";
   const trendLabel =
     dataset.configuration.trend === "rolling_average"
@@ -649,7 +658,7 @@ const FlowChart = ({
     dataset.breakdown.forEach((series, index) => {
       for (const group of dataset.configuration.bar_groups) {
         config[chartKey(index, group)] = {
-          color: seriesColor(index),
+          color: seriesSlot(index).ink,
           label: `${series.label} · ${barGroupLabel(group)}`,
         };
       }
@@ -674,6 +683,7 @@ const FlowChart = ({
               activity
             </h2>
             <FlowReportDetails
+              filterLabel={filterLabel}
               inflation={dataset.inflation}
               metric={metricLabel(dataset)}
               scope={dataset.configuration.scope}
@@ -685,7 +695,7 @@ const FlowChart = ({
             {trendLabel.toLowerCase()}
           </p>
         </div>
-        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+        <div className="paper:hidden flex max-w-full min-w-0 flex-wrap items-center gap-2">
           <InflationAdjustmentControl
             hintId={inflationHintId}
             onSelectionChange={onSelectionChange}
@@ -723,7 +733,6 @@ const FlowChart = ({
       <ChartContainer
         config={chartConfig}
         className="mt-4 aspect-auto h-[22rem] w-full"
-        initialDimension={{ width: 720, height: 352 }}
       >
         <ComposedChart
           accessibilityLayer
@@ -740,13 +749,14 @@ const FlowChart = ({
           <YAxis
             tickLine={false}
             axisLine={false}
-            tickFormatter={(value) =>
-              formatUSDAxisTick(String(value), signedValues)
-            }
+            domain={[ticks[0] ?? 0, ticks.at(-1) ?? 1]}
+            interval={0}
+            tickFormatter={formatTick}
+            ticks={ticks}
             width="auto"
           />
           <ChartTooltip
-            cursor={{ fill: "var(--band)" }}
+            cursor={<HoverBand count={data.length} />}
             itemSorter={() => 0}
             content={
               <ChartTooltipContent
@@ -881,25 +891,10 @@ const FlowChart = ({
           <Line
             dataKey="overlay_trend"
             name={trendLabel}
-            stroke="var(--color-overlay_trend)"
-            strokeWidth={4}
-            strokeDasharray="8 4"
+            {...overlayLine(0)}
+            // One solid line: square ends close the gaps of its dashes.
             strokeLinecap="square"
-            dot={{
-              fill: "var(--color-class-adjustment-bright)",
-              r: 4,
-              stroke: "var(--border-ink)",
-              strokeWidth: 2,
-            }}
-            activeDot={{
-              fill: "var(--color-class-adjustment-bright)",
-              r: 6,
-              stroke: "var(--border-ink)",
-              strokeWidth: 2,
-            }}
             zIndex={600}
-            isAnimationActive={false}
-            type="linear"
           />
         </ComposedChart>
       </ChartContainer>
@@ -935,6 +930,7 @@ export const FlowReportVisualization = ({
   categoriesUnavailable,
   dataset,
   displayedRequest,
+  filterLabel,
   following,
   load,
   pending,
@@ -944,6 +940,8 @@ export const FlowReportVisualization = ({
   readonly categoriesUnavailable?: boolean;
   readonly dataset: HouseholdFlowDataset;
   readonly displayedRequest: HouseholdFlowReportQuery;
+  /** The household's name for the page filter that narrows the report. */
+  readonly filterLabel: string | undefined;
   readonly following: boolean;
   readonly load: (
     previous: HouseholdFlowSelection,
@@ -1025,6 +1023,7 @@ export const FlowReportVisualization = ({
         />
         <FlowChart
           dataset={dataset}
+          filterLabel={filterLabel}
           historyRange={following ? undefined : historyRange}
           onRetryReadiness={onRetryReadiness}
           onSelectionChange={requestReport}

@@ -2,8 +2,10 @@ package transactions
 
 import (
 	"iter"
+	"slices"
 	"time"
 
+	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/values"
 )
 
@@ -128,6 +130,27 @@ type FilterEntityTerm struct {
 	EntityID  int64
 	Scoped    bool
 	Parameter *FilterParameter
+}
+
+// ids lists the entities a term names by ID.
+func (t *FilterEntityTerm) ids() []int64 {
+	if t.Parameter != nil {
+		return t.Parameter.IDs()
+	}
+	return []int64{t.EntityID}
+}
+
+// scoped reports a term that matches by path, at or under each path it names.
+func (t *FilterEntityTerm) scoped() bool {
+	return t.Scoped || t.Parameter != nil
+}
+
+// covers reports an FQN at or under a path a scoped term names.
+func (t *FilterEntityTerm) covers(fqn string) bool {
+	if t.Parameter == nil {
+		return t.FQN == "" || services.FQNAtOrUnder(fqn, t.FQN)
+	}
+	return slices.ContainsFunc(t.Parameter.Texts(), func(path string) bool { return services.FQNAtOrUnder(fqn, path) })
 }
 
 // FilterMemberTerm matches active journal records attributed to any of its members.

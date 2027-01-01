@@ -4,8 +4,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/mishamsk/mina/internal/services"
 )
 
 // FilterMatchesTransaction applies one resolved filter to an already
@@ -18,6 +16,9 @@ func FilterMatchesTransaction(transaction Transaction, filter *ResolvedFilter, r
 }
 
 func filterExpressionMatchesTransaction(transaction Transaction, expression FilterExpression, referenceFQN FilterReferenceFQN) bool {
+	if TermParameter(expression).Missing() {
+		return false
+	}
 	switch node := expression.(type) {
 	case *FilterAnd:
 		return !slices.ContainsFunc(node.Terms, func(term FilterExpression) bool {
@@ -32,12 +33,12 @@ func filterExpressionMatchesTransaction(transaction Transaction, expression Filt
 	case *FilterEntityTerm:
 		switch node.Field {
 		case FilterFieldTransaction:
-			return transaction.ID == node.EntityID
+			return slices.Contains(node.ids(), transaction.ID)
 		case FilterFieldRecurringDefinition:
-			if !node.Scoped {
+			if !node.scoped() {
 				return transaction.RecurringDefinitionID != nil && *transaction.RecurringDefinitionID == node.EntityID
 			}
-			return transaction.RecurringDefinitionActive != nil && *transaction.RecurringDefinitionActive && transaction.RecurringDefinitionFQN != nil && (node.FQN == "" || services.FQNAtOrUnder(*transaction.RecurringDefinitionFQN, node.FQN))
+			return transaction.RecurringDefinitionActive != nil && *transaction.RecurringDefinitionActive && transaction.RecurringDefinitionFQN != nil && node.covers(*transaction.RecurringDefinitionFQN)
 		}
 		return slices.ContainsFunc(transaction.Records, func(record JournalRecord) bool {
 			return filterEntityMatchesRecord(record, node, referenceFQN)
@@ -97,7 +98,10 @@ func filterExpressionMatchesTransaction(transaction Transaction, expression Filt
 }
 
 func filterEntityMatchesRecord(record JournalRecord, term *FilterEntityTerm, referenceFQN FilterReferenceFQN) bool {
-	if !term.Scoped {
+	if term.Field == FilterFieldRecord {
+		return slices.Contains(term.ids(), record.ID)
+	}
+	if !term.scoped() {
 		switch term.Field {
 		case FilterFieldAccount:
 			return record.AccountID == term.EntityID
@@ -105,26 +109,18 @@ func filterEntityMatchesRecord(record JournalRecord, term *FilterEntityTerm, ref
 			return record.CategoryID != nil && *record.CategoryID == term.EntityID
 		case FilterFieldTag:
 			return slices.Contains(record.TagIDs, term.EntityID)
-		case FilterFieldRecord:
-			return record.ID == term.EntityID
 		default:
 			return false
 		}
 	}
-	matches := func(fqn string) bool {
-		if term.FQN == "" {
-			return true
-		}
-		return services.FQNAtOrUnder(fqn, term.FQN)
-	}
 	switch term.Field {
 	case FilterFieldAccount:
-		return matches(record.AccountFQN)
+		return term.covers(record.AccountFQN)
 	case FilterFieldCategory:
-		return record.CategoryID != nil && matches(referenceFQN(term.Field, *record.CategoryID))
+		return record.CategoryID != nil && term.covers(referenceFQN(term.Field, *record.CategoryID))
 	case FilterFieldTag:
 		return slices.ContainsFunc(record.TagIDs, func(id int64) bool {
-			return matches(referenceFQN(term.Field, id))
+			return term.covers(referenceFQN(term.Field, id))
 		})
 	default:
 		return false

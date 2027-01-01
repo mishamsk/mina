@@ -1046,10 +1046,11 @@ export type FlowSelector = {
 };
 
 /**
- * Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path.
+ * Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path. `filter` is the ID of the page's filter variable the request names.
  */
 export type FlowSelection = {
     economic_intent?: CategoryEconomicIntent;
+    filter?: string;
     categories_available: boolean;
     include_categories: Array<FlowSelector>;
     exclude_categories: Array<FlowSelector>;
@@ -1675,7 +1676,7 @@ export type PageFilterVariable = {
     over?: 'transactions' | 'records';
 };
 
-export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget | ControlsPageWidget | PeriodControlPageWidget;
+export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget | GroupPageWidget | ControlsPageWidget | PeriodControlPageWidget | StatPageWidget | InputPageWidget;
 
 /**
  * The entity a page's shell supplies to widgets that bind `{"source":"shell"}`: one Account, Category or Tag leaf by `id` or group by `path`, one Member by `id`, or one read from the URL. Any page may declare one or none; a page serving a page role keeps the scope that role needs, so a write leaving a role without it is rejected as a conflict.
@@ -1731,7 +1732,7 @@ export type PageScopeEntityKind = 'account' | 'category' | 'tag' | 'member';
 export type PageWidgetId = string;
 
 /**
- * Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+ * Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
  */
 export type PageWidgetTitle = string;
 
@@ -1754,6 +1755,11 @@ export type PageWidgetFill = boolean;
  * The `controls` widget on the same page that draws the search and filter row for a management list, browse table or full browser; each controls widget serves exactly one table. Omitted, the table draws no row but still follows its configuration and, as the page's `primary_widget`, the page address.
  */
 export type PageWidgetControls = PageWidgetId;
+
+/**
+ * The `group` widget on the same page whose card holds this widget, drawn flat under a smaller title.
+ */
+export type PageWidgetGroup = PageWidgetId;
 
 /**
  * Where the one table that names it in `controls` draws its search and filter row; it holds no state. With `area` `header` it sits in the header band's toolbar row, otherwise in the page at its natural height.
@@ -1926,6 +1932,7 @@ export type SqlPageWidget = {
     width?: PageWidgetWidth;
     title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
+    group?: PageWidgetGroup;
     config: SqlWidgetConfig;
 };
 
@@ -1938,6 +1945,7 @@ export type MarkdownPageWidget = {
     width?: PageWidgetWidth;
     title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
+    group?: PageWidgetGroup;
     config: MarkdownWidgetConfig;
 };
 
@@ -1946,6 +1954,206 @@ export type MarkdownWidgetConfig = {
      * Nonblank CommonMark with GFM tables, strikethrough and task lists, stored as written. Headings rank below the widget heading. Raw HTML shows as written text, images show only their alt text, and links open in-app paths in place and other URLs natively.
      */
     text: string;
+    /**
+     * Makes `text` live text, which quotes the page's figures as `label` of a `stat` widget does. A figure's value is never read as Markdown, and one inside code or a link address stays as written. Without it `{{` is written text.
+     */
+    live?: boolean;
+};
+
+/**
+ * One titled card holding the `markdown`, `sql` and `stat` widgets that name it in `group`, in the page's order. A group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
+ */
+export type GroupPageWidget = {
+    id: PageWidgetId;
+    kind: 'group';
+    width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
+    show_header?: PageWidgetShowHeader;
+    config: GroupWidgetConfig;
+};
+
+export type GroupWidgetConfig = {
+    /**
+     * How the card's columns share a row, such as `[1,3]` to give text more room than a figure. Its narrow and wide widgets then fill the columns in order, whichever of the two they are.
+     */
+    split?: Array<number>;
+};
+
+/**
+ * A big number, one value under its label with caption lines.
+ */
+export type StatPageWidget = {
+    id: PageWidgetId;
+    kind: 'stat';
+    width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
+    show_header?: PageWidgetShowHeader;
+    group?: PageWidgetGroup;
+    config: StatWidgetConfig;
+};
+
+/**
+ * Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}` or `{"label":"Travel","measure":"net_spend","filter":"travel","from":"$(dates.year_start)","to":"$(dates.cutoff)","compare":"previous_year"}`. Give `value`, or `measure` with its `filter`, `from` and `to`, which wins over a `value`.
+ */
+export type StatWidgetConfig = {
+    label: LiveText;
+    value?: LiveText;
+    measure?: PageMeasure;
+    /**
+     * The ID of the filter variable whose picks the measure adds up or counts.
+     */
+    filter?: string;
+    /**
+     * The first initiated date of the window: YYYY-MM-DD, or `$(name)` for a date value, a date figure or `today`.
+     */
+    from?: string;
+    /**
+     * The last initiated date of the window, written as `from` is.
+     */
+    to?: string;
+    /**
+     * Compares with the same window a year earlier and the same filter.
+     */
+    compare?: 'previous_year';
+    captions?: Array<LiveText>;
+    /**
+     * Left when omitted. Centered, the value always sits above its details.
+     */
+    align?: 'left' | 'center';
+};
+
+/**
+ * A date field, a number field or a choice that sets one page value for the session. Every block that reads the variable follows it. The label is the variable's own.
+ */
+export type InputPageWidget = {
+    id: PageWidgetId;
+    kind: 'input';
+    width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
+    show_header?: PageWidgetShowHeader;
+    config: InputWidgetConfig;
+};
+
+/**
+ * Example: `{"variable":"as_of"}` or `{"variable":"trip","choices":["Trips:Lisbon","Trips:Kyoto"]}`.
+ */
+export type InputWidgetConfig = {
+    /**
+     * The ID of the `value` variable it sets. A text variable needs `choices`.
+     */
+    variable: string;
+    /**
+     * Offers these values and the variable's own instead of a field, written as its `value` is. Up to four are buttons and more are a select.
+     */
+    choices?: Array<string | number>;
+};
+
+/**
+ * What to add up in USD over the active transactions the window holds. `net_spend`, `net_income` and `net_flow` add each record's contribution by its role, over every record of the transactions a filter picks or over the records it picks. `count` counts what the filter picks. `amount` takes a filter over records and adds their stored USD amounts with their signs, whatever their roles.
+ */
+export type PageMeasure = 'net_spend' | 'net_income' | 'net_flow' | 'count' | 'amount';
+
+/**
+ * Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
+ */
+export type LiveText = string;
+
+export type WidgetFigures = {
+    today: ReadToday;
+    today_ends_at: ReadTodayEndsAt;
+    /**
+     * One entry for each different `{{…}}` of the widget, in order of first appearance.
+     */
+    figures: Array<WidgetFigure>;
+    measure?: WidgetMeasure;
+    /**
+     * One entry for each variable the widget needs that could not be worked out by itself.
+     */
+    failures: Array<WidgetFailure>;
+};
+
+export type WidgetFigure = {
+    /**
+     * What stands between the braces, as written.
+     */
+    text: string;
+    type: 'text' | 'integer' | 'decimal' | 'date';
+    format?: FigureFormat;
+    /**
+     * `missing` when its query returned NULL or no row, and `failed` when a variable it needs could not be worked out.
+     */
+    state: 'value' | 'missing' | 'failed';
+    /**
+     * The value as a SQL cell gives it. Only in state `value`.
+     */
+    value?: string;
+    /**
+     * The ID of the variable in `failures` that failed it. Only in state `failed`.
+     */
+    variable?: string;
+};
+
+/**
+ * The measure of a `stat` widget that has one. In the states `missing` and `failed` its `value` and `change_percent` are null and its window, `matched`, `unconverted` and baseline are absent.
+ */
+export type WidgetMeasure = {
+    measure: PageMeasure;
+    /**
+     * What its filter picks.
+     */
+    counts: 'transactions' | 'records';
+    /**
+     * `missing` when a date of the window has no value, and `failed` when its filter or a date could not be worked out.
+     */
+    state: 'value' | 'missing' | 'failed';
+    from?: string;
+    to?: string;
+    /**
+     * How many transactions or records the filter picks in the window. This is what `count` shows.
+     */
+    matched?: number;
+    /**
+     * The sum in USD. Null for `count`, and when records count but none has a stored USD amount.
+     */
+    value: string | null;
+    /**
+     * How many records the sum leaves out for lack of a stored USD amount.
+     */
+    unconverted?: number;
+    baseline?: WidgetMeasureBaseline;
+    /**
+     * The signed change from the baseline in percent, of `matched` for `count` and of `value` for a sum. Null without `compare`, when a sum has no value on either side, when the baseline is zero and when the percent does not fit DECIMAL(18,8).
+     */
+    change_percent: string | null;
+};
+
+/**
+ * The same window a year earlier. Only with `compare`.
+ */
+export type WidgetMeasureBaseline = {
+    from: string;
+    to: string;
+    matched: number;
+    /**
+     * As in the measure.
+     */
+    unconverted: number;
+    /**
+     * As in the measure.
+     */
+    value: string | null;
+};
+
+export type WidgetFailure = {
+    variable: string;
+    /**
+     * The variable's name for people.
+     */
+    label: string;
+    /**
+     * The reason by field, such as `variables[2].sql`, as the SQL data read gives it.
+     */
+    message: string;
 };
 
 /**
@@ -1961,17 +2169,77 @@ export type DividerPageWidget = {
 export type SqlWidgetConfig = {
     query: SqlWidgetQuery;
     display: SqlWidgetDisplay;
+    formats?: SqlWidgetFormats;
+    chart?: SqlWidgetChart;
 };
 
 /**
- * Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
+ * How a `bar`, `combo` or `scatter` display draws. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines` and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.
+ */
+export type SqlWidgetChart = {
+    /**
+     * Upright when omitted.
+     */
+    orientation?: 'upright' | 'sideways';
+    /**
+     * Stacks a row's series into one bar that carries its total.
+     */
+    stack?: boolean;
+    /**
+     * Stacks a row's series into one bar of shares of 100%, which draws positive amounts only. A single sideways bar of shares draws as a strip whose legend carries the amounts.
+     */
+    shares?: boolean;
+    /**
+     * Bars drawn lighter, each as an estimate or a restatement of the bars before it, whose color it shares.
+     */
+    light?: Array<string>;
+    /**
+     * Up to two series drawn as lines, such as a forecast or a target.
+     */
+    lines?: Array<string>;
+    /**
+     * The numeric column that places a mark along the horizontal axis, whose title is the column's name.
+     */
+    x?: string;
+    /**
+     * The numeric column that places a mark along the vertical axis, whose title is the column's name.
+     */
+    y?: string;
+    /**
+     * The numeric column that scales a mark's area.
+     */
+    size?: string;
+    /**
+     * The column that gives a mark its color and shape and names them in the legend.
+     */
+    series?: string;
+    /**
+     * The column that names a mark in its tooltip.
+     */
+    name?: string;
+};
+
+/**
+ * How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column. Example: `{"Recorded":"usd","Bought":"month"}`.
+ */
+export type SqlWidgetFormats = {
+    [key: string]: FigureFormat;
+};
+
+/**
+ * How one figure reads. `usd` is Mina's exact amount (19,604.72 $), `usd_compact` $18.4k, `usd_compact_signed` +$1.1k, `pct` 34% and `pct_signed` +12.4% of a value already in percent, and `number` 1,204; these take integers and decimals. `date` is Oct 31, `month` Sep 2026 and `month_name` Sep; these take dates. In a chart a `usd` format reads compact on the axis and labels and exact in the tooltip.
+ */
+export type FigureFormat = 'usd' | 'usd_compact' | 'usd_compact_signed' | 'pct' | 'pct_signed' | 'number' | 'date' | 'month' | 'month_name';
+
+/**
+ * Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
  */
 export type SqlWidgetQuery = string;
 
 /**
- * Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
+ * Table keeps every column. Trend draws numeric series over its first column, with nulls for gaps, and puts the rows in date order when that column is a date. Bar draws numeric series over its first column, in row order. Combo draws what bar does, and the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut takes a name first and then a numeric amount. Rows with a negative amount are no slices and come last; of more than five others the read keeps the five largest not named Other, in row order, and adds up the rest in a row named Other after them.
  */
-export type SqlWidgetDisplay = 'table' | 'trend';
+export type SqlWidgetDisplay = 'table' | 'trend' | 'bar' | 'combo' | 'scatter' | 'donut';
 
 /**
  * An unsaved SQL widget configuration with the unsaved page's variables and the inputs of one read.
@@ -1979,6 +2247,8 @@ export type SqlWidgetDisplay = 'table' | 'trend';
 export type SqlWidgetPreview = {
     query: SqlWidgetQuery;
     display: SqlWidgetDisplay;
+    formats?: SqlWidgetFormats;
+    chart?: SqlWidgetChart;
     variables?: PageVariables;
     /**
      * Session inputs, each `<id>=<value>`, that replace `value` variables for this read.
@@ -1990,14 +2260,41 @@ export type SqlWidgetResult = {
     display: string;
     columns: Array<SqlWidgetColumn>;
     rows: Array<Array<string | null>>;
+    chart?: SqlWidgetChartFigures;
+    today: ReadToday;
+    today_ends_at: ReadTodayEndsAt;
+};
+
+/**
+ * The server's date this read used as `today`.
+ */
+export type ReadToday = string;
+
+/**
+ * The instant the server's date next changes, when a new read may differ.
+ */
+export type ReadTodayEndsAt = string;
+
+/**
+ * What a display adds to its rows, so that no reader sums or divides. Absent for a display that adds nothing.
+ */
+export type SqlWidgetChartFigures = {
     /**
-     * The server's date this read used as `$today`.
+     * The sum of each row of a stack, without negative amounts in a bar of shares. Null when the row holds no value to add up.
      */
-    today: string;
+    totals?: Array<string | null>;
     /**
-     * The instant the server's date next changes, when a new read may differ.
+     * The sum of a donut's slices. Absent when no slice holds an amount.
      */
-    today_ends_at: string;
+    total?: string;
+    /**
+     * The percent of its row for each series of each row of a bar of shares, or the percent of the total for each row of a donut. Null for a missing or negative value and for a sum of zero.
+     */
+    shares?: Array<Array<string | null>>;
+    /**
+     * How many negative amounts a donut or a bar of shares leaves out. Absent when there is none.
+     */
+    not_drawn?: number;
 };
 
 export type SqlWidgetColumn = {
@@ -2013,7 +2310,7 @@ export type EmptyWidgetConfig = {
 };
 
 /**
- * The flow report request, field for field; omitted fields take the report defaults, and a report following a Category leaf requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
+ * The flow report request, field for field, without its `page_id` and `input`, which the page supplies. Omitted fields take the report defaults, and a report following a Category leaf requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
  */
 export type FlowReportWidgetConfig = {
     economic_intent?: CategoryEconomicIntent;
@@ -2025,6 +2322,10 @@ export type FlowReportWidgetConfig = {
     exclude_tag_id?: FlowLeafIds;
     include_tag_path?: FlowPaths;
     exclude_tag_path?: FlowPaths;
+    /**
+     * The ID of a filter variable of the page. Over transactions it narrows the transactions the report matches, over records the records it sums, beside its other selectors.
+     */
+    filter?: string;
     breakdown?: HouseholdFlowBreakdownDimension;
     grain?: HouseholdFlowGrain;
     /**
@@ -2063,7 +2364,7 @@ export type TransactionsPreviewWidgetConfig = {
      */
     limit: number;
     /**
-     * Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
+     * Fixed transaction filter expression in the transaction filter DSL, whose terms may read the page's names as `$(name)`, or `$(id)` alone for a filter variable over transactions. Entities it names must resolve when saved.
      */
     filter?: string;
     /**
@@ -2324,7 +2625,7 @@ export type AccountRegisterWidgetConfig = {
 export type TransactionsBrowseWidgetConfig = {
     form: 'browse';
     /**
-     * Default transaction filter expression; see the transaction list `filter` parameter.
+     * Default transaction filter expression; see the transaction list `filter` parameter. Its terms may read the page's names as `$(name)`, and `$(id)` alone stands for a filter variable over transactions.
      */
     filter?: string;
     /**
@@ -2351,7 +2652,7 @@ export type TransactionsBrowseWidgetConfig = {
 export type TransactionsFullWidgetConfig = {
     form: 'full';
     /**
-     * Default transaction filter expression; see the transaction list `filter` parameter.
+     * Default transaction filter expression; see the transaction list `filter` parameter. Its terms may read the page's names as `$(name)`, and `$(id)` alone stands for a filter variable over transactions.
      */
     filter?: string;
     /**
@@ -2612,6 +2913,25 @@ export type PageRecord = {
     definition: PageDefinition;
     source: PageSource;
     notices: Array<PageNotice>;
+    reads: PageReads;
+};
+
+/**
+ * The variables that each variable and each widget of the page reads, directly or through other variables, by ID and in the page's order. Worked out from the definition and never part of it. What reads no variable is left out.
+ */
+export type PageReads = {
+    /**
+     * By the reading variable's ID.
+     */
+    variables: {
+        [key: string]: Array<string>;
+    };
+    /**
+     * By the reading widget's ID.
+     */
+    widgets: {
+        [key: string]: Array<string>;
+    };
 };
 
 /**
@@ -3254,9 +3574,28 @@ export type LoginRequestWritable = {
 export type PageWidgetControlsWritable = PageWidgetId;
 
 /**
+ * The `group` widget on the same page whose card holds this widget, drawn flat under a smaller title.
+ */
+export type PageWidgetGroupWritable = PageWidgetId;
+
+/**
+ * How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column. Example: `{"Recorded":"usd","Bought":"month"}`.
+ */
+export type SqlWidgetFormatsWritable = {
+    [key: string]: FigureFormat;
+};
+
+/**
  * Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.
  */
 export type PageId = string;
+
+export type WidgetId = PageWidgetId;
+
+/**
+ * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+ */
+export type PageInput = Array<string>;
 
 /**
  * `default` reads Mina's built-in definition instead of a stored override.
@@ -4039,7 +4378,7 @@ export type PreviewSqlWidgetError = PreviewSqlWidgetErrors[keyof PreviewSqlWidge
 
 export type PreviewSqlWidgetResponses = {
     /**
-     * SQL result in query order.
+     * SQL result with its rows in display order.
      */
     200: SqlWidgetResult;
 };
@@ -4091,12 +4430,64 @@ export type GetSqlWidgetDataError = GetSqlWidgetDataErrors[keyof GetSqlWidgetDat
 
 export type GetSqlWidgetDataResponses = {
     /**
-     * SQL result in query order.
+     * SQL result with its rows in display order.
      */
     200: SqlWidgetResult;
 };
 
 export type GetSqlWidgetDataResponse = GetSqlWidgetDataResponses[keyof GetSqlWidgetDataResponses];
+
+export type GetWidgetFiguresData = {
+    body?: never;
+    path: {
+        /**
+         * Built-in page ID such as `overview`, or a custom page ID matching `^custom_[a-z][a-z0-9_]*$`.
+         */
+        page_id: string;
+        widget_id: PageWidgetId;
+    };
+    query?: {
+        /**
+         * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+         */
+        input?: Array<string>;
+    };
+    url: '/api/pages/{page_id}/widgets/{widget_id}/figures';
+};
+
+export type GetWidgetFiguresErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The server failed unexpectedly.
+     */
+    500: ErrorResponse;
+};
+
+export type GetWidgetFiguresError = GetWidgetFiguresErrors[keyof GetWidgetFiguresErrors];
+
+export type GetWidgetFiguresResponses = {
+    /**
+     * The widget's figures.
+     */
+    200: WidgetFigures;
+};
+
+export type GetWidgetFiguresResponse = GetWidgetFiguresResponses[keyof GetWidgetFiguresResponses];
 
 export type DeletePageData = {
     body?: never;
@@ -4345,6 +4736,18 @@ export type GetHouseholdFlowReportData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * The page that declares `filter`.
+         */
+        page_id?: string;
+        /**
+         * The ID of a filter variable of the page. Over transactions it narrows the transactions the report matches, over records the records it sums, beside the other selectors.
+         */
+        filter?: string;
+        /**
+         * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+         */
+        input?: Array<string>;
         economic_intent?: CategoryEconomicIntent;
         include_category_id?: Array<number>;
         exclude_category_id?: Array<number>;
@@ -4403,6 +4806,10 @@ export type GetHouseholdFlowReportErrors = {
      * Authentication is required or the supplied credential is invalid.
      */
     401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
     /**
      * The route does not support the requested method.
      */
@@ -8164,9 +8571,17 @@ export type ListTransactionsData = {
          */
         anchor_date?: string;
         /**
-         * Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:"%lisbon%"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
+         * Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:"%lisbon%"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
          */
         filter?: string;
+        /**
+         * The page whose names `filter` may read, each written `$(name)` as the whole value of a term: a `value` or `list` variable, one figure of a `query` variable, or `today`. Without it a filter reads no names.
+         */
+        page_id?: string;
+        /**
+         * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+         */
+        input?: Array<string>;
         /**
          * Filter by one or more server-derived transaction classes.
          */
@@ -8188,6 +8603,10 @@ export type ListTransactionsErrors = {
      * Authentication is required or the supplied credential is invalid.
      */
     401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
 };
 
 export type ListTransactionsError = ListTransactionsErrors[keyof ListTransactionsErrors];

@@ -598,6 +598,45 @@ func (e ExchangeRateLoadingStatusResponseState) Valid() bool {
 	}
 }
 
+// Defines values for FigureFormat.
+const (
+	FormatDate             FigureFormat = "date"
+	FormatMonth            FigureFormat = "month"
+	FormatMonthName        FigureFormat = "month_name"
+	FormatNumber           FigureFormat = "number"
+	FormatPct              FigureFormat = "pct"
+	FormatPctSigned        FigureFormat = "pct_signed"
+	FormatUSD              FigureFormat = "usd"
+	FormatUSDCompact       FigureFormat = "usd_compact"
+	FormatUSDCompactSigned FigureFormat = "usd_compact_signed"
+)
+
+// Valid indicates whether the value is a known member of the FigureFormat enum.
+func (e FigureFormat) Valid() bool {
+	switch e {
+	case FormatDate:
+		return true
+	case FormatMonth:
+		return true
+	case FormatMonthName:
+		return true
+	case FormatNumber:
+		return true
+	case FormatPct:
+		return true
+	case FormatPctSigned:
+		return true
+	case FormatUSD:
+		return true
+	case FormatUSDCompact:
+		return true
+	case FormatUSDCompactSigned:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FlowReportPageWidgetKind.
 const (
 	FlowReportPageWidgetKindFlowReport FlowReportPageWidgetKind = "flow_report"
@@ -607,6 +646,21 @@ const (
 func (e FlowReportPageWidgetKind) Valid() bool {
 	switch e {
 	case FlowReportPageWidgetKindFlowReport:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GroupPageWidgetKind.
+const (
+	GroupPageWidgetKindGroup GroupPageWidgetKind = "group"
+)
+
+// Valid indicates whether the value is a known member of the GroupPageWidgetKind enum.
+func (e GroupPageWidgetKind) Valid() bool {
+	switch e {
+	case GroupPageWidgetKindGroup:
 		return true
 	default:
 		return false
@@ -907,6 +961,21 @@ func (e InflationIndexReadiness) Valid() bool {
 	}
 }
 
+// Defines values for InputPageWidgetKind.
+const (
+	InputPageWidgetKindInput InputPageWidgetKind = "input"
+)
+
+// Valid indicates whether the value is a known member of the InputPageWidgetKind enum.
+func (e InputPageWidgetKind) Valid() bool {
+	switch e {
+	case InputPageWidgetKindInput:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MarkdownPageWidgetKind.
 const (
 	MarkdownPageWidgetKindMarkdown MarkdownPageWidgetKind = "markdown"
@@ -1162,6 +1231,33 @@ func (e PageListVariableType) Valid() bool {
 	case PageListInteger:
 		return true
 	case PageListText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PageMeasure.
+const (
+	PageMeasureAmount    PageMeasure = "amount"
+	PageMeasureCount     PageMeasure = "count"
+	PageMeasureNetFlow   PageMeasure = "net_flow"
+	PageMeasureNetIncome PageMeasure = "net_income"
+	PageMeasureNetSpend  PageMeasure = "net_spend"
+)
+
+// Valid indicates whether the value is a known member of the PageMeasure enum.
+func (e PageMeasure) Valid() bool {
+	switch e {
+	case PageMeasureAmount:
+		return true
+	case PageMeasureCount:
+		return true
+	case PageMeasureNetFlow:
+		return true
+	case PageMeasureNetIncome:
+		return true
+	case PageMeasureNetSpend:
 		return true
 	default:
 		return false
@@ -1609,6 +1705,24 @@ func (e SQLPageWidgetKind) Valid() bool {
 	}
 }
 
+// Defines values for SQLWidgetChartOrientation.
+const (
+	BarSideways SQLWidgetChartOrientation = "sideways"
+	BarUpright  SQLWidgetChartOrientation = "upright"
+)
+
+// Valid indicates whether the value is a known member of the SQLWidgetChartOrientation enum.
+func (e SQLWidgetChartOrientation) Valid() bool {
+	switch e {
+	case BarSideways:
+		return true
+	case BarUpright:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SQLWidgetColumnType.
 const (
 	SQLBoolean SQLWidgetColumnType = "boolean"
@@ -1641,13 +1755,25 @@ func (e SQLWidgetColumnType) Valid() bool {
 
 // Defines values for SQLWidgetDisplay.
 const (
-	SQLDisplayTable SQLWidgetDisplay = "table"
-	SQLDisplayTrend SQLWidgetDisplay = "trend"
+	SQLDisplayBar     SQLWidgetDisplay = "bar"
+	SQLDisplayCombo   SQLWidgetDisplay = "combo"
+	SQLDisplayDonut   SQLWidgetDisplay = "donut"
+	SQLDisplayScatter SQLWidgetDisplay = "scatter"
+	SQLDisplayTable   SQLWidgetDisplay = "table"
+	SQLDisplayTrend   SQLWidgetDisplay = "trend"
 )
 
 // Valid indicates whether the value is a known member of the SQLWidgetDisplay enum.
 func (e SQLWidgetDisplay) Valid() bool {
 	switch e {
+	case SQLDisplayBar:
+		return true
+	case SQLDisplayCombo:
+		return true
+	case SQLDisplayDonut:
+		return true
+	case SQLDisplayScatter:
+		return true
 	case SQLDisplayTable:
 		return true
 	case SQLDisplayTrend:
@@ -1738,6 +1864,54 @@ func (e Source) Valid() bool {
 	case Manual:
 		return true
 	case RecurringTemplate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StatPageWidgetKind.
+const (
+	StatPageWidgetKindStat StatPageWidgetKind = "stat"
+)
+
+// Valid indicates whether the value is a known member of the StatPageWidgetKind enum.
+func (e StatPageWidgetKind) Valid() bool {
+	switch e {
+	case StatPageWidgetKindStat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StatWidgetConfigAlign.
+const (
+	StatCenter StatWidgetConfigAlign = "center"
+	StatLeft   StatWidgetConfigAlign = "left"
+)
+
+// Valid indicates whether the value is a known member of the StatWidgetConfigAlign enum.
+func (e StatWidgetConfigAlign) Valid() bool {
+	switch e {
+	case StatCenter:
+		return true
+	case StatLeft:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StatWidgetConfigCompare.
+const (
+	StatComparePreviousYear StatWidgetConfigCompare = "previous_year"
+)
+
+// Valid indicates whether the value is a known member of the StatWidgetConfigCompare enum.
+func (e StatWidgetConfigCompare) Valid() bool {
+	switch e {
+	case StatComparePreviousYear:
 		return true
 	default:
 		return false
@@ -2098,6 +2272,90 @@ func (e TransactionsPreviewWidgetConfigStyle) Valid() bool {
 	case TransactionsPreviewWidgetConfigStyleCompact:
 		return true
 	case TransactionsPreviewWidgetConfigStyleTable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetFigureState.
+const (
+	FigureFailed   WidgetFigureState = "failed"
+	FigureHasValue WidgetFigureState = "value"
+	FigureMissing  WidgetFigureState = "missing"
+)
+
+// Valid indicates whether the value is a known member of the WidgetFigureState enum.
+func (e WidgetFigureState) Valid() bool {
+	switch e {
+	case FigureFailed:
+		return true
+	case FigureHasValue:
+		return true
+	case FigureMissing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetFigureType.
+const (
+	FigureDate    WidgetFigureType = "date"
+	FigureDecimal WidgetFigureType = "decimal"
+	FigureInteger WidgetFigureType = "integer"
+	FigureText    WidgetFigureType = "text"
+)
+
+// Valid indicates whether the value is a known member of the WidgetFigureType enum.
+func (e WidgetFigureType) Valid() bool {
+	switch e {
+	case FigureDate:
+		return true
+	case FigureDecimal:
+		return true
+	case FigureInteger:
+		return true
+	case FigureText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetMeasureCounts.
+const (
+	MeasureCountsRecords      WidgetMeasureCounts = "records"
+	MeasureCountsTransactions WidgetMeasureCounts = "transactions"
+)
+
+// Valid indicates whether the value is a known member of the WidgetMeasureCounts enum.
+func (e WidgetMeasureCounts) Valid() bool {
+	switch e {
+	case MeasureCountsRecords:
+		return true
+	case MeasureCountsTransactions:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WidgetMeasureState.
+const (
+	MeasureFailed   WidgetMeasureState = "failed"
+	MeasureHasValue WidgetMeasureState = "value"
+	MeasureMissing  WidgetMeasureState = "missing"
+)
+
+// Valid indicates whether the value is a known member of the WidgetMeasureState enum.
+func (e WidgetMeasureState) Valid() bool {
+	switch e {
+	case MeasureFailed:
+		return true
+	case MeasureHasValue:
+		return true
+	case MeasureMissing:
 		return true
 	default:
 		return false
@@ -2849,7 +3107,7 @@ type AccountListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -2903,7 +3161,7 @@ type AccountRegisterPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -2967,7 +3225,7 @@ type AccountSummaryPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -3114,7 +3372,7 @@ type BalancesPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -3273,7 +3531,7 @@ type CategoryListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -3380,7 +3638,7 @@ type ControlsPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -3999,6 +4257,9 @@ type ExpectedTransactionConfirmRequest struct {
 	Status SettlementStatus `json:"status"`
 }
 
+// FigureFormat How one figure reads. `usd` is Mina's exact amount (19,604.72 $), `usd_compact` $18.4k, `usd_compact_signed` +$1.1k, `pct` 34% and `pct_signed` +12.4% of a value already in percent, and `number` 1,204; these take integers and decimals. `date` is Oct 31, `month` Sep 2026 and `month_name` Sep; these take dates. In a chart a `usd` format reads compact on the axis and labels and exact in the tooltip.
+type FigureFormat string
+
 // FlowLeafIDs defines model for FlowLeafIDs.
 type FlowLeafIDs = []int64
 
@@ -4007,7 +4268,7 @@ type FlowPaths = []string
 
 // FlowReportPageWidget Flow report for the household, a selection or the bound entity.
 type FlowReportPageWidget struct {
-	// Config The flow report request, field for field; omitted fields take the report defaults, and a report following a Category leaf requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
+	// Config The flow report request, field for field, without its `page_id` and `input`, which the page supplies. Omitted fields take the report defaults, and a report following a Category leaf requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
 	Config FlowReportWidgetConfig `json:"config"`
 
 	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
@@ -4023,7 +4284,7 @@ type FlowReportPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4033,7 +4294,7 @@ type FlowReportPageWidget struct {
 // FlowReportPageWidgetKind defines model for FlowReportPageWidget.Kind.
 type FlowReportPageWidgetKind string
 
-// FlowReportWidgetConfig The flow report request, field for field; omitted fields take the report defaults, and a report following a Category leaf requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
+// FlowReportWidgetConfig The flow report request, field for field, without its `page_id` and `input`, which the page supplies. Omitted fields take the report defaults, and a report following a Category leaf requires the Accounts breakdown. An omitted `inflation_base_period` follows the latest published month; a stored one stays pinned.
 type FlowReportWidgetConfig struct {
 	// AnchorDate Date whose month or year is the final visible period; cannot be in the future when saved.
 	AnchorDate *openapi_types.Date              `json:"anchor_date,omitempty"`
@@ -4047,13 +4308,16 @@ type FlowReportWidgetConfig struct {
 	ExcludeTagPath      *FlowPaths              `json:"exclude_tag_path,omitempty"`
 
 	// ExcludedContributorId Contributors excluded from chart values after ranking; `other`, `account:<id>` with the Accounts breakdown, or with Categories `category:<id>`, except `category:<group path>:<child>` on a report following a Category group.
-	ExcludedContributorId *[]string                         `json:"excluded_contributor_id,omitempty"`
-	Grain                 *HouseholdFlowGrain               `json:"grain,omitempty"`
-	IncludeCategoryId     *FlowLeafIDs                      `json:"include_category_id,omitempty"`
-	IncludeCategoryPath   *FlowPaths                        `json:"include_category_path,omitempty"`
-	IncludeTagId          *FlowLeafIDs                      `json:"include_tag_id,omitempty"`
-	IncludeTagPath        *FlowPaths                        `json:"include_tag_path,omitempty"`
-	InflationAdjustment   *HouseholdFlowInflationAdjustment `json:"inflation_adjustment,omitempty"`
+	ExcludedContributorId *[]string `json:"excluded_contributor_id,omitempty"`
+
+	// Filter The ID of a filter variable of the page. Over transactions it narrows the transactions the report matches, over records the records it sums, beside its other selectors.
+	Filter              *string                           `json:"filter,omitempty"`
+	Grain               *HouseholdFlowGrain               `json:"grain,omitempty"`
+	IncludeCategoryId   *FlowLeafIDs                      `json:"include_category_id,omitempty"`
+	IncludeCategoryPath *FlowPaths                        `json:"include_category_path,omitempty"`
+	IncludeTagId        *FlowLeafIDs                      `json:"include_tag_id,omitempty"`
+	IncludeTagPath      *FlowPaths                        `json:"include_tag_path,omitempty"`
+	InflationAdjustment *HouseholdFlowInflationAdjustment `json:"inflation_adjustment,omitempty"`
 
 	// InflationBasePeriod Base month in `YYYY-MM` form, accepted only with `inflation_adjustment=cpi`.
 	InflationBasePeriod *string `json:"inflation_base_period,omitempty"`
@@ -4066,7 +4330,7 @@ type FlowReportWidgetConfig struct {
 	Trend       *HouseholdFlowTrend `json:"trend,omitempty"`
 }
 
-// FlowSelection Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path.
+// FlowSelection Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path. `filter` is the ID of the page's filter variable the request names.
 type FlowSelection struct {
 	CategoriesAvailable bool `json:"categories_available"`
 
@@ -4074,6 +4338,7 @@ type FlowSelection struct {
 	EconomicIntent    *CategoryEconomicIntent `json:"economic_intent,omitempty"`
 	ExcludeCategories []FlowSelector          `json:"exclude_categories"`
 	ExcludeTags       []FlowSelector          `json:"exclude_tags"`
+	Filter            *string                 `json:"filter,omitempty"`
 	IncludeCategories []FlowSelector          `json:"include_categories"`
 	IncludeTags       []FlowSelector          `json:"include_tags"`
 }
@@ -4083,6 +4348,27 @@ type FlowSelector struct {
 	Fqn string `json:"fqn"`
 	Id  *int64 `json:"id,omitempty"`
 }
+
+// GroupPageWidget One titled card holding the `markdown`, `sql` and `stat` widgets that name it in `group`, in the page's order. A group never holds a group. Inside, adjacent narrow and wide widgets share a row 2:3 when the card is wide enough and stack when it is not; a full widget takes its own row.
+type GroupPageWidget struct {
+	Config GroupWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
+	Id   PageWidgetID        `json:"id"`
+	Kind GroupPageWidgetKind `json:"kind"`
+
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
+	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// GroupPageWidgetKind defines model for GroupPageWidget.Kind.
+type GroupPageWidgetKind string
 
 // GroupState defines model for GroupState.
 type GroupState struct {
@@ -4095,6 +4381,12 @@ type GroupState struct {
 // GroupStateListResponse defines model for GroupStateListResponse.
 type GroupStateListResponse struct {
 	Groups []GroupState `json:"groups"`
+}
+
+// GroupWidgetConfig defines model for GroupWidgetConfig.
+type GroupWidgetConfig struct {
+	// Split How the card's columns share a row, such as `[1,3]` to give text more room than a figure. Its narrow and wide widgets then fill the columns in order, whichever of the two they are.
+	Split *[]float64 `json:"split,omitempty"`
 }
 
 // HealthResponse defines model for HealthResponse.
@@ -4188,7 +4480,7 @@ type HouseholdFlowConfiguration struct {
 	NamedSeriesCount    int     `json:"named_series_count"`
 	PeriodCount         int     `json:"period_count"`
 
-	// Scope Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path.
+	// Scope Present only for selected reports. Shows the effective selectors and whether Categories is available. Entries with an ID give its current FQN. Entries without an ID give a literal path. `filter` is the ID of the page's filter variable the request names.
 	Scope *FlowSelection     `json:"scope,omitempty"`
 	Trend HouseholdFlowTrend `json:"trend"`
 }
@@ -4418,6 +4710,48 @@ type InflationIndexResponse struct {
 	Series *string `json:"series"`
 }
 
+// InputPageWidget A date field, a number field or a choice that sets one page value for the session. Every block that reads the variable follows it. The label is the variable's own.
+type InputPageWidget struct {
+	// Config Example: `{"variable":"as_of"}` or `{"variable":"trip","choices":["Trips:Lisbon","Trips:Kyoto"]}`.
+	Config InputWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
+	Id   PageWidgetID        `json:"id"`
+	Kind InputPageWidgetKind `json:"kind"`
+
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
+	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// InputPageWidgetKind defines model for InputPageWidget.Kind.
+type InputPageWidgetKind string
+
+// InputWidgetConfig Example: `{"variable":"as_of"}` or `{"variable":"trip","choices":["Trips:Lisbon","Trips:Kyoto"]}`.
+type InputWidgetConfig struct {
+	// Choices Offers these values and the variable's own instead of a field, written as its `value` is. Up to four are buttons and more are a select.
+	Choices *[]InputWidgetConfig_Choices_Item `json:"choices,omitempty"`
+
+	// Variable The ID of the `value` variable it sets. A text variable needs `choices`.
+	Variable string `json:"variable"`
+}
+
+// InputWidgetConfigChoices0 defines model for .
+type InputWidgetConfigChoices0 = string
+
+// InputWidgetConfigChoices1 defines model for .
+type InputWidgetConfigChoices1 = int64
+
+// InputWidgetConfig_Choices_Item defines model for InputWidgetConfig.choices.Item.
+type InputWidgetConfig_Choices_Item struct {
+	union json.RawMessage
+}
+
 // JournalRecord defines model for JournalRecord.
 type JournalRecord struct {
 	AccountId int64 `json:"account_id"`
@@ -4485,6 +4819,9 @@ type JournalRecordSearchResponse struct {
 	TotalCount int64 `json:"total_count"`
 }
 
+// LiveText Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
+type LiveText = string
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	Email    string  `json:"email"`
@@ -4495,6 +4832,9 @@ type LoginRequest struct {
 type MarkdownPageWidget struct {
 	Config MarkdownWidgetConfig `json:"config"`
 
+	// Group The `group` widget on the same page whose card holds this widget, drawn flat under a smaller title.
+	Group *PageWidgetGroup `json:"group,omitempty"`
+
 	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID           `json:"id"`
 	Kind MarkdownPageWidgetKind `json:"kind"`
@@ -4502,7 +4842,7 @@ type MarkdownPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4514,6 +4854,9 @@ type MarkdownPageWidgetKind string
 
 // MarkdownWidgetConfig defines model for MarkdownWidgetConfig.
 type MarkdownWidgetConfig struct {
+	// Live Makes `text` live text, which quotes the page's figures as `label` of a `stat` widget does. A figure's value is never read as Markdown, and one inside code or a link address stays as written. Without it `{{` is written text.
+	Live *bool `json:"live,omitempty"`
+
 	// Text Nonblank CommonMark with GFM tables, strikethrough and task lists, stored as written. Headings rank below the widget heading. Raw HTML shows as written text, images show only their alt text, and links open in-app paths in place and other URLs natively.
 	Text string `json:"text"`
 }
@@ -4552,7 +4895,7 @@ type MemberListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4608,7 +4951,7 @@ type MonthPulsePageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -4806,6 +5149,9 @@ type PageListVariable_Values_Item struct {
 	union json.RawMessage
 }
 
+// PageMeasure What to add up in USD over the active transactions the window holds. `net_spend`, `net_income` and `net_flow` add each record's contribution by its role, over every record of the transactions a filter picks or over the records it picks. `count` counts what the filter picks. `amount` takes a filter over records and adds their stored USD amounts with their signs, whatever their roles.
+type PageMeasure string
+
 // PageNotice A saved reference that no longer resolves; the widget still loads.
 type PageNotice struct {
 	// Field Configuration field, such as `filter`; `scope.id` or `scope.path` for the widget's own fixed scope; `scope` when the page scope it inherits no longer resolves; or a page variable the widget reads, such as `variables[0].expression`.
@@ -4834,7 +5180,7 @@ type PageQueryVariable struct {
 	// List The type of the list's elements. No row is an empty list.
 	List *PageQueryVariableList `json:"list,omitempty"`
 
-	// Sql Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
+	// Sql Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
 	Sql SQLWidgetQuery `json:"sql"`
 }
 
@@ -4847,11 +5193,23 @@ type PageQueryVariableKind string
 // PageQueryVariableList The type of the list's elements. No row is an empty list.
 type PageQueryVariableList string
 
+// PageReads The variables that each variable and each widget of the page reads, directly or through other variables, by ID and in the page's order. Worked out from the definition and never part of it. What reads no variable is left out.
+type PageReads struct {
+	// Variables By the reading variable's ID.
+	Variables map[string][]string `json:"variables"`
+
+	// Widgets By the reading widget's ID.
+	Widgets map[string][]string `json:"widgets"`
+}
+
 // PageRecord defines model for PageRecord.
 type PageRecord struct {
 	// Definition A page holds one or more widgets in display order. An editable management list or full `transactions` browser is an editor. Any page may hold one editor, which must be its `primary_widget`, among any other widgets. A page that serves a role must also hold what the role needs. See `PageRoles`. A page may declare a `scope`. See `PageWidgetScope` for widget bindings. Omitted configuration fields and widget switches use Mina's defaults.
 	Definition PageDefinition `json:"definition"`
 	Notices    []PageNotice   `json:"notices"`
+
+	// Reads The variables that each variable and each widget of the page reads, directly or through other variables, by ID and in the page's order. Worked out from the definition and never part of it. What reads no variable is left out.
+	Reads PageReads `json:"reads"`
 
 	// Source `default` is Mina's built-in definition, `override` a stored replacement of a built-in page, `custom` a stored custom page.
 	Source PageSource `json:"source"`
@@ -4998,6 +5356,9 @@ type PageWidgetControls = PageWidgetID
 // PageWidgetFill Whether a full-width management list, browse table, full browser or `account_register` shares the leftover screen height, keeping a minimum height for its table; defaults to false. A page with one takes the screen height in roomy layouts.
 type PageWidgetFill = bool
 
+// PageWidgetGroup Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
+type PageWidgetGroup = PageWidgetID
+
 // PageWidgetID Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 type PageWidgetID = string
 
@@ -5018,7 +5379,7 @@ type PageWidgetShowAdd = bool
 // PageWidgetShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 type PageWidgetShowHeader = bool
 
-// PageWidgetTitle Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+// PageWidgetTitle Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 type PageWidgetTitle = string
 
 // PageWidgetWidth `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5038,7 +5399,7 @@ type PeriodControlPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5060,6 +5421,12 @@ type PeriodControlWidgetConfig struct {
 	// PeriodCount Month accepts 2–24 (default 12); year accepts 3 or more (default 6).
 	PeriodCount *int `json:"period_count,omitempty"`
 }
+
+// ReadToday The server's date this read used as `today`.
+type ReadToday = openapi_types.Date
+
+// ReadTodayEndsAt The instant the server's date next changes, when a new read may differ.
+type ReadTodayEndsAt = time.Time
 
 // ReconciliationStatus Whether a journal record has been reconciled with its external or expected source.
 type ReconciliationStatus string
@@ -5276,7 +5643,7 @@ type RecurringListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5319,6 +5686,9 @@ type RestructureResponse struct {
 type SQLPageWidget struct {
 	Config SQLWidgetConfig `json:"config"`
 
+	// Group The `group` widget on the same page whose card holds this widget, drawn flat under a smaller title.
+	Group *PageWidgetGroup `json:"group,omitempty"`
+
 	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
 	Id   PageWidgetID      `json:"id"`
 	Kind SQLPageWidgetKind `json:"kind"`
@@ -5326,7 +5696,7 @@ type SQLPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5335,6 +5705,57 @@ type SQLPageWidget struct {
 
 // SQLPageWidgetKind defines model for SQLPageWidget.Kind.
 type SQLPageWidgetKind string
+
+// SQLWidgetChart How a `bar`, `combo` or `scatter` display draws. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines` and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.
+type SQLWidgetChart struct {
+	// Light Bars drawn lighter, each as an estimate or a restatement of the bars before it, whose color it shares.
+	Light *[]string `json:"light,omitempty"`
+
+	// Lines Up to two series drawn as lines, such as a forecast or a target.
+	Lines *[]string `json:"lines,omitempty"`
+
+	// Name The column that names a mark in its tooltip.
+	Name *string `json:"name,omitempty"`
+
+	// Orientation Upright when omitted.
+	Orientation *SQLWidgetChartOrientation `json:"orientation,omitempty"`
+
+	// Series The column that gives a mark its color and shape and names them in the legend.
+	Series *string `json:"series,omitempty"`
+
+	// Shares Stacks a row's series into one bar of shares of 100%, which draws positive amounts only. A single sideways bar of shares draws as a strip whose legend carries the amounts.
+	Shares *bool `json:"shares,omitempty"`
+
+	// Size The numeric column that scales a mark's area.
+	Size *string `json:"size,omitempty"`
+
+	// Stack Stacks a row's series into one bar that carries its total.
+	Stack *bool `json:"stack,omitempty"`
+
+	// X The numeric column that places a mark along the horizontal axis, whose title is the column's name.
+	X *string `json:"x,omitempty"`
+
+	// Y The numeric column that places a mark along the vertical axis, whose title is the column's name.
+	Y *string `json:"y,omitempty"`
+}
+
+// SQLWidgetChartOrientation Upright when omitted.
+type SQLWidgetChartOrientation string
+
+// SQLWidgetChartFigures What a display adds to its rows, so that no reader sums or divides. Absent for a display that adds nothing.
+type SQLWidgetChartFigures struct {
+	// NotDrawn How many negative amounts a donut or a bar of shares leaves out. Absent when there is none.
+	NotDrawn *int `json:"not_drawn,omitempty"`
+
+	// Shares The percent of its row for each series of each row of a bar of shares, or the percent of the total for each row of a donut. Null for a missing or negative value and for a sum of zero.
+	Shares *[][]*string `json:"shares,omitempty"`
+
+	// Total The sum of a donut's slices. Absent when no slice holds an amount.
+	Total *string `json:"total,omitempty"`
+
+	// Totals The sum of each row of a stack, without negative amounts in a bar of shares. Null when the row holds no value to add up.
+	Totals *[]*string `json:"totals,omitempty"`
+}
 
 // SQLWidgetColumn defines model for SQLWidgetColumn.
 type SQLWidgetColumn struct {
@@ -5347,45 +5768,62 @@ type SQLWidgetColumnType string
 
 // SQLWidgetConfig defines model for SQLWidgetConfig.
 type SQLWidgetConfig struct {
-	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
+	// Chart How a `bar`, `combo` or `scatter` display draws. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines` and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.
+	Chart *SQLWidgetChart `json:"chart,omitempty"`
+
+	// Display Table keeps every column. Trend draws numeric series over its first column, with nulls for gaps, and puts the rows in date order when that column is a date. Bar draws numeric series over its first column, in row order. Combo draws what bar does, and the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut takes a name first and then a numeric amount. Rows with a negative amount are no slices and come last; of more than five others the read keeps the five largest not named Other, in row order, and adds up the rest in a row named Other after them.
 	Display SQLWidgetDisplay `json:"display"`
 
-	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
+	// Formats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column. Example: `{"Recorded":"usd","Bought":"month"}`.
+	Formats *SQLWidgetFormats `json:"formats,omitempty"`
+
+	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
 	Query SQLWidgetQuery `json:"query"`
 }
 
-// SQLWidgetDisplay Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
+// SQLWidgetDisplay Table keeps every column. Trend draws numeric series over its first column, with nulls for gaps, and puts the rows in date order when that column is a date. Bar draws numeric series over its first column, in row order. Combo draws what bar does, and the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut takes a name first and then a numeric amount. Rows with a negative amount are no slices and come last; of more than five others the read keeps the five largest not named Other, in row order, and adds up the rest in a row named Other after them.
 type SQLWidgetDisplay string
+
+// SQLWidgetFormats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column. Example: `{"Recorded":"usd","Bought":"month"}`.
+type SQLWidgetFormats map[string]FigureFormat
 
 // SQLWidgetPreview An unsaved SQL widget configuration with the unsaved page's variables and the inputs of one read.
 type SQLWidgetPreview struct {
-	// Display Table keeps every column. Trend needs strictly increasing dates followed by numeric series with nulls for gaps.
+	// Chart How a `bar`, `combo` or `scatter` display draws. `bar` takes `orientation`, `stack`, `shares` and `light`; `combo` takes `lines` and `light`; `scatter` takes `x` and `y`, which it needs, `size`, `series` and `name`. Columns are named as the query returns them. Example: `{"orientation":"sideways","shares":true}`, `{"lines":["Forecast"]}` or `{"x":"Nights","y":"Cost","size":"Travellers","series":"kind","name":"trip"}`.
+	Chart *SQLWidgetChart `json:"chart,omitempty"`
+
+	// Display Table keeps every column. Trend draws numeric series over its first column, with nulls for gaps, and puts the rows in date order when that column is a date. Bar draws numeric series over its first column, in row order. Combo draws what bar does, and the series that `chart` names in `lines` as lines over the bars, on one scale. Scatter draws one mark for each row over the two numeric columns that `chart` names, and leaves out a row without either. Donut takes a name first and then a numeric amount. Rows with a negative amount are no slices and come last; of more than five others the read keeps the five largest not named Other, in row order, and adds up the rest in a row named Other after them.
 	Display SQLWidgetDisplay `json:"display"`
+
+	// Formats How columns read, by the name the query returns, in table cells and in a chart's axis, labels, legend and tooltip. The read refuses a name that is not a column. Example: `{"Recorded":"usd","Bought":"month"}`.
+	Formats *SQLWidgetFormats `json:"formats,omitempty"`
 
 	// Inputs Session inputs, each `<id>=<value>`, that replace `value` variables for this read.
 	Inputs *[]string `json:"inputs,omitempty"`
 
-	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
+	// Query Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
 	Query SQLWidgetQuery `json:"query"`
 
 	// Variables Named values, lists, filters and queries the page's SQL reads, in any order. A variable may read the others but not itself, directly or through them. The built-in `$today`, the server's date, needs no variable.
 	Variables *PageVariables `json:"variables,omitempty"`
 }
 
-// SQLWidgetQuery Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places and must fit DECIMAL(18,8), whole numbers int64. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
+// SQLWidgetQuery Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
 type SQLWidgetQuery = string
 
 // SQLWidgetResult defines model for SQLWidgetResult.
 type SQLWidgetResult struct {
-	Columns []SQLWidgetColumn `json:"columns"`
-	Display string            `json:"display"`
-	Rows    [][]*string       `json:"rows"`
+	// Chart What a display adds to its rows, so that no reader sums or divides. Absent for a display that adds nothing.
+	Chart   *SQLWidgetChartFigures `json:"chart,omitempty"`
+	Columns []SQLWidgetColumn      `json:"columns"`
+	Display string                 `json:"display"`
+	Rows    [][]*string            `json:"rows"`
 
-	// Today The server's date this read used as `$today`.
-	Today openapi_types.Date `json:"today"`
+	// Today The server's date this read used as `today`.
+	Today ReadToday `json:"today"`
 
 	// TodayEndsAt The instant the server's date next changes, when a new read may differ.
-	TodayEndsAt time.Time `json:"today_ends_at"`
+	TodayEndsAt ReadTodayEndsAt `json:"today_ends_at"`
 }
 
 // SetHiddenByPathRequest defines model for SetHiddenByPathRequest.
@@ -5487,6 +5925,65 @@ type ShellRevision struct {
 // Source defines model for Source.
 type Source string
 
+// StatPageWidget A big number, one value under its label with caption lines.
+type StatPageWidget struct {
+	// Config Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}` or `{"label":"Travel","measure":"net_spend","filter":"travel","from":"$(dates.year_start)","to":"$(dates.cutoff)","compare":"previous_year"}`. Give `value`, or `measure` with its `filter`, `from` and `to`, which wins over a `value`.
+	Config StatWidgetConfig `json:"config"`
+
+	// Group The `group` widget on the same page whose card holds this widget, drawn flat under a smaller title.
+	Group *PageWidgetGroup `json:"group,omitempty"`
+
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
+	Id   PageWidgetID       `json:"id"`
+	Kind StatPageWidgetKind `json:"kind"`
+
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
+	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// StatPageWidgetKind defines model for StatPageWidget.Kind.
+type StatPageWidgetKind string
+
+// StatWidgetConfig Example: `{"label":"Spent through {{dates.cutoff}}","value":"{{totals.spent | usd_compact}}","captions":["{{totals.change | pct_signed}} vs {{dates.last_year | month}}"]}` or `{"label":"Travel","measure":"net_spend","filter":"travel","from":"$(dates.year_start)","to":"$(dates.cutoff)","compare":"previous_year"}`. Give `value`, or `measure` with its `filter`, `from` and `to`, which wins over a `value`.
+type StatWidgetConfig struct {
+	// Align Left when omitted. Centered, the value always sits above its details.
+	Align    *StatWidgetConfigAlign `json:"align,omitempty"`
+	Captions *[]LiveText            `json:"captions,omitempty"`
+
+	// Compare Compares with the same window a year earlier and the same filter.
+	Compare *StatWidgetConfigCompare `json:"compare,omitempty"`
+
+	// Filter The ID of the filter variable whose picks the measure adds up or counts.
+	Filter *string `json:"filter,omitempty"`
+
+	// From The first initiated date of the window: YYYY-MM-DD, or `$(name)` for a date value, a date figure or `today`.
+	From *string `json:"from,omitempty"`
+
+	// Label Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
+	Label LiveText `json:"label"`
+
+	// Measure What to add up in USD over the active transactions the window holds. `net_spend`, `net_income` and `net_flow` add each record's contribution by its role, over every record of the transactions a filter picks or over the records it picks. `count` counts what the filter picks. `amount` takes a filter over records and adds their stored USD amounts with their signs, whatever their roles.
+	Measure *PageMeasure `json:"measure,omitempty"`
+
+	// To The last initiated date of the window, written as `from` is.
+	To *string `json:"to,omitempty"`
+
+	// Value Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
+	Value *LiveText `json:"value,omitempty"`
+}
+
+// StatWidgetConfigAlign Left when omitted. Centered, the value always sits above its details.
+type StatWidgetConfigAlign string
+
+// StatWidgetConfigCompare Compares with the same window a year earlier and the same filter.
+type StatWidgetConfigCompare string
+
 // Tag defines model for Tag.
 type Tag struct {
 	CreatedAt time.Time `json:"created_at"`
@@ -5535,7 +6032,7 @@ type TagListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5613,7 +6110,7 @@ type TemplateListPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5834,7 +6331,7 @@ type TransactionTemplateWriteRequest struct {
 
 // TransactionsBrowseWidgetConfig A read-only transactions table with paging and detail. Defaults apply when no list parameter is present.
 type TransactionsBrowseWidgetConfig struct {
-	// Filter Default transaction filter expression; see the transaction list `filter` parameter.
+	// Filter Default transaction filter expression; see the transaction list `filter` parameter. Its terms may read the page's names as `$(name)`, and `$(id)` alone stands for a filter variable over transactions.
 	Filter *string                            `json:"filter,omitempty"`
 	Form   TransactionsBrowseWidgetConfigForm `json:"form"`
 
@@ -5862,7 +6359,7 @@ type TransactionsBrowseWidgetConfigSortDir string
 
 // TransactionsFullWidgetConfig The full transaction browser with detail and Edit mode. Fields are named as the transaction list request names them and apply only when the location carries no list parameter.
 type TransactionsFullWidgetConfig struct {
-	// Filter Default transaction filter expression; see the transaction list `filter` parameter.
+	// Filter Default transaction filter expression; see the transaction list `filter` parameter. Its terms may read the page's names as `$(name)`, and `$(id)` alone stands for a filter variable over transactions.
 	Filter *string                          `json:"filter,omitempty"`
 	Form   TransactionsFullWidgetConfigForm `json:"form"`
 
@@ -5914,7 +6411,7 @@ type TransactionsPageWidget struct {
 	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
 	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
 
-	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `markdown`, `sql`, `controls` and `period_control` have none, so they draw no heading.
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
 	Title *PageWidgetTitle `json:"title,omitempty"`
 
 	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
@@ -5926,7 +6423,7 @@ type TransactionsPageWidgetKind string
 
 // TransactionsPreviewWidgetConfig A read-only list of the newest matching lines, narrowed by the optional binding and filter. Style determines how rows are drawn and what they open.
 type TransactionsPreviewWidgetConfig struct {
-	// Filter Fixed transaction filter expression in the transaction filter DSL; names must resolve when saved.
+	// Filter Fixed transaction filter expression in the transaction filter DSL, whose terms may read the page's names as `$(name)`, or `$(id)` alone for a filter variable over transactions. Entities it names must resolve when saved.
 	Filter *string                             `json:"filter,omitempty"`
 	Form   TransactionsPreviewWidgetConfigForm `json:"form"`
 
@@ -6072,6 +6569,107 @@ type Version struct {
 	union json.RawMessage
 }
 
+// WidgetFailure defines model for WidgetFailure.
+type WidgetFailure struct {
+	// Label The variable's name for people.
+	Label string `json:"label"`
+
+	// Message The reason by field, such as `variables[2].sql`, as the SQL data read gives it.
+	Message  string `json:"message"`
+	Variable string `json:"variable"`
+}
+
+// WidgetFigure defines model for WidgetFigure.
+type WidgetFigure struct {
+	// Format How one figure reads. `usd` is Mina's exact amount (19,604.72 $), `usd_compact` $18.4k, `usd_compact_signed` +$1.1k, `pct` 34% and `pct_signed` +12.4% of a value already in percent, and `number` 1,204; these take integers and decimals. `date` is Oct 31, `month` Sep 2026 and `month_name` Sep; these take dates. In a chart a `usd` format reads compact on the axis and labels and exact in the tooltip.
+	Format *FigureFormat `json:"format,omitempty"`
+
+	// State `missing` when its query returned NULL or no row, and `failed` when a variable it needs could not be worked out.
+	State WidgetFigureState `json:"state"`
+
+	// Text What stands between the braces, as written.
+	Text string           `json:"text"`
+	Type WidgetFigureType `json:"type"`
+
+	// Value The value as a SQL cell gives it. Only in state `value`.
+	Value *string `json:"value,omitempty"`
+
+	// Variable The ID of the variable in `failures` that failed it. Only in state `failed`.
+	Variable *string `json:"variable,omitempty"`
+}
+
+// WidgetFigureState `missing` when its query returned NULL or no row, and `failed` when a variable it needs could not be worked out.
+type WidgetFigureState string
+
+// WidgetFigureType defines model for WidgetFigure.Type.
+type WidgetFigureType string
+
+// WidgetFigures defines model for WidgetFigures.
+type WidgetFigures struct {
+	// Failures One entry for each variable the widget needs that could not be worked out by itself.
+	Failures []WidgetFailure `json:"failures"`
+
+	// Figures One entry for each different `{{…}}` of the widget, in order of first appearance.
+	Figures []WidgetFigure `json:"figures"`
+
+	// Measure The measure of a `stat` widget that has one. In the states `missing` and `failed` its `value` and `change_percent` are null and its window, `matched`, `unconverted` and baseline are absent.
+	Measure *WidgetMeasure `json:"measure,omitempty"`
+
+	// Today The server's date this read used as `today`.
+	Today ReadToday `json:"today"`
+
+	// TodayEndsAt The instant the server's date next changes, when a new read may differ.
+	TodayEndsAt ReadTodayEndsAt `json:"today_ends_at"`
+}
+
+// WidgetMeasure The measure of a `stat` widget that has one. In the states `missing` and `failed` its `value` and `change_percent` are null and its window, `matched`, `unconverted` and baseline are absent.
+type WidgetMeasure struct {
+	// Baseline The same window a year earlier. Only with `compare`.
+	Baseline *WidgetMeasureBaseline `json:"baseline,omitempty"`
+
+	// ChangePercent The signed change from the baseline in percent, of `matched` for `count` and of `value` for a sum. Null without `compare`, when a sum has no value on either side, when the baseline is zero and when the percent does not fit DECIMAL(18,8).
+	ChangePercent *string `json:"change_percent"`
+
+	// Counts What its filter picks.
+	Counts WidgetMeasureCounts `json:"counts"`
+	From   *openapi_types.Date `json:"from,omitempty"`
+
+	// Matched How many transactions or records the filter picks in the window. This is what `count` shows.
+	Matched *int64 `json:"matched,omitempty"`
+
+	// Measure What to add up in USD over the active transactions the window holds. `net_spend`, `net_income` and `net_flow` add each record's contribution by its role, over every record of the transactions a filter picks or over the records it picks. `count` counts what the filter picks. `amount` takes a filter over records and adds their stored USD amounts with their signs, whatever their roles.
+	Measure PageMeasure `json:"measure"`
+
+	// State `missing` when a date of the window has no value, and `failed` when its filter or a date could not be worked out.
+	State WidgetMeasureState  `json:"state"`
+	To    *openapi_types.Date `json:"to,omitempty"`
+
+	// Unconverted How many records the sum leaves out for lack of a stored USD amount.
+	Unconverted *int64 `json:"unconverted,omitempty"`
+
+	// Value The sum in USD. Null for `count`, and when records count but none has a stored USD amount.
+	Value *string `json:"value"`
+}
+
+// WidgetMeasureCounts What its filter picks.
+type WidgetMeasureCounts string
+
+// WidgetMeasureState `missing` when a date of the window has no value, and `failed` when its filter or a date could not be worked out.
+type WidgetMeasureState string
+
+// WidgetMeasureBaseline The same window a year earlier. Only with `compare`.
+type WidgetMeasureBaseline struct {
+	From    openapi_types.Date `json:"from"`
+	Matched int64              `json:"matched"`
+	To      openapi_types.Date `json:"to"`
+
+	// Unconverted As in the measure.
+	Unconverted int64 `json:"unconverted"`
+
+	// Value As in the measure.
+	Value *string `json:"value"`
+}
+
 // WritableAccountType User-writable account semantic type. System accounts are installed and managed only by Mina.
 type WritableAccountType string
 
@@ -6099,8 +6697,14 @@ type HouseholdFlowPeriodCount = int
 // PageID defines model for PageID.
 type PageID = string
 
+// PageInput defines model for PageInput.
+type PageInput = []string
+
 // PageView `default` reads Mina's built-in definition.
 type PageView = PageViewMode
+
+// WidgetID Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
+type WidgetID = PageWidgetID
 
 // AccountFQNConflict defines model for AccountFQNConflict.
 type AccountFQNConflict = ErrorResponse
@@ -6630,6 +7234,14 @@ type GetMemberParams struct {
 
 // GetHouseholdFlowReportParams defines parameters for GetHouseholdFlowReport.
 type GetHouseholdFlowReportParams struct {
+	// PageId The page that declares `filter`.
+	PageId *string `form:"page_id,omitempty" json:"page_id,omitempty"`
+
+	// Filter The ID of a filter variable of the page. Over transactions it narrows the transactions the report matches, over records the records it sums, beside the other selectors.
+	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
+
+	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+	Input               *PageInput              `form:"input,omitempty" json:"input,omitempty"`
 	EconomicIntent      *CategoryEconomicIntent `form:"economic_intent,omitempty" json:"economic_intent,omitempty"`
 	IncludeCategoryId   *[]int64                `form:"include_category_id,omitempty" json:"include_category_id,omitempty"`
 	ExcludeCategoryId   *[]int64                `form:"exclude_category_id,omitempty" json:"exclude_category_id,omitempty"`
@@ -6677,7 +7289,13 @@ type GetPageParams struct {
 // GetSQLWidgetDataParams defines parameters for GetSQLWidgetData.
 type GetSQLWidgetDataParams struct {
 	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
-	Input *[]string `form:"input,omitempty" json:"input,omitempty"`
+	Input *PageInput `form:"input,omitempty" json:"input,omitempty"`
+}
+
+// GetWidgetFiguresParams defines parameters for GetWidgetFigures.
+type GetWidgetFiguresParams struct {
+	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+	Input *PageInput `form:"input,omitempty" json:"input,omitempty"`
 }
 
 // SearchJournalRecordsParams defines parameters for SearchJournalRecords.
@@ -7012,8 +7630,14 @@ type ListTransactionsParams struct {
 	// AnchorDate Date-only anchor that returns the page containing the first transaction at or before this initiated date. If the anchor is older than every transaction, the page clamps to the oldest transaction page. Valid only with initiated_date descending ordering. For a future anchor, omit offset to land at the anchor after recurring projections are merged; an explicit offset then addresses the absolute merged sequence. For a non-future anchor, the anchor determines the persisted page regardless of offset.
 	AnchorDate *openapi_types.Date `form:"anchor_date,omitempty" json:"anchor_date,omitempty"`
 
-	// Filter Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:"%lisbon%"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
+	// Filter Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:"%lisbon%"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
 	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
+
+	// PageId The page whose names `filter` may read, each written `$(name)` as the whole value of a term: a `value` or `list` variable, one figure of a `query` variable, or `today`. Without it a filter reads no names.
+	PageId *string `form:"page_id,omitempty" json:"page_id,omitempty"`
+
+	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+	Input *PageInput `form:"input,omitempty" json:"input,omitempty"`
 
 	// TransactionClass Filter by one or more server-derived transaction classes.
 	TransactionClass *[]TransactionClass `form:"transaction_class,omitempty" json:"transaction_class,omitempty"`
@@ -7189,6 +7813,68 @@ type ReplaceTransactionJSONRequestBody = UpdateTransactionRequest
 
 // ConfirmExpectedTransactionJSONRequestBody defines body for ConfirmExpectedTransaction for application/json ContentType.
 type ConfirmExpectedTransactionJSONRequestBody = ExpectedTransactionConfirmRequest
+
+// AsInputWidgetConfigChoices0 returns the union data inside the InputWidgetConfig_Choices_Item as a InputWidgetConfigChoices0
+func (t InputWidgetConfig_Choices_Item) AsInputWidgetConfigChoices0() (InputWidgetConfigChoices0, error) {
+	var body InputWidgetConfigChoices0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInputWidgetConfigChoices0 overwrites any union data inside the InputWidgetConfig_Choices_Item as the provided InputWidgetConfigChoices0
+func (t *InputWidgetConfig_Choices_Item) FromInputWidgetConfigChoices0(v InputWidgetConfigChoices0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeInputWidgetConfigChoices0 performs a merge with any union data inside the InputWidgetConfig_Choices_Item, using the provided InputWidgetConfigChoices0
+func (t *InputWidgetConfig_Choices_Item) MergeInputWidgetConfigChoices0(v InputWidgetConfigChoices0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsInputWidgetConfigChoices1 returns the union data inside the InputWidgetConfig_Choices_Item as a InputWidgetConfigChoices1
+func (t InputWidgetConfig_Choices_Item) AsInputWidgetConfigChoices1() (InputWidgetConfigChoices1, error) {
+	var body InputWidgetConfigChoices1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInputWidgetConfigChoices1 overwrites any union data inside the InputWidgetConfig_Choices_Item as the provided InputWidgetConfigChoices1
+func (t *InputWidgetConfig_Choices_Item) FromInputWidgetConfigChoices1(v InputWidgetConfigChoices1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeInputWidgetConfigChoices1 performs a merge with any union data inside the InputWidgetConfig_Choices_Item, using the provided InputWidgetConfigChoices1
+func (t *InputWidgetConfig_Choices_Item) MergeInputWidgetConfigChoices1(v InputWidgetConfigChoices1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t InputWidgetConfig_Choices_Item) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *InputWidgetConfig_Choices_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
 
 // AsPageEditorActionTarget returns the union data inside the PageHeaderActionTarget as a PageEditorActionTarget
 func (t PageHeaderActionTarget) AsPageEditorActionTarget() (PageEditorActionTarget, error) {
@@ -7994,6 +8680,32 @@ func (t *PageWidget) MergeDividerPageWidget(v DividerPageWidget) error {
 	return err
 }
 
+// AsGroupPageWidget returns the union data inside the PageWidget as a GroupPageWidget
+func (t PageWidget) AsGroupPageWidget() (GroupPageWidget, error) {
+	var body GroupPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromGroupPageWidget overwrites any union data inside the PageWidget as the provided GroupPageWidget
+func (t *PageWidget) FromGroupPageWidget(v GroupPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeGroupPageWidget performs a merge with any union data inside the PageWidget, using the provided GroupPageWidget
+func (t *PageWidget) MergeGroupPageWidget(v GroupPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 // AsControlsPageWidget returns the union data inside the PageWidget as a ControlsPageWidget
 func (t PageWidget) AsControlsPageWidget() (ControlsPageWidget, error) {
 	var body ControlsPageWidget
@@ -8036,6 +8748,58 @@ func (t *PageWidget) FromPeriodControlPageWidget(v PeriodControlPageWidget) erro
 
 // MergePeriodControlPageWidget performs a merge with any union data inside the PageWidget, using the provided PeriodControlPageWidget
 func (t *PageWidget) MergePeriodControlPageWidget(v PeriodControlPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsStatPageWidget returns the union data inside the PageWidget as a StatPageWidget
+func (t PageWidget) AsStatPageWidget() (StatPageWidget, error) {
+	var body StatPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromStatPageWidget overwrites any union data inside the PageWidget as the provided StatPageWidget
+func (t *PageWidget) FromStatPageWidget(v StatPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeStatPageWidget performs a merge with any union data inside the PageWidget, using the provided StatPageWidget
+func (t *PageWidget) MergeStatPageWidget(v StatPageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsInputPageWidget returns the union data inside the PageWidget as a InputPageWidget
+func (t PageWidget) AsInputPageWidget() (InputPageWidget, error) {
+	var body InputPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInputPageWidget overwrites any union data inside the PageWidget as the provided InputPageWidget
+func (t *PageWidget) FromInputPageWidget(v InputPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeInputPageWidget performs a merge with any union data inside the PageWidget, using the provided InputPageWidget
+func (t *PageWidget) MergeInputPageWidget(v InputPageWidget) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -8720,7 +9484,10 @@ type ClientInterface interface {
 	PutPage(ctx context.Context, pageId PageID, body PutPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSQLWidgetData request
-	GetSQLWidgetData(ctx context.Context, pageId PageID, widgetId PageWidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetSQLWidgetData(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWidgetFigures request
+	GetWidgetFigures(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetWidgetFiguresParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SearchJournalRecords request
 	SearchJournalRecords(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10106,8 +10873,20 @@ func (c *Client) PutPage(ctx context.Context, pageId PageID, body PutPageJSONReq
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetSQLWidgetData(ctx context.Context, pageId PageID, widgetId PageWidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) GetSQLWidgetData(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSQLWidgetDataRequest(c.Server, pageId, widgetId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetWidgetFigures(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetWidgetFiguresParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWidgetFiguresRequest(c.Server, pageId, widgetId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -15423,6 +16202,42 @@ func NewGetHouseholdFlowReportRequest(server string, params *GetHouseholdFlowRep
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
+		if params.PageId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page_id", *params.PageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Filter != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "filter", *params.Filter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Input != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "input", *params.Input, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.EconomicIntent != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "economic_intent", *params.EconomicIntent, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
@@ -15863,7 +16678,7 @@ func NewPutPageRequestWithBody(server string, pageId PageID, contentType string,
 }
 
 // NewGetSQLWidgetDataRequest generates requests for GetSQLWidgetData
-func NewGetSQLWidgetDataRequest(server string, pageId PageID, widgetId PageWidgetID, params *GetSQLWidgetDataParams) (*http.Request, error) {
+func NewGetSQLWidgetDataRequest(server string, pageId PageID, widgetId WidgetID, params *GetSQLWidgetDataParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -15886,6 +16701,74 @@ func NewGetSQLWidgetDataRequest(server string, pageId PageID, widgetId PageWidge
 	}
 
 	operationPath := fmt.Sprintf("/api/pages/%s/widgets/%s/data", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Input != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "input", *params.Input, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetWidgetFiguresRequest generates requests for GetWidgetFigures
+func NewGetWidgetFiguresRequest(server string, pageId PageID, widgetId WidgetID, params *GetWidgetFiguresParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "page_id", pageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "widget_id", widgetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/pages/%s/widgets/%s/figures", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -18778,6 +19661,30 @@ func NewListTransactionsRequest(server string, params *ListTransactionsParams) (
 
 		}
 
+		if params.PageId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page_id", *params.PageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Input != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "input", *params.Input, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.TransactionClass != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "transaction_class", *params.TransactionClass, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
@@ -19801,7 +20708,10 @@ type ClientWithResponsesInterface interface {
 	PutPageWithResponse(ctx context.Context, pageId PageID, body PutPageJSONRequestBody, reqEditors ...RequestEditorFn) (*PutPageResponse, error)
 
 	// GetSQLWidgetDataWithResponse request
-	GetSQLWidgetDataWithResponse(ctx context.Context, pageId PageID, widgetId PageWidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*GetSQLWidgetDataResponse, error)
+	GetSQLWidgetDataWithResponse(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*GetSQLWidgetDataResponse, error)
+
+	// GetWidgetFiguresWithResponse request
+	GetWidgetFiguresWithResponse(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetWidgetFiguresParams, reqEditors ...RequestEditorFn) (*GetWidgetFiguresResponse, error)
 
 	// SearchJournalRecordsWithResponse request
 	SearchJournalRecordsWithResponse(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*SearchJournalRecordsResponse, error)
@@ -22400,6 +23310,7 @@ type GetHouseholdFlowReportResponse struct {
 	JSON200      *HouseholdFlowDataset
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
+	JSON404      *NotFound
 	JSON405      *MethodNotAllowed
 }
 
@@ -22626,6 +23537,41 @@ func (r GetSQLWidgetDataResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetSQLWidgetDataResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetWidgetFiguresResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *WidgetFigures
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+	JSON500      *InternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWidgetFiguresResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWidgetFiguresResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWidgetFiguresResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24112,6 +25058,7 @@ type ListTransactionsResponse struct {
 	JSON200      *TransactionListResponse
 	JSON400      *InvalidRequest
 	JSON401      *Unauthenticated
+	JSON404      *NotFound
 }
 
 // Status returns HTTPResponse.Status
@@ -25511,12 +26458,21 @@ func (c *ClientWithResponses) PutPageWithResponse(ctx context.Context, pageId Pa
 }
 
 // GetSQLWidgetDataWithResponse request returning *GetSQLWidgetDataResponse
-func (c *ClientWithResponses) GetSQLWidgetDataWithResponse(ctx context.Context, pageId PageID, widgetId PageWidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*GetSQLWidgetDataResponse, error) {
+func (c *ClientWithResponses) GetSQLWidgetDataWithResponse(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetSQLWidgetDataParams, reqEditors ...RequestEditorFn) (*GetSQLWidgetDataResponse, error) {
 	rsp, err := c.GetSQLWidgetData(ctx, pageId, widgetId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseGetSQLWidgetDataResponse(rsp)
+}
+
+// GetWidgetFiguresWithResponse request returning *GetWidgetFiguresResponse
+func (c *ClientWithResponses) GetWidgetFiguresWithResponse(ctx context.Context, pageId PageID, widgetId WidgetID, params *GetWidgetFiguresParams, reqEditors ...RequestEditorFn) (*GetWidgetFiguresResponse, error) {
+	rsp, err := c.GetWidgetFigures(ctx, pageId, widgetId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWidgetFiguresResponse(rsp)
 }
 
 // SearchJournalRecordsWithResponse request returning *SearchJournalRecordsResponse
@@ -29708,6 +30664,13 @@ func ParseGetHouseholdFlowReportResponse(rsp *http.Response) (*GetHouseholdFlowR
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
 		var dest MethodNotAllowed
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -30006,6 +30969,67 @@ func ParseGetSQLWidgetDataResponse(rsp *http.Response) (*GetSQLWidgetDataRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest SQLWidgetResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetWidgetFiguresResponse parses an HTTP response from a GetWidgetFiguresWithResponse call
+func ParseGetWidgetFiguresResponse(rsp *http.Response) (*GetWidgetFiguresResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWidgetFiguresResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WidgetFigures
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -32307,6 +33331,13 @@ func ParseListTransactionsResponse(rsp *http.Response) (*ListTransactionsRespons
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

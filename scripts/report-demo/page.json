@@ -1,0 +1,743 @@
+{
+  "id": "custom_household_spending",
+  "title": "Household spending",
+  "variables": [
+    {
+      "columns": {
+        "axis_note": "text",
+        "cutoff": "date",
+        "earlier": "text",
+        "first_day": "date",
+        "full_year": "text",
+        "last_day": "text",
+        "last_month": "date",
+        "recent": "text",
+        "usual_years": "text",
+        "year": "integer",
+        "year_before": "integer",
+        "year_start": "date"
+      },
+      "id": "dates",
+      "kind": "query",
+      "label": "Report dates",
+      "sql": "WITH whole AS (SELECT date_trunc('month', $today) - to_days(1) AS cutoff) SELECT cutoff, date_trunc('year', cutoff) AS year_start, date_trunc('year', cutoff) - to_years(4) AS first_day, date_trunc('month', cutoff) AS last_month, strftime(cutoff, '%m-%d') AS last_day, year(cutoff) AS year, year(cutoff) - 1 AS year_before, strftime(cutoff - to_years(4), '%Y') || '\u2013' || strftime(cutoff - to_years(1), '%Y') AS usual_years, strftime(date_trunc('month', cutoff) - to_months(2), '%b') || '\u2013' || strftime(cutoff, '%b') AS recent, strftime(date_trunc('month', cutoff) - to_months(5), '%b') || '\u2013' || strftime(date_trunc('month', cutoff) - to_months(3), '%b') AS earlier, CASE WHEN month(cutoff) = 12 THEN 'Full year' ELSE 'Projected full year' END AS full_year, CASE WHEN month(cutoff) = 12 THEN '' ELSE ' est.' END AS axis_note FROM whole"
+    },
+    {
+      "columns": {
+        "index_value": "decimal",
+        "published": "date"
+      },
+      "id": "prices",
+      "kind": "query",
+      "label": "Price index",
+      "sql": "SELECT max(CASE WHEN c.month = d.last_month THEN c.index_value END) AS index_value, max(CASE WHEN c.kind = 'published' THEN c.month END) AS published FROM cpi c, dates d WHERE c.month <= d.last_month"
+    },
+    {
+      "id": "housing",
+      "kind": "list",
+      "label": "Housing costs",
+      "type": "text",
+      "values": [
+        "Housing:Mortgage",
+        "Housing:Repairs"
+      ]
+    },
+    {
+      "id": "years_back",
+      "kind": "list",
+      "label": "Years before the report's own",
+      "type": "integer",
+      "values": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "expression": "tag:\"Trips:*\" or category:\"Travel:*\" or memo:\"%beach house%\"",
+      "id": "travel",
+      "kind": "filter",
+      "label": "Travel",
+      "over": "records"
+    },
+    {
+      "id": "picked",
+      "kind": "query",
+      "label": "Hand-picked purchases",
+      "list": "integer",
+      "sql": "SELECT record_id FROM records WHERE role = 'expense' AND memo IN ('E-bike', 'Sofa', 'Standing desk', 'Dishwasher')"
+    },
+    {
+      "expression": "category:\"Housing:Improvements\" or tag:\"Projects:Roof repair\" or record:$(picked)",
+      "id": "major",
+      "kind": "filter",
+      "label": "Major purchases",
+      "over": "records"
+    },
+    {
+      "id": "set_apart",
+      "kind": "query",
+      "label": "Travel and major purchases",
+      "list": "integer",
+      "sql": "SELECT record_id FROM travel UNION SELECT record_id FROM major"
+    },
+    {
+      "expression": "not category:$(housing) and not record:$(set_apart)",
+      "id": "general",
+      "kind": "filter",
+      "label": "General spending",
+      "over": "records"
+    },
+    {
+      "expression": "category:\"Income:Salary\" or category:\"Income:Bonus\"",
+      "id": "paydays",
+      "kind": "filter",
+      "label": "Paydays"
+    },
+    {
+      "id": "deposits",
+      "kind": "query",
+      "label": "Salary deposits",
+      "list": "integer",
+      "sql": "SELECT r.record_id FROM records r JOIN paydays p ON p.transaction_id = r.transaction_id WHERE r.role = 'balance' AND list_contains(r.tags, 'Income')"
+    },
+    {
+      "expression": "record:$(deposits)",
+      "id": "take_home",
+      "kind": "filter",
+      "label": "Take-home pay",
+      "over": "records"
+    },
+    {
+      "columns": {
+        "change": "decimal",
+        "forecast": "decimal",
+        "outside": "decimal",
+        "outside_percent": "decimal",
+        "peak": "decimal",
+        "peak_year": "integer",
+        "projected": "decimal",
+        "projected_change": "decimal",
+        "projected_real_change": "decimal",
+        "real_change": "decimal",
+        "verdict": "text"
+      },
+      "id": "travel_year",
+      "kind": "query",
+      "label": "Travel by year",
+      "sql": "WITH spent AS ( SELECT d.year - year(r.date) AS back, strftime(r.date, '%m-%d') <= d.last_day AS same_days, r.net_spend AS recorded, r.net_spend * p.index_value / c.index_value AS adjusted FROM records r JOIN cpi c ON c.month = date_trunc('month', r.date), dates d, prices p WHERE r.record_id IN (SELECT record_id FROM travel) AND r.date BETWEEN d.first_day AND d.cutoff ), years AS ( SELECT b.back, coalesce(sum(CASE WHEN s.same_days THEN s.recorded END), 0) AS to_date, coalesce(sum(CASE WHEN s.same_days THEN s.adjusted END), 0) AS adjusted_to_date, coalesce(sum(s.recorded), 0) AS full_year, coalesce(sum(s.adjusted), 0) AS adjusted_full_year FROM unnest($years_back) AS b(back) LEFT JOIN spent s ON s.back = b.back GROUP BY b.back ), ahead AS (SELECT CAST(median(adjusted_full_year - adjusted_to_date) AS DECIMAL(18,2)) AS forecast FROM years WHERE back > 0) SELECT CAST(now.to_date - before.to_date AS DECIMAL(18,2)) AS change, CAST(100 * (now.adjusted_to_date / nullif(before.adjusted_to_date, 0) - 1) AS DECIMAL(18,1)) AS real_change, CASE WHEN now.adjusted_to_date > 1.03 * before.adjusted_to_date THEN 'rose' WHEN now.adjusted_to_date < 0.97 * before.adjusted_to_date THEN 'fell' ELSE 'held level' END AS verdict, ahead.forecast, CAST(now.to_date + ahead.forecast AS DECIMAL(18,2)) AS projected, CAST(100 * ((now.to_date + ahead.forecast) / nullif(before.full_year, 0) - 1) AS DECIMAL(18,1)) AS projected_change, CAST(100 * ((now.adjusted_to_date + ahead.forecast) / nullif(before.adjusted_full_year, 0) - 1) AS DECIMAL(18,1)) AS projected_real_change, peak.year AS peak_year, CAST(peak.to_date AS DECIMAL(18,2)) AS peak, CAST(outside.spent AS DECIMAL(18,2)) AS outside, CAST(100 * outside.spent / nullif(now.to_date, 0) AS DECIMAL(18,0)) AS outside_percent FROM years now JOIN years before ON now.back = 0 AND before.back = 1, ahead, (SELECT d.year - y.back AS year, y.to_date FROM years y, dates d WHERE y.back > 0 ORDER BY y.to_date DESC, y.back LIMIT 1) AS peak, (SELECT coalesce(sum(r.net_spend), 0) AS spent FROM records r, dates d WHERE r.record_id IN (SELECT record_id FROM travel) AND NOT starts_with(r.category || ':', 'Travel:') AND r.date BETWEEN d.year_start AND d.cutoff) AS outside"
+    },
+    {
+      "columns": {
+        "change": "decimal",
+        "forecast": "decimal",
+        "projected": "decimal",
+        "projected_change": "decimal",
+        "projected_real_change": "decimal",
+        "real_change": "decimal",
+        "verdict": "text"
+      },
+      "id": "general_year",
+      "kind": "query",
+      "label": "General spending by year",
+      "sql": "WITH spent AS ( SELECT d.year - year(r.date) AS back, strftime(r.date, '%m-%d') <= d.last_day AS same_days, r.net_spend AS recorded, r.net_spend * p.index_value / c.index_value AS adjusted FROM records r JOIN cpi c ON c.month = date_trunc('month', r.date), dates d, prices p WHERE r.record_id IN (SELECT record_id FROM general) AND r.date BETWEEN d.first_day AND d.cutoff ), years AS ( SELECT b.back, coalesce(sum(CASE WHEN s.same_days THEN s.recorded END), 0) AS to_date, coalesce(sum(CASE WHEN s.same_days THEN s.adjusted END), 0) AS adjusted_to_date, coalesce(sum(s.recorded), 0) AS full_year, coalesce(sum(s.adjusted), 0) AS adjusted_full_year FROM unnest($years_back) AS b(back) LEFT JOIN spent s ON s.back = b.back GROUP BY b.back ), ahead AS (SELECT CAST(median(adjusted_full_year - adjusted_to_date) AS DECIMAL(18,2)) AS forecast FROM years WHERE back > 0) SELECT CAST(now.to_date - before.to_date AS DECIMAL(18,2)) AS change, CAST(100 * (now.adjusted_to_date / nullif(before.adjusted_to_date, 0) - 1) AS DECIMAL(18,1)) AS real_change, CASE WHEN now.adjusted_to_date > 1.03 * before.adjusted_to_date THEN 'rose' WHEN now.adjusted_to_date < 0.97 * before.adjusted_to_date THEN 'fell' ELSE 'held level' END AS verdict, ahead.forecast, CAST(now.to_date + ahead.forecast AS DECIMAL(18,2)) AS projected, CAST(100 * ((now.to_date + ahead.forecast) / nullif(before.full_year, 0) - 1) AS DECIMAL(18,1)) AS projected_change, CAST(100 * ((now.adjusted_to_date + ahead.forecast) / nullif(before.adjusted_full_year, 0) - 1) AS DECIMAL(18,1)) AS projected_real_change FROM years now JOIN years before ON now.back = 0 AND before.back = 1, ahead"
+    },
+    {
+      "columns": {
+        "bought": "text",
+        "names": "text",
+        "roof_entries": "integer",
+        "spent": "decimal"
+      },
+      "id": "major_year",
+      "kind": "query",
+      "label": "Major purchases this year",
+      "sql": "WITH bought AS ( SELECT CASE WHEN list_contains(r.tags, 'Projects:Roof repair') THEN 'Roof repair' ELSE r.memo END AS name, r.date, r.net_spend FROM records r, dates d WHERE r.record_id IN (SELECT record_id FROM major) AND r.net_spend IS NOT NULL AND r.date BETWEEN d.first_day AND d.cutoff ), this_year AS ( SELECT b.name, min(b.date) AS day, sum(b.net_spend) AS spent FROM bought b, dates d WHERE b.date >= d.year_start GROUP BY b.name ) SELECT CAST(coalesce(sum(spent), 0) AS DECIMAL(18,2)) AS spent, CASE count(*) WHEN 0 THEN 'no purchases' WHEN 1 THEN '1 purchase' ELSE count(*) || ' purchases' END AS bought, coalesce(string_agg(name, ', ' ORDER BY day), 'None yet') AS names, (SELECT count(*) FROM bought WHERE name = 'Roof repair') AS roof_entries FROM this_year"
+    },
+    {
+      "columns": {
+        "change": "decimal",
+        "change_percent": "decimal",
+        "earlier": "decimal",
+        "groceries": "decimal",
+        "recent": "decimal",
+        "utilities": "decimal",
+        "verdict": "text",
+        "year_change": "decimal"
+      },
+      "id": "pace",
+      "kind": "query",
+      "label": "Monthly pace",
+      "sql": "WITH months AS ( SELECT c.month, sum(r.net_spend * p.index_value / c.index_value) AS spent, sum(CASE WHEN r.category = 'Food:Groceries' THEN r.net_spend * p.index_value / c.index_value END) AS groceries, sum(CASE WHEN r.category = 'Housing:Utilities' THEN r.net_spend * p.index_value / c.index_value END) AS utilities FROM records r JOIN cpi c ON c.month = date_trunc('month', r.date), dates d, prices p WHERE r.record_id IN (SELECT record_id FROM general) AND r.date BETWEEN d.first_day AND d.cutoff GROUP BY c.month ), usual AS ( SELECT year(month) AS year, avg(spent) AS spent FROM months GROUP BY 1 ), seasons AS ( SELECT month(m.month) AS season, median(m.spent / u.spent) AS factor FROM months m JOIN usual u ON u.year = year(m.month), dates d WHERE u.year < d.year GROUP BY 1 ), adjusted AS ( SELECT m.month, date_diff('month', m.month, d.last_month) AS ago, m.spent / s.factor AS spent, m.groceries / s.factor AS groceries, m.utilities / s.factor AS utilities FROM months m JOIN seasons s ON s.season = month(m.month), dates d ) SELECT CAST(now.spent AS DECIMAL(18,2)) AS recent, CAST(before.spent AS DECIMAL(18,2)) AS earlier, CAST(now.spent - before.spent AS DECIMAL(18,2)) AS change, CAST(100 * (now.spent / nullif(before.spent, 0) - 1) AS DECIMAL(18,1)) AS change_percent, CAST(100 * (now.spent / nullif(last.spent, 0) - 1) AS DECIMAL(18,1)) AS year_change, CAST(now.groceries - before.groceries AS DECIMAL(18,2)) AS groceries, CAST(now.utilities - before.utilities AS DECIMAL(18,2)) AS utilities, CASE WHEN now.spent > 1.03 * before.spent THEN 'higher than' WHEN now.spent < 0.97 * before.spent THEN 'lower than' ELSE 'level with' END AS verdict FROM (SELECT avg(spent) AS spent, avg(groceries) AS groceries, avg(utilities) AS utilities FROM adjusted WHERE ago BETWEEN 0 AND 2) AS now, (SELECT avg(spent) AS spent, avg(groceries) AS groceries, avg(utilities) AS utilities FROM adjusted WHERE ago BETWEEN 3 AND 5) AS before, (SELECT avg(spent) AS spent FROM adjusted WHERE ago BETWEEN 12 AND 14) AS last"
+    },
+    {
+      "expression": "category:\"Income:Freelance\"",
+      "id": "freelance",
+      "kind": "filter",
+      "label": "Freelance income",
+      "over": "records"
+    },
+    {
+      "columns": {
+        "before": "decimal",
+        "change_percent": "decimal",
+        "verdict": "text"
+      },
+      "id": "freelance_year",
+      "kind": "query",
+      "label": "Freelance income by year",
+      "sql": "WITH paid AS ( SELECT coalesce(sum(CASE WHEN year(r.date) = d.year THEN r.net_income END), 0) AS now, coalesce(sum(CASE WHEN year(r.date) = d.year_before THEN r.net_income END), 0) AS before FROM records r, dates d WHERE r.record_id IN (SELECT record_id FROM freelance) AND r.date <= d.cutoff AND strftime(r.date, '%m-%d') <= d.last_day ) SELECT CAST(p.before AS DECIMAL(18,2)) AS before, CAST(100 * (p.now / nullif(p.before, 0) - 1) AS DECIMAL(18,1)) AS change_percent, CASE WHEN p.now - p.before >= t.change THEN 'covered' ELSE 'did not cover' END AS verdict FROM paid p, travel_year t"
+    },
+    {
+      "columns": {
+        "monthly": "decimal",
+        "paid": "decimal",
+        "prorated": "decimal"
+      },
+      "id": "bonus",
+      "kind": "query",
+      "label": "Bonuses and take-home pay",
+      "sql": "WITH bonuses AS ( SELECT date_trunc('month', r.date) AS month, r.net_income AS amount FROM records r, dates d WHERE r.category = 'Income:Bonus' AND r.date BETWEEN d.year_start - to_years(1) AND d.cutoff ), spread AS ( SELECT coalesce(sum(CASE WHEN b.month >= d.year_start THEN b.amount END), 0) AS paid, coalesce(sum(b.amount / 12 * greatest(0, 1 + date_diff('month', greatest(b.month, d.year_start), least(b.month + to_months(11), d.last_month)))), 0) AS prorated FROM bonuses b, dates d ) SELECT CAST(s.paid AS DECIMAL(18,2)) AS paid, CAST(s.paid / 12 AS DECIMAL(18,2)) AS monthly, CAST(sum(r.amount_usd) - s.paid + s.prorated AS DECIMAL(18,2)) AS prorated FROM records r, dates d, spread s WHERE r.record_id IN (SELECT record_id FROM take_home) AND r.date BETWEEN d.year_start AND d.cutoff GROUP BY s.paid, s.prorated"
+    }
+  ],
+  "widgets": [
+    {
+      "config": {
+        "live": true,
+        "text": "# {{dates.year}} at a glance\n\nThrough {{dates.cutoff}}: travel {{travel_year.verdict}}, general spending {{general_year.verdict}} after inflation, and {{major_year.bought}} made the year's big tickets."
+      },
+      "id": "glance",
+      "kind": "markdown"
+    },
+    {
+      "config": {
+        "split": [
+          1,
+          3
+        ]
+      },
+      "id": "pace_card",
+      "kind": "group"
+    },
+    {
+      "config": {
+        "align": "center",
+        "label": "General spending a month \u00b7 {{dates.recent}} against {{dates.earlier}}",
+        "value": "{{pace.change | usd_compact_signed}}"
+      },
+      "group": "pace_card",
+      "id": "pace_card_figure",
+      "kind": "stat",
+      "width": "narrow"
+    },
+    {
+      "config": {
+        "live": true,
+        "text": "## The latest pace is {{pace.verdict}} the three months before\n\nAfter seasonal adjustment, general spending went from {{pace.earlier | usd_compact}} a month in {{dates.earlier}} to {{pace.recent | usd_compact}} in {{dates.recent}}, or {{pace.change_percent | pct_signed}}. Against the same months a year earlier it is {{pace.year_change | pct_signed}} after inflation. Groceries account for {{pace.groceries | usd_compact_signed}} of the monthly change and utilities for {{pace.utilities | usd_compact_signed}}."
+      },
+      "group": "pace_card",
+      "id": "pace_card_text",
+      "kind": "markdown",
+      "width": "wide"
+    },
+    {
+      "config": {
+        "split": [
+          1,
+          3
+        ]
+      },
+      "id": "freelance_card",
+      "kind": "group"
+    },
+    {
+      "config": {
+        "align": "center",
+        "filter": "freelance",
+        "from": "$(dates.year_start)",
+        "label": "Freelance income through {{dates.cutoff}}",
+        "measure": "net_income",
+        "to": "$(dates.cutoff)"
+      },
+      "group": "freelance_card",
+      "id": "freelance_card_figure",
+      "kind": "stat",
+      "width": "narrow"
+    },
+    {
+      "config": {
+        "live": true,
+        "text": "## Freelance income {{freelance_year.verdict}} the change in travel\n\nNorthstar Design paid {{freelance_year.before | usd_compact}} over the same months a year earlier, a change of {{freelance_year.change_percent | pct_signed}}. Travel changed by {{travel_year.change | usd_compact_signed}} over the same months."
+      },
+      "group": "freelance_card",
+      "id": "freelance_card_text",
+      "kind": "markdown",
+      "width": "wide"
+    },
+    {
+      "config": {
+        "split": [
+          1,
+          3
+        ]
+      },
+      "id": "pay_card",
+      "kind": "group"
+    },
+    {
+      "config": {
+        "align": "center",
+        "filter": "take_home",
+        "from": "$(dates.year_start)",
+        "label": "Take-home pay through {{dates.cutoff}}",
+        "measure": "amount",
+        "to": "$(dates.cutoff)"
+      },
+      "group": "pay_card",
+      "id": "pay_card_figure",
+      "kind": "stat",
+      "width": "narrow"
+    },
+    {
+      "config": {
+        "live": true,
+        "text": "## The bonus adds monthly income in the prorated view\n\nAcme paid {{bonus.paid | usd_compact}} in bonuses in {{dates.year}}. Spread over twelve months that is {{bonus.monthly | usd_compact}} a month. With each bonus prorated, take-home pay through {{dates.cutoff}} is {{bonus.prorated | usd_compact}}."
+      },
+      "group": "pay_card",
+      "id": "pay_card_text",
+      "kind": "markdown",
+      "width": "wide"
+    },
+    {
+      "config": {
+        "compare": "previous_year",
+        "filter": "travel",
+        "from": "$(dates.year_start)",
+        "label": "Travel through {{dates.cutoff}}",
+        "measure": "net_spend",
+        "to": "$(dates.cutoff)"
+      },
+      "id": "travel_glance",
+      "kind": "stat",
+      "width": "narrow"
+    },
+    {
+      "config": {
+        "compare": "previous_year",
+        "filter": "general",
+        "from": "$(dates.year_start)",
+        "label": "General spending through {{dates.cutoff}}",
+        "measure": "net_spend",
+        "to": "$(dates.cutoff)"
+      },
+      "id": "general_glance",
+      "kind": "stat",
+      "width": "narrow"
+    },
+    {
+      "config": {
+        "compare": "previous_year",
+        "filter": "major",
+        "from": "$(dates.year_start)",
+        "label": "Major purchases through {{dates.cutoff}}",
+        "measure": "net_spend",
+        "to": "$(dates.cutoff)"
+      },
+      "id": "major_glance",
+      "kind": "stat",
+      "width": "narrow"
+    },
+    {
+      "config": {
+        "live": true,
+        "text": "Take-home pay sums the salary deposits into the two checking accounts. A bonus is spread over twelve months from the month it was paid. Seasonal adjustment uses the monthly pattern of {{dates.usual_years}}. Inflation uses CPI-U through {{prices.published | month}}."
+      },
+      "id": "glance_notes",
+      "kind": "markdown"
+    },
+    {
+      "config": {},
+      "id": "sheet_1",
+      "kind": "divider"
+    },
+    {
+      "config": {
+        "live": true,
+        "text": "# Travel in {{dates.year}}\n\nSpending {{travel_year.verdict}} against {{dates.year_before}} after inflation. The highest of the four years before was {{travel_year.peak_year}}, at {{travel_year.peak | usd_compact}} through the same day."
+      },
+      "id": "travel_title",
+      "kind": "markdown"
+    },
+    {
+      "config": {
+        "captions": [
+          "{{travel_year.real_change | pct_signed}} after inflation"
+        ],
+        "compare": "previous_year",
+        "filter": "travel",
+        "from": "$(dates.year_start)",
+        "label": "Spent through {{dates.cutoff}}",
+        "measure": "net_spend",
+        "to": "$(dates.cutoff)"
+      },
+      "id": "travel_spent",
+      "kind": "stat",
+      "width": "narrow"
+    },
+    {
+      "config": {
+        "captions": [
+          "{{travel_year.projected_change | pct_signed}} as recorded \u00b7 {{travel_year.projected_real_change | pct_signed}} after inflation"
+        ],
+        "label": "{{dates.full_year}}",
+        "value": "{{travel_year.projected | usd_compact}}"
+      },
+      "id": "travel_projected",
+      "kind": "stat",
+      "width": "narrow"
+    },
+    {
+      "config": {},
+      "id": "travel_years",
+      "kind": "group",
+      "title": "Travel over five years"
+    },
+    {
+      "config": {
+        "chart": {
+          "light": [
+            "In today's dollars"
+          ]
+        },
+        "display": "bar",
+        "formats": {
+          "In today's dollars": "usd",
+          "Recorded": "usd"
+        },
+        "query": "WITH spent AS ( SELECT d.year - year(r.date) AS back, strftime(r.date, '%m-%d') <= d.last_day AS same_days, r.net_spend AS recorded, r.net_spend * p.index_value / c.index_value AS adjusted FROM records r JOIN cpi c ON c.month = date_trunc('month', r.date), dates d, prices p WHERE r.record_id IN (SELECT record_id FROM travel) AND r.date BETWEEN d.first_day AND d.cutoff ), years AS ( SELECT b.back, coalesce(sum(CASE WHEN s.same_days THEN s.recorded END), 0) AS to_date, coalesce(sum(CASE WHEN s.same_days THEN s.adjusted END), 0) AS adjusted_to_date, coalesce(sum(s.recorded), 0) AS full_year, coalesce(sum(s.adjusted), 0) AS adjusted_full_year FROM unnest($years_back) AS b(back) LEFT JOIN spent s ON s.back = b.back GROUP BY b.back ) SELECT CAST(d.year - y.back AS VARCHAR) AS \"Year\", CAST(y.to_date AS DECIMAL(18,2)) AS \"Recorded\", CAST(y.adjusted_to_date AS DECIMAL(18,2)) AS \"In today's dollars\" FROM years y, dates d ORDER BY y.back DESC"
+      },
+      "group": "travel_years",
+      "id": "travel_same_days",
+      "kind": "sql",
+      "title": "Through the same day each year",
+      "width": "narrow"
+    },
+    {
+      "config": {
+        "chart": {
+          "light": [
+            "In today's dollars"
+          ]
+        },
+        "display": "bar",
+        "formats": {
+          "In today's dollars": "usd",
+          "Recorded": "usd"
+        },
+        "query": "WITH spent AS ( SELECT d.year - year(r.date) AS back, strftime(r.date, '%m-%d') <= d.last_day AS same_days, r.net_spend AS recorded, r.net_spend * p.index_value / c.index_value AS adjusted FROM records r JOIN cpi c ON c.month = date_trunc('month', r.date), dates d, prices p WHERE r.record_id IN (SELECT record_id FROM travel) AND r.date BETWEEN d.first_day AND d.cutoff ), years AS ( SELECT b.back, coalesce(sum(CASE WHEN s.same_days THEN s.recorded END), 0) AS to_date, coalesce(sum(CASE WHEN s.same_days THEN s.adjusted END), 0) AS adjusted_to_date, coalesce(sum(s.recorded), 0) AS full_year, coalesce(sum(s.adjusted), 0) AS adjusted_full_year FROM unnest($years_back) AS b(back) LEFT JOIN spent s ON s.back = b.back GROUP BY b.back ) SELECT d.year - y.back || CASE WHEN y.back = 0 THEN d.axis_note ELSE '' END AS \"Year\", CAST(y.full_year + CASE WHEN y.back = 0 THEN a.forecast ELSE 0 END AS DECIMAL(18,2)) AS \"Recorded\", CAST(y.adjusted_full_year + CASE WHEN y.back = 0 THEN a.forecast ELSE 0 END AS DECIMAL(18,2)) AS \"In today's dollars\" FROM years y, dates d, travel_year a ORDER BY y.back DESC"
+      },
+      "group": "travel_years",
+      "id": "travel_full_years",
+      "kind": "sql",
+      "title": "Full calendar year",
+      "width": "narrow"
+    },
+    {
+      "config": {},
+      "id": "travel_places",
+      "kind": "group",
+      "title": "Where the travel spend went"
+    },
+    {
+      "config": {
+        "chart": {
+          "orientation": "sideways",
+          "shares": true,
+          "stack": true
+        },
+        "display": "bar",
+        "formats": {
+          "Beach house": "usd",
+          "Lisbon": "usd",
+          "Other travel": "usd",
+          "Tokyo": "usd"
+        },
+        "query": "WITH spent AS ( SELECT CASE WHEN array_to_string(r.tags, ' ') LIKE '%Trips:Vacation:Lisbon%' THEN 'Lisbon' WHEN array_to_string(r.tags, ' ') LIKE '%Trips:Vacation:Tokyo%' THEN 'Tokyo' WHEN lower(r.memo) LIKE '%beach house%' THEN 'Beach house' ELSE 'Other' END AS trip, r.net_spend FROM records r, dates d WHERE r.record_id IN (SELECT record_id FROM travel) AND r.date BETWEEN d.year_start AND d.cutoff ) SELECT 'Travel' AS \"Area\", coalesce(sum(CASE WHEN trip = 'Lisbon' THEN net_spend END), 0) AS \"Lisbon\", coalesce(sum(CASE WHEN trip = 'Tokyo' THEN net_spend END), 0) AS \"Tokyo\", coalesce(sum(CASE WHEN trip = 'Beach house' THEN net_spend END), 0) AS \"Beach house\", coalesce(sum(CASE WHEN trip = 'Other' THEN net_spend END), 0) AS \"Other travel\" FROM spent"
+      },
+      "group": "travel_places",
+      "id": "travel_shares",
+      "kind": "sql"
+    },
+    {
+      "config": {
+        "live": true,
+        "text": "{{travel_year.outside | usd_compact}} ({{travel_year.outside_percent | pct}}) was coded outside Mina's Travel categories, including meals, activities and shopping."
+      },
+      "group": "travel_places",
+      "id": "travel_outside",
+      "kind": "markdown"
+    },
+    {
+      "config": {
+        "live": true,
+        "text": "Travel counts trip-tagged spending, the Travel categories and costs whose memo names the beach house, net of refunds. Spending follows the transaction date, so advance bookings count when paid. The forecast adds {{travel_year.forecast | usd_compact}} for the rest of the year, the median of the same months in {{dates.usual_years}}. Earlier years are restated in today's dollars with CPI-U through {{prices.published | month}}."
+      },
+      "id": "travel_notes",
+      "kind": "markdown"
+    },
+    {
+      "config": {},
+      "id": "sheet_2",
+      "kind": "divider"
+    },
+    {
+      "config": {
+        "live": true,
+        "text": "# General spending\n\nSpending {{general_year.verdict}} against {{dates.year_before}} after inflation, through {{dates.cutoff}}."
+      },
+      "id": "general_title",
+      "kind": "markdown"
+    },
+    {
+      "config": {
+        "captions": [
+          "{{general_year.real_change | pct_signed}} after inflation"
+        ],
+        "compare": "previous_year",
+        "filter": "general",
+        "from": "$(dates.year_start)",
+        "label": "Spent through {{dates.cutoff}}",
+        "measure": "net_spend",
+        "to": "$(dates.cutoff)"
+      },
+      "id": "general_spent",
+      "kind": "stat",
+      "width": "narrow"
+    },
+    {
+      "config": {
+        "captions": [
+          "{{general_year.projected_change | pct_signed}} as recorded \u00b7 {{general_year.projected_real_change | pct_signed}} after inflation"
+        ],
+        "label": "{{dates.full_year}}",
+        "value": "{{general_year.projected | usd_compact}}"
+      },
+      "id": "general_projected",
+      "kind": "stat",
+      "width": "narrow"
+    },
+    {
+      "config": {},
+      "id": "general_years",
+      "kind": "group",
+      "title": "General spending over five years"
+    },
+    {
+      "config": {
+        "chart": {
+          "light": [
+            "In today's dollars"
+          ]
+        },
+        "display": "bar",
+        "formats": {
+          "In today's dollars": "usd",
+          "Recorded": "usd"
+        },
+        "query": "WITH spent AS ( SELECT d.year - year(r.date) AS back, strftime(r.date, '%m-%d') <= d.last_day AS same_days, r.net_spend AS recorded, r.net_spend * p.index_value / c.index_value AS adjusted FROM records r JOIN cpi c ON c.month = date_trunc('month', r.date), dates d, prices p WHERE r.record_id IN (SELECT record_id FROM general) AND r.date BETWEEN d.first_day AND d.cutoff ), years AS ( SELECT b.back, coalesce(sum(CASE WHEN s.same_days THEN s.recorded END), 0) AS to_date, coalesce(sum(CASE WHEN s.same_days THEN s.adjusted END), 0) AS adjusted_to_date, coalesce(sum(s.recorded), 0) AS full_year, coalesce(sum(s.adjusted), 0) AS adjusted_full_year FROM unnest($years_back) AS b(back) LEFT JOIN spent s ON s.back = b.back GROUP BY b.back ) SELECT CAST(d.year - y.back AS VARCHAR) AS \"Year\", CAST(y.to_date AS DECIMAL(18,2)) AS \"Recorded\", CAST(y.adjusted_to_date AS DECIMAL(18,2)) AS \"In today's dollars\" FROM years y, dates d ORDER BY y.back DESC"
+      },
+      "group": "general_years",
+      "id": "general_same_days",
+      "kind": "sql",
+      "title": "Through the same day each year",
+      "width": "narrow"
+    },
+    {
+      "config": {
+        "chart": {
+          "light": [
+            "In today's dollars"
+          ]
+        },
+        "display": "bar",
+        "formats": {
+          "In today's dollars": "usd",
+          "Recorded": "usd"
+        },
+        "query": "WITH spent AS ( SELECT d.year - year(r.date) AS back, strftime(r.date, '%m-%d') <= d.last_day AS same_days, r.net_spend AS recorded, r.net_spend * p.index_value / c.index_value AS adjusted FROM records r JOIN cpi c ON c.month = date_trunc('month', r.date), dates d, prices p WHERE r.record_id IN (SELECT record_id FROM general) AND r.date BETWEEN d.first_day AND d.cutoff ), years AS ( SELECT b.back, coalesce(sum(CASE WHEN s.same_days THEN s.recorded END), 0) AS to_date, coalesce(sum(CASE WHEN s.same_days THEN s.adjusted END), 0) AS adjusted_to_date, coalesce(sum(s.recorded), 0) AS full_year, coalesce(sum(s.adjusted), 0) AS adjusted_full_year FROM unnest($years_back) AS b(back) LEFT JOIN spent s ON s.back = b.back GROUP BY b.back ) SELECT d.year - y.back || CASE WHEN y.back = 0 THEN d.axis_note ELSE '' END AS \"Year\", CAST(y.full_year + CASE WHEN y.back = 0 THEN a.forecast ELSE 0 END AS DECIMAL(18,2)) AS \"Recorded\", CAST(y.adjusted_full_year + CASE WHEN y.back = 0 THEN a.forecast ELSE 0 END AS DECIMAL(18,2)) AS \"In today's dollars\" FROM years y, dates d, general_year a ORDER BY y.back DESC"
+      },
+      "group": "general_years",
+      "id": "general_full_years",
+      "kind": "sql",
+      "title": "Full calendar year",
+      "width": "narrow"
+    },
+    {
+      "config": {
+        "display": "trend",
+        "formats": {
+          "A year earlier, in today's dollars": "usd",
+          "Latest six months": "usd",
+          "Month": "month_name"
+        },
+        "query": "WITH months AS ( SELECT c.month, sum(r.net_spend * p.index_value / c.index_value) AS spent, sum(CASE WHEN r.category = 'Food:Groceries' THEN r.net_spend * p.index_value / c.index_value END) AS groceries, sum(CASE WHEN r.category = 'Housing:Utilities' THEN r.net_spend * p.index_value / c.index_value END) AS utilities FROM records r JOIN cpi c ON c.month = date_trunc('month', r.date), dates d, prices p WHERE r.record_id IN (SELECT record_id FROM general) AND r.date BETWEEN d.first_day AND d.cutoff GROUP BY c.month ), usual AS ( SELECT year(month) AS year, avg(spent) AS spent FROM months GROUP BY 1 ), seasons AS ( SELECT month(m.month) AS season, median(m.spent / u.spent) AS factor FROM months m JOIN usual u ON u.year = year(m.month), dates d WHERE u.year < d.year GROUP BY 1 ), adjusted AS ( SELECT m.month, date_diff('month', m.month, d.last_month) AS ago, m.spent / s.factor AS spent, m.groceries / s.factor AS groceries, m.utilities / s.factor AS utilities FROM months m JOIN seasons s ON s.season = month(m.month), dates d ) SELECT now.month AS \"Month\", CAST(now.spent AS DECIMAL(18,2)) AS \"Latest six months\", CAST(last.spent AS DECIMAL(18,2)) AS \"A year earlier, in today's dollars\" FROM adjusted now JOIN adjusted last ON last.ago = now.ago + 12 WHERE now.ago BETWEEN 0 AND 5 ORDER BY now.month"
+      },
+      "id": "general_months",
+      "kind": "sql",
+      "title": "Monthly spending after seasonal adjustment",
+      "width": "wide"
+    },
+    {
+      "config": {},
+      "id": "general_pace",
+      "kind": "group",
+      "title": "The latest pace",
+      "width": "narrow"
+    },
+    {
+      "config": {
+        "align": "center",
+        "captions": [
+          "Three months against the three before"
+        ],
+        "label": "{{dates.recent}} against {{dates.earlier}}",
+        "value": "{{pace.change_percent | pct_signed}}"
+      },
+      "group": "general_pace",
+      "id": "pace_change",
+      "kind": "stat",
+      "width": "full"
+    },
+    {
+      "config": {
+        "align": "center",
+        "captions": [
+          "{{pace.year_change | pct_signed}} against a year earlier, after inflation"
+        ],
+        "label": "A month in {{dates.recent}}",
+        "value": "{{pace.recent | usd_compact}}"
+      },
+      "group": "general_pace",
+      "id": "pace_month",
+      "kind": "stat",
+      "width": "full"
+    },
+    {
+      "config": {
+        "live": true,
+        "text": "General spending leaves out travel, major purchases and housing costs. The forecast adds {{general_year.forecast | usd_compact}} for the rest of the year, the median of the same months in {{dates.usual_years}} after inflation. Seasonal factors use those four years' monthly pattern."
+      },
+      "id": "general_notes",
+      "kind": "markdown"
+    },
+    {
+      "config": {},
+      "id": "sheet_3",
+      "kind": "divider"
+    },
+    {
+      "config": {
+        "live": true,
+        "text": "# Major purchases\n\nBig tickets have their own total: {{major_year.bought}} in {{dates.year}}."
+      },
+      "id": "major_title",
+      "kind": "markdown"
+    },
+    {
+      "config": {
+        "captions": [
+          "{{major_year.names}}"
+        ],
+        "filter": "major",
+        "from": "$(dates.year_start)",
+        "label": "Spent through {{dates.cutoff}}",
+        "measure": "net_spend",
+        "to": "$(dates.cutoff)"
+      },
+      "id": "major_spent",
+      "kind": "stat",
+      "width": "narrow"
+    },
+    {
+      "config": {
+        "captions": [
+          "Counts only the purchases already recorded."
+        ],
+        "label": "{{dates.full_year}}",
+        "value": "{{major_year.spent | usd_compact}}"
+      },
+      "id": "major_projected",
+      "kind": "stat",
+      "width": "narrow"
+    },
+    {
+      "config": {},
+      "id": "major_years",
+      "kind": "group",
+      "title": "Major purchases over five years"
+    },
+    {
+      "config": {
+        "chart": {
+          "light": [
+            "In today's dollars"
+          ]
+        },
+        "display": "bar",
+        "formats": {
+          "In today's dollars": "usd",
+          "Recorded": "usd"
+        },
+        "query": "WITH spent AS ( SELECT d.year - year(r.date) AS back, strftime(r.date, '%m-%d') <= d.last_day AS same_days, r.net_spend AS recorded, r.net_spend * p.index_value / c.index_value AS adjusted FROM records r JOIN cpi c ON c.month = date_trunc('month', r.date), dates d, prices p WHERE r.record_id IN (SELECT record_id FROM major) AND r.date BETWEEN d.first_day AND d.cutoff ), years AS ( SELECT b.back, coalesce(sum(CASE WHEN s.same_days THEN s.recorded END), 0) AS to_date, coalesce(sum(CASE WHEN s.same_days THEN s.adjusted END), 0) AS adjusted_to_date, coalesce(sum(s.recorded), 0) AS full_year, coalesce(sum(s.adjusted), 0) AS adjusted_full_year FROM unnest($years_back) AS b(back) LEFT JOIN spent s ON s.back = b.back GROUP BY b.back ) SELECT CAST(d.year - y.back AS VARCHAR) AS \"Year\", CAST(y.to_date AS DECIMAL(18,2)) AS \"Recorded\", CAST(y.adjusted_to_date AS DECIMAL(18,2)) AS \"In today's dollars\" FROM years y, dates d ORDER BY y.back DESC"
+      },
+      "group": "major_years",
+      "id": "major_same_days",
+      "kind": "sql",
+      "title": "Through the same day each year",
+      "width": "narrow"
+    },
+    {
+      "config": {
+        "chart": {
+          "light": [
+            "In today's dollars"
+          ]
+        },
+        "display": "bar",
+        "formats": {
+          "In today's dollars": "usd",
+          "Recorded": "usd"
+        },
+        "query": "WITH spent AS ( SELECT d.year - year(r.date) AS back, strftime(r.date, '%m-%d') <= d.last_day AS same_days, r.net_spend AS recorded, r.net_spend * p.index_value / c.index_value AS adjusted FROM records r JOIN cpi c ON c.month = date_trunc('month', r.date), dates d, prices p WHERE r.record_id IN (SELECT record_id FROM major) AND r.date BETWEEN d.first_day AND d.cutoff ), years AS ( SELECT b.back, coalesce(sum(CASE WHEN s.same_days THEN s.recorded END), 0) AS to_date, coalesce(sum(CASE WHEN s.same_days THEN s.adjusted END), 0) AS adjusted_to_date, coalesce(sum(s.recorded), 0) AS full_year, coalesce(sum(s.adjusted), 0) AS adjusted_full_year FROM unnest($years_back) AS b(back) LEFT JOIN spent s ON s.back = b.back GROUP BY b.back ) SELECT d.year - y.back || CASE WHEN y.back = 0 THEN d.axis_note ELSE '' END AS \"Year\", CAST(y.full_year AS DECIMAL(18,2)) AS \"Recorded\", CAST(y.adjusted_full_year AS DECIMAL(18,2)) AS \"In today's dollars\" FROM years y, dates d ORDER BY y.back DESC"
+      },
+      "group": "major_years",
+      "id": "major_full_years",
+      "kind": "sql",
+      "title": "Full calendar year",
+      "width": "narrow"
+    },
+    {
+      "config": {
+        "display": "table",
+        "formats": {
+          "In today's dollars": "usd",
+          "Recorded": "usd"
+        },
+        "query": "WITH bought AS ( SELECT CASE WHEN list_contains(r.tags, 'Projects:Roof repair') THEN 'Roof repair' ELSE r.memo END AS name, r.date, r.net_spend AS recorded, r.net_spend * p.index_value / c.index_value AS adjusted FROM records r JOIN cpi c ON c.month = date_trunc('month', r.date), dates d, prices p WHERE r.record_id IN (SELECT record_id FROM major) AND r.net_spend IS NOT NULL AND r.date BETWEEN d.first_day AND d.cutoff ) SELECT name AS \"Purchase\", CASE WHEN date_trunc('month', min(date)) = date_trunc('month', max(date)) THEN '' ELSE strftime(min(date), '%b') || '\u2013' END || strftime(max(date), '%b %Y') AS \"Period\", CAST(sum(recorded) AS DECIMAL(18,2)) AS \"Recorded\", CAST(sum(adjusted) AS DECIMAL(18,2)) AS \"In today's dollars\" FROM bought GROUP BY name ORDER BY min(date)"
+      },
+      "id": "major_table",
+      "kind": "sql",
+      "title": "Purchases and projects"
+    },
+    {
+      "config": {
+        "live": true,
+        "text": "The roof repair counts {{major_year.roof_entries}} tagged entries. Purchases are picked by hand: one category, one tag and the entries listed above. Earlier years are restated in today's dollars with CPI-U through {{prices.published | month}}."
+      },
+      "id": "major_notes",
+      "kind": "markdown"
+    }
+  ]
+}

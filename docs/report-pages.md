@@ -2,6 +2,8 @@
 
 A page declares named variables once, and its filter variables and SQL read them by name. This document owns page variables, the names page SQL may use and how one block of a page is read. [Transaction Filter DSL](transaction-filter-dsl.md) owns the filter language, [accounting semantics](accounting-semantics.md) what a sum means and [web UI design](webui-design.md) what a reader sees.
 
+[`scripts/report-demo/page.json`](../scripts/report-demo/page.json) is a whole report written this way: a household's year on four printed sheets, with every date worked out from `today`. `just report-demo` serves it on demo data.
+
 ## Variables
 
 - A page definition may hold `variables`, an array. Every variable has an `id`, a `kind` and a `label` for people.
@@ -28,6 +30,9 @@ A page declares named variables once, and its filter variables and SQL read them
 | in a filter, one figure of a query | `$(query.figure)` | `initiated>=$(dates.year_start)` |
 | in SQL, the figures of a query | the one-row table `query` | `date >= (SELECT year_start FROM dates)` |
 | in SQL, a filter | the table `name` | `record_id IN (SELECT record_id FROM home)` |
+| in a transaction list's `filter`, a filter over transactions | `$(name)` alone | `"filter": "$(trips)"` |
+| in a widget setting that takes only a page object | the bare id | `"filter": "home"` |
+| in the window of a [measure](#measures) | `$(name)` or `$(query.figure)` | `"to": "$(dates.cutoff)"` |
 
 - A query's list reads like any other list, `$(name)` in a filter and `$name` in SQL.
 - A text means different things in the two: on `account`, `category`, `tag` or `recurring_definition` in a filter it is a path that also matches everything under it, on `member` an exact name, and in SQL only the text.
@@ -54,7 +59,7 @@ Page SQL is one read-only `SELECT` over the whole accounting schema, `page` and 
 ## Functions and Results
 
 - Any DuckDB function works, `median(x)` and `quantile_cont(x, q)` among them, except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. `FROM` takes no file, web address or other database either.
-- Results show at most 8 decimals, rounded. A number that does not fit `DECIMAL(18,8)`, or 64 bits when whole, fails the query.
+- Results show at most 8 decimals, rounded. A result that cannot be shown, as a division by zero or a number beyond `DECIMAL(18,8)`, or 64 bits when whole, reads as no value.
 - A timestamp without a zone, as `date_trunc` returns, shows as a date when no row has a time of day. A type without its own display, such as a list, shows as text.
 
 ## Filter Tables
@@ -80,10 +85,74 @@ Page SQL is one read-only `SELECT` over the whole accounting schema, `page` and 
 
 - `account`, `category` and `tags` are FQNs and `member` is a name. `tags` and `tag_ids` are lists in the same order: `list_contains(tags, 'Trips:Coast')`.
 
+## Formats
+
+A format says how one figure reads. `formats` on a SQL widget maps a column's name to its format, for that column's table cells and for a chart's axis, labels, legend and tooltip.
+
+| Format | Takes | Reads |
+| --- | --- | --- |
+| `usd` | integer, decimal | the exact amount, `19,604.72 $` |
+| `usd_compact` | integer, decimal | `$18.4k`, `$1.2M`, `$412`, `−$800` |
+| `usd_compact_signed` | integer, decimal | `+$1.1k`, `−$800` |
+| `pct` | integer, decimal | `34%`, of a value already in percent |
+| `pct_signed` | integer, decimal | `+12.4%`, `−0.8%` |
+| `number` | integer, decimal | a grouped number, `1,204` |
+| `date` | date | `Oct 31`, with the year when it is not this one |
+| `month` | date | `Sep 2026` |
+| `month_name` | date | `Sep` |
+
+- In a chart an amount reads compact on the axis, value labels and legend and exact in the tooltip, whichever `usd` format its column has. A bar series without a format reads the same way without the symbol.
+- A save refuses an unknown format. A format that does not take its column's type counts as absent, and one on a column the query does not return fails the read with a message that starts `formats:`.
+
+## Live Text
+
+A big number's `label`, `value` and `captions`, and the `text` of a Markdown block with `live`, quote page figures between double braces: `{{totals.spent | usd_compact}} through {{dates.cutoff}}`.
+
+- A figure is a `value` variable, one figure of a query with columns or `today`, with an optional format after a bar. The same text may quote any number of them.
+- Without a format a text reads as written, an integer as plain digits, a decimal as a SQL table shows it and a date as `date`.
+- A save refuses an unknown name, a list, a filter and an unknown format. Every `{{` in live text starts a figure; without `live` a Markdown block keeps it as written text.
+- A value is only ever text: it is never read as Markdown, and a figure inside code or a link address stays as written.
+
+## Measures
+
+A big number may take its value from a measure over one filter instead of a text, and does when it has both. [Accounting semantics](accounting-semantics.md#contributions) says what each one counts.
+
+| Field | Holds |
+| --- | --- |
+| `measure` | `net_spend`, `net_income`, `net_flow`, `count`, or `amount` with a filter over records |
+| `filter` | the id of a filter variable, over transactions or records |
+| `from`, `to` | the first and last initiated date: a date, or the name of a date value, a date figure or `today` |
+| `compare` | optional `previous_year` |
+
+- The figures read answers it under `measure`: the window it used, how many transactions or records `matched`, the exact `value`, the `unconverted` records left out, and with `compare` the `change_percent` and the `baseline`, which counts its own `unconverted`.
+- `matched` counts what the filter picks whatever its role, so transfers alone give the net measures zero with matches. A `count` is its `matched` and always has a null `value`; a null sum means that records count and none has a stored USD amount.
+- Its `state` is `missing` when a date of the window is missing, and `failed` when the filter or a date failed.
+
+## Chart Displays
+
+A SQL widget's `display` is `table` or one of these. `chart` beside it holds the settings of its display and names columns as the query returns them.
+
+| `display` | Result | `chart` |
+| --- | --- | --- |
+| `trend` | the axis first, in date order when it is a date and in row order otherwise; then numeric series | none |
+| `bar` | the axis first, in row order; then numeric series | `orientation`: `upright` (the default) or `sideways`; `stack`; `shares`, stacked too; `light`: series drawn lighter |
+| `combo` | as `bar` | `lines`: up to two series drawn as lines; `light` |
+| `donut` | a name, then a numeric amount | none |
+| `scatter` | one mark for each row that has both `x` and `y`, in the columns its settings name | `x` and `y`, numeric; optional `size`, numeric, `series` and `name` |
+
+- Give every column its own name with `AS`, because settings find a column by its name. A `light` series follows the series it restates.
+- The server works out what a chart adds to its rows: with `stack` or `shares` a total for each row, and with `shares` each series' percent of its row, rounded to 8 decimals. A row that sums to zero has no shares.
+- A donut of up to five rows keeps them as returned. With more, the server keeps the five largest of the rows not named `Other`, in row order, and adds up all the rest in a last row `Other`. It works out the total and each row's share of it. The amount's column names the total.
+- `shares` and `donut` draw positive amounts only, and their totals, shares and `Other` count those alone. A negative amount has no share, comes after `Other` in a donut, and counts in the answer's `not_drawn`, which the card states under the chart.
+- A single `sideways` bar of `shares` draws as a strip whose legend carries the amounts.
+- A scatter's axis takes its column's name as its title. It reaches zero unless its values lie close together and far from it, as years do, and a whole number without a format reads as plain digits. A negative size draws the smallest mark.
+- A result that does not fit its display and a setting that names no such column fail the read with a message that starts `display:`.
+
 ## Dependency Order
 
-- Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter runs once per read, and the queries that need it share its table.
+- Variables may be declared in any order and read each other by name. A read works out only the variables its block needs, each after those it reads itself. A filter runs once per read, and the queries and the measure that need it share its table. A list or a flow report makes it part of its own query.
 - A save refuses a `$name` that is not a value or list of the page, a name of the wrong kind or type in a filter and a variable that needs itself. An unknown table or column, a type error in SQL and what a query returns show only when it runs.
+- A page's answer lists under `reads` which variables each variable and each widget reads, directly or through others.
 
 | A variable is | When | Then |
 | --- | --- | --- |
@@ -95,11 +164,15 @@ Page SQL is one read-only `SELECT` over the whole accounting schema, `page` and 
 
 ## Reading a Block
 
-- A read is one SQL widget with its session inputs. All its queries see one snapshot of the ledger and one `today`, and each may run for two seconds.
+- A read is one block, a SQL widget, a big number or a live Markdown block, with its session inputs. All its queries see one snapshot of the ledger and one `today`, and each may run for two seconds.
 - An input `<id>=<value>` replaces a `value` variable for that read only. The text after the first `=` is parsed by the variable's type.
 - An unknown id, a variable of another kind or a value of the wrong type is an invalid request that starts `input:`. The last input for an id wins.
 - A failure of the block's own query is an invalid request that starts `query:`. A failed variable starts it with its own field instead, such as `variables[2].sql:`, and the first to fail is the one named. Blocks that do not need it read normally.
+- The figures read of a big number or a live Markdown block starts over without a variable that failed, so its answer still comes from one snapshot. It gives each figure as `value`, `missing` or `failed`, and lists under `failures` every variable that failed by itself, with its label and the message above.
 - The answer carries `today`, the date it used, and `today_ends_at`, the instant that date ends on the server.
-- The browser reads a SQL widget again when the page's variables or the widget's own configuration change, and once `today_ends_at` passes: by a timer, or when a tab that slept becomes visible.
-- The browser sends no inputs and does not understand `$(name)` itself: only the server reads variables. No transaction list takes a filter variable.
+- The browser reads such a block again when a session input it reads changes, and once `today_ends_at` passes: by a timer, or when a tab that slept becomes visible. The app itself never edits a page, so a page edited elsewhere shows when it is opened again or reloaded.
+- A transactions list request may name a page with `page_id`, and its inputs with `input`. Its `filter` then reads that page's names, worked out in one read before the list's own. A failed variable is the invalid request above.
+- A list widget may write the names in its own `filter`, or name a filter over transactions, `$(name)` alone. The browser then sends that variable's expression: only the server reads names. Such a list reads again when a session input that its filter reads changes.
+- A household flow report request may name a page too, with `filter` holding the bare id of a filter variable. [Household flow reporting](household-flow-reporting.md#selections) says what the filter narrows. A flow report that names one reads again when a session input that the filter reads changes.
+- An input control names one `value` variable by its bare id. The browser keeps what it sets for the session and sends it with every read of that page that depends on the variable, so those blocks follow it. The stored page does not change.
 - A preview takes the unsaved `variables` and checks them as a save does. A save names a problem by field, such as `variables[0].sql` or `widgets[2].config.query`.

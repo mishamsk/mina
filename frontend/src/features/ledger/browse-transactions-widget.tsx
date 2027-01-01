@@ -21,7 +21,10 @@ import {
   transactionToolbarProps,
 } from "./transaction-browser-toolbar";
 import type { TransactionAmountDisplayMode } from "./use-transaction-browser-page";
-import { useTransactionListUrl } from "./use-transaction-list-url";
+import {
+  useFilterInputsChange,
+  useTransactionListUrl,
+} from "./use-transaction-list-url";
 
 /** The resolved anchor is the first day of the final month or year. */
 const initiatedRange = (
@@ -45,10 +48,11 @@ export const BrowseTransactionsWidget = ({
   readonly resolved?: ResolvedScope;
 }) => {
   const controls = useWidgetControls(pageRead, widgetId, resolved);
-  const list = useTransactionListUrl(config, controls);
+  const list = useTransactionListUrl(pageRead, config, controls);
   const filterBar = useContext(NamesControlsContext);
   const { filters, position } = list;
   const actions = list.operations();
+  useFilterInputsChange(list, actions);
   const binding = usePeriodWindow(pageRead);
   const { period, window, waiting } = binding;
   const range = window && initiatedRange(window);
@@ -73,12 +77,20 @@ export const BrowseTransactionsWidget = ({
   const {
     caption,
     destination,
+    failure,
     lookups,
     notice,
     ready,
     resource,
     transactions,
-  } = useReadOnlyTransactions(resolved, filters, position, enabled, range);
+  } = useReadOnlyTransactions(
+    pageRead,
+    resolved,
+    filters,
+    position,
+    enabled,
+    range,
+  );
   const describedFilters = useDescribedFilters(
     list.intended,
     Boolean(transactions) && !resource.matching,
@@ -140,6 +152,7 @@ export const BrowseTransactionsWidget = ({
             (!enabled || !ready || !lookups || resource.loading)
           }
           filterError={waiting ? undefined : resource.filterError}
+          failure={failure}
           errorMessage={!transactions ? errorMessage : undefined}
           refreshErrorMessage={transactions ? errorMessage : undefined}
           onRetryRefresh={waiting ? binding.retry : resource.retry}

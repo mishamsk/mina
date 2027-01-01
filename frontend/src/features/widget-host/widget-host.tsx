@@ -1,7 +1,8 @@
 import { WarningDiamond } from "pixelarticons/react";
-import { type ComponentType, useContext } from "react";
+import { type ComponentType, type CSSProperties, useContext } from "react";
 
 import type {
+  GroupWidgetConfig,
   PageDefinition,
   PageNotice,
   PageRecord,
@@ -37,6 +38,8 @@ type HostWidget = Pick<PageWidget, keyof PageWidget> & {
   readonly [TField in FieldOf<PageWidget>]?: FieldValue<PageWidget, TField>;
 };
 
+const isFull = ({ width = "full" }: HostWidget) => width === "full";
+
 /** Splits widgets into rows: a `full` widget alone, adjacent other widgets together. */
 const widgetRows = (
   widgets: readonly HostWidget[],
@@ -44,7 +47,7 @@ const widgetRows = (
   const rows: HostWidget[][] = [];
   let sharedRow: HostWidget[] | undefined;
   for (const widget of widgets) {
-    if ((widget.width ?? "full") === "full") {
+    if (isFull(widget)) {
       rows.push([widget]);
       sharedRow = undefined;
     } else if (sharedRow) {
@@ -94,11 +97,13 @@ export const WidgetNotices = ({
 };
 
 /**
- * What every hosted widget learns from its page: the primary, the elements of the page's controls widgets and whether
- * the household wrote the definition.
+ * What every hosted widget learns from its page: the primary, the elements of the page's controls widgets, what its
+ * groups hold and whether the household wrote the definition.
  */
 interface HostPage {
   readonly controls: ReadonlyMap<string, HTMLElement>;
+  /** The widgets each group holds, in the page's order. */
+  readonly groups: ReadonlyMap<string | undefined, readonly HostWidget[]>;
   readonly primary: string | undefined;
   readonly stored: boolean;
 }
@@ -109,8 +114,13 @@ interface HostPage {
  * use document flow. Other widgets keep their natural height.
  */
 const fillClassName =
-  "flex min-w-0 flex-col gap-6 roomy-shell:flex-1 roomy-shell:[--list-min-height:12rem]";
+  "flex min-w-0 flex-col gap-6 roomy-shell:flex-1 roomy-shell:[--list-min-height:12rem] paper:[--list-min-height:0px]";
 const naturalClassName = "flex min-w-0 shrink-0 flex-col gap-6";
+/**
+ * On paper a row keeps to one sheet, and a taller one breaks between its lines. Its margin sits below it, so none opens
+ * the next sheet.
+ */
+const paperRowClassName = "paper:mb-2.5 paper:break-inside-avoid";
 
 /**
  * Every widget sits in one wrapper that names it for overlay focus return, so a warning appearing or clearing never
@@ -143,6 +153,7 @@ const HostedWidget = ({
     >
       <WidgetSwitchesContext
         value={{
+          grouped: widget.group !== undefined,
           showAdd: widget.show_add ?? true,
           showHeader: widget.show_header ?? true,
           title: widget.title,
@@ -155,7 +166,16 @@ const HostedWidget = ({
             pageRead={pageRead}
             scope={widget.scope}
             widgetId={widget.id}
-          />
+          >
+            {widget.kind === "group" ? (
+              <GroupRows
+                group={widget}
+                notices={notices}
+                page={page}
+                pageRead={pageRead}
+              />
+            ) : undefined}
+          </Widget>
         </WidgetReadsContext>
       </WidgetSwitchesContext>
     </ControlsTargetContext>
@@ -165,12 +185,13 @@ const HostedWidget = ({
   return (
     <div
       className={cn(
-        !shared && widgetPlacement(widget.kind),
         shared
-          ? "flex min-w-0 flex-col gap-3"
-          : widget.fill
-            ? fillClassName
-            : naturalClassName,
+          ? "flex min-w-0 grow flex-col gap-3"
+          : [
+              widget.fill ? fillClassName : naturalClassName,
+              paperRowClassName,
+              widgetPlacement[widget.kind],
+            ],
       )}
       data-testid={widgetNotices.length > 0 ? "widget-with-notices" : undefined}
       data-widget-fill={widget.fill ? "" : undefined}
@@ -189,6 +210,75 @@ const HostedWidget = ({
   );
 };
 
+// The card stacks sooner than 32rem when its columns could not each get 11rem.
+const splitClassNames = [
+  "@lg:grid-cols-(--split)",
+  "@min-[35rem]:grid-cols-(--split)",
+  "@min-[47rem]:grid-cols-(--split)",
+];
+
+/**
+ * The rows inside a group's card, with a rule between them. Narrow and wide widgets share one 2:3 from 32rem of card
+ * width, or fill the columns of the group's split in order.
+ */
+const GroupRows = ({
+  group,
+  notices,
+  page,
+  pageRead,
+}: {
+  readonly group: HostWidget;
+  readonly notices: readonly PageNotice[] | undefined;
+  readonly page: HostPage;
+  readonly pageRead: PageRead;
+}) => {
+  const { split } = group.config as GroupWidgetConfig;
+  return widgetRows(page.groups.get(group.id) ?? []).map((row) => {
+    const shares = split && row[0] && !isFull(row[0]) ? split : undefined;
+    return (
+      <div
+        key={row.map(({ id }) => id).join(" ")}
+        className={cn(
+          "paper:gap-3.5 paper:not-first:mt-2 paper:not-first:pt-2 gap-4 not-first:mt-4 not-first:border-t not-first:border-[var(--hairline)] not-first:pt-4",
+          shares
+            ? ["grid", splitClassNames[shares.length - 2]]
+            : "flex flex-col @lg:flex-row @lg:flex-wrap",
+        )}
+        style={
+          {
+            "--split": shares
+              ?.map((share) => `minmax(11rem, ${share}fr)`)
+              .join(" "),
+          } as CSSProperties
+        }
+      >
+        {row.map((widget) => (
+          <div
+            key={widget.id}
+            className={cn(
+              "paper:break-inside-avoid flex min-w-0 flex-col",
+              !shares &&
+                (isFull(widget)
+                  ? "@lg:w-full"
+                  : widget.width === "narrow"
+                    ? "@lg:min-w-44 @lg:flex-[2_1_0]"
+                    : "@lg:min-w-44 @lg:flex-[3_1_0]"),
+            )}
+          >
+            <HostedWidget
+              notices={notices}
+              page={page}
+              pageRead={pageRead}
+              shared
+              widget={widget}
+            />
+          </div>
+        ))}
+      </div>
+    );
+  });
+};
+
 const WidgetRows = ({
   notices,
   page,
@@ -202,7 +292,7 @@ const WidgetRows = ({
 }) =>
   widgetRows(widgets).map((row) => {
     const [first] = row;
-    if (row.length === 1 && first && (first.width ?? "full") === "full") {
+    if (first && isFull(first)) {
       return (
         <HostedWidget
           key={first.id}
@@ -216,16 +306,20 @@ const WidgetRows = ({
     return (
       <div
         key={row.map((widget) => widget.id).join(" ")}
-        className="flex flex-col gap-6 xl:flex-row xl:flex-wrap"
+        className={cn(
+          "paper:flex-row paper:flex-wrap paper:gap-3.5 flex flex-col gap-6 xl:flex-row xl:flex-wrap",
+          paperRowClassName,
+        )}
       >
         {row.map((widget) => (
           <div
             key={widget.id}
             className={cn(
-              widgetPlacement(widget.kind),
+              "paper:break-inside-avoid flex min-w-0 flex-col",
               widget.width === "narrow"
-                ? "min-w-0 xl:flex-[2_1_18rem]"
-                : "min-w-0 xl:flex-[3_1_27rem]",
+                ? "paper:flex-[2_1_16rem] xl:flex-[2_1_18rem]"
+                : "paper:flex-[3_1_24rem] xl:flex-[3_1_27rem]",
+              widgetPlacement[widget.kind],
             )}
           >
             <HostedWidget
@@ -277,6 +371,10 @@ export const WidgetHost = ({
   const registry = useContext(ControlsTargetsContext) ?? ownRegistry;
   const page = {
     controls: registry.targets,
+    groups: Map.groupBy(
+      definition.widgets,
+      (widget: HostWidget) => widget.group,
+    ),
     primary: definition.primary_widget,
     stored: source !== "default",
   };
@@ -292,7 +390,8 @@ export const WidgetHost = ({
             page={page}
             pageRead={pageRead}
             widgets={definition.widgets.filter(
-              (widget: HostWidget) => widget.area === area,
+              (widget: HostWidget) =>
+                widget.area === area && widget.group === undefined,
             )}
           />
         </ShellScopeContext>

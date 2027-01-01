@@ -145,6 +145,8 @@ interface TransactionBrowserProps {
   readonly amountDisplayMode: TransactionAmountDisplayMode;
   readonly dateJumpAnchor?: { readonly date: string };
   readonly errorMessage?: string | undefined;
+  /** What a failed read says in place of its usual heading. */
+  readonly failure?: string;
   readonly filterError?: string;
   readonly loading?: boolean;
   readonly lookups: LedgerLookupsSnapshot | undefined;
@@ -374,7 +376,7 @@ const BrowserFrame = ({
       {...root}
       className={cn(
         "grid min-h-0 min-w-0 flex-1 gap-3",
-        paged ? "overflow-x-auto" : "overflow-visible",
+        paged ? "paper:overflow-visible overflow-x-auto" : "overflow-visible",
         dock &&
           "roomy-shell:@max-[39.75rem]/browser:grid-rows-[minmax(0,1fr)_fit-content(40%)] roomy-shell:@min-[39.75rem]/browser:grid-cols-[minmax(23rem,1fr)_minmax(16rem,20rem)]",
       )}
@@ -706,6 +708,7 @@ export const TransactionBrowser = ({
   dateJumpAnchor,
   empty,
   errorMessage,
+  failure,
   filterError,
   loading,
   lookups,
@@ -1785,7 +1788,7 @@ export const TransactionBrowser = ({
       >
         <div className={cn(scrollerClassName)}>
           <TransactionErrorCard
-            heading="Transactions could not be loaded."
+            heading={failure ?? "Transactions could not be loaded."}
             message={errorMessage}
             onRetry={onRetryRefresh}
             summary="API error"
@@ -1806,7 +1809,7 @@ export const TransactionBrowser = ({
       >
         {refreshErrorMessage ? (
           <TransactionErrorCard
-            heading="Transactions may be stale."
+            heading={failure ?? "Transactions may be stale."}
             message={refreshErrorMessage}
             onRetry={onRetryRefresh}
             summary="Refresh error"
@@ -1843,7 +1846,7 @@ export const TransactionBrowser = ({
     >
       {refreshErrorMessage ? (
         <TransactionErrorCard
-          heading="Transactions may be stale."
+          heading={failure ?? "Transactions may be stale."}
           message={refreshErrorMessage}
           onRetry={onRetryRefresh}
           summary="Refresh error"

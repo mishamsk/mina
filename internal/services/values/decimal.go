@@ -143,6 +143,20 @@ func (d Decimal) Div(other Decimal) (Decimal, error) {
 	return enforceDecimalConstraints(quotient)
 }
 
+// PercentOf returns d in percent of whole, which must not be zero.
+func (d Decimal) PercentOf(whole Decimal) (Decimal, error) {
+	scaled, err := d.value.Mul(decimal.Hundred)
+	if err != nil {
+		return Decimal{}, fmt.Errorf("scale decimal to percent: %w", err)
+	}
+	quotient, err := scaled.Quo(whole.value)
+	if err != nil {
+		return Decimal{}, fmt.Errorf("divide decimal: %w", err)
+	}
+
+	return enforceDecimalConstraints(quotient.Round(decimalScale))
+}
+
 // Neg returns -d while preserving DECIMAL(18,8) constraints.
 func (d Decimal) Neg() Decimal {
 	return Decimal{value: d.value.Neg()}

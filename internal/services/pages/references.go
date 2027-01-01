@@ -2,14 +2,12 @@ package pages
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/transactions"
-	"github.com/mishamsk/mina/internal/services/values"
 )
 
 // Entity is one stored row a page configuration may name: a stable ID and its FQN or member name.
@@ -84,20 +82,20 @@ type reference struct {
 	term   *filterTerm
 }
 
-// filterTerm is one leaf of a filter that picks rows of one kind, negated when it sits under not. filter is the index of
-// the filter variable it belongs to, unused in a widget's own filter.
+// filterTerm is one leaf of a filter that picks rows of one kind, negated when it sits under not. from is where that
+// filter is written: a filter variable or a widget.
 type filterTerm struct {
-	filter  int
+	from    place
 	negated bool
 	picks   string
 }
 
-// problem is one reference that does not resolve, with every filter variable it comes from.
+// problem is one reference that does not resolve, with every filter it comes from.
 type problem struct {
 	place
 	message   string
 	reference string
-	filters   []int
+	filters   []place
 }
 
 var filterReferenceKinds = map[transactions.FilterField]referenceKind{
@@ -114,7 +112,7 @@ var filterReferenceKinds = map[transactions.FilterField]referenceKind{
 func filterReferences(from place, expression transactions.FilterExpression, picks string, variables []variable) []reference {
 	var result []reference
 	for term, negated := range transactions.FilterTerms(expression) {
-		ref := reference{place: from, term: &filterTerm{filter: from.index, negated: negated, picks: picks}}
+		ref := reference{place: from, term: &filterTerm{from: from, negated: negated, picks: picks}}
 		var parameter *transactions.FilterParameter
 		switch node := term.(type) {
 		case *transactions.FilterEntityTerm:
@@ -202,7 +200,7 @@ func (p decodedPage) references() []reference {
 	for index, declared := range p.variables {
 		if filter := declared.name.Filter; filter != nil {
 			from := place{array: inVariables, index: index, field: "expression"}
-			result = append(result, filterReferences(from, filter.Expression, filter.picks(), p.variables)...)
+			result = append(result, filterReferences(from, filter.Expression, picks(*filter), p.variables)...)
 		}
 	}
 	for index, config := range p.configs {
@@ -213,6 +211,10 @@ func (p decodedPage) references() []reference {
 		for _, ref := range config.references() {
 			ref.place = place{array: inWidgets, index: index, field: "config." + ref.field}
 			result = append(result, ref)
+		}
+		if list, ok := config.(transactionFilterConfig); ok {
+			from := place{array: inWidgets, index: index, field: "config.filter"}
+			result = append(result, filterReferences(from, list.expression, picks(transactions.PageFilter{}), p.variables)...)
 		}
 	}
 	return result
@@ -248,7 +250,7 @@ func (r References) problems(named []reference) []problem {
 		}
 		issue := problem{place: ref.place, message: message, reference: ref.describe()}
 		if term := ref.term; term != nil {
-			issue.filters = []int{term.filter}
+			issue.filters = []place{term.from}
 			if term.negated && !matching[term] && (ref.scoped || ref.byID()) {
 				issue.message += "; under not, the filter can match every row"
 				issue.reference += " This condition can match every " + term.picks + "."
@@ -267,9 +269,9 @@ func (r References) problems(named []reference) []problem {
 }
 
 // notices reports each problem on the widgets it affects: a widget's own problem on that widget, a page scope problem on
-// every widget that inherits the shell, and a variable's problem on every widget that needs a filter it comes from, as
-// needs lists by widget. Configuration fields drop their config prefix.
-func (p decodedPage) notices(problems []problem, needs [][]int) []Notice {
+// every widget that inherits the shell, and a variable's problem on every widget whose own filter it comes from or that
+// reads a filter variable it comes from. Configuration fields drop their config prefix.
+func (p decodedPage) notices(problems []problem, reads VariableReads) []Notice {
 	notices := []Notice{}
 	for _, issue := range problems {
 		for index, widget := range p.Widgets {
@@ -281,7 +283,9 @@ func (p decodedPage) notices(problems []problem, needs [][]int) []Notice {
 				}
 				field = strings.TrimPrefix(issue.field, "config.")
 			case inVariables:
-				if !slices.ContainsFunc(issue.filters, func(filter int) bool { return slices.Contains(needs[index], filter) }) {
+				if !slices.ContainsFunc(issue.filters, func(filter place) bool {
+					return filter.array == inWidgets && filter.index == index || filter.array == inVariables && slices.Contains(reads.Widgets[widget.ID], p.variables[filter.index].id)
+				}) {
 					continue
 				}
 			default:
@@ -306,25 +310,6 @@ func (p decodedPage) findingField(issue problem) string {
 	default:
 		return issue.field
 	}
-}
-
-// widgetNeeds lists the variables each widget needs by index. A widget whose SQL the check now refuses needs none; it
-// already fails.
-func (s *Service) widgetNeeds(ctx context.Context, page decodedPage) ([][]int, error) {
-	names := sqlNames(page.variables, values.LocalCivilDateFromTime(s.clock.Now()))
-	needs := make([][]int, len(page.configs))
-	for index, config := range page.configs {
-		sql, ok := config.(SQLConfig)
-		if !ok {
-			continue
-		}
-		var err error
-		needs[index], err = s.queryNeeds(ctx, "config.query", sql.Query, page.variables, names)
-		if refused := (*services.Error)(nil); err != nil && !errors.As(err, &refused) {
-			return nil, err
-		}
-	}
-	return needs, nil
 }
 
 func (r References) entities(kind referenceKind) []Entity {

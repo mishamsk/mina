@@ -7,6 +7,7 @@ import (
 
 	"github.com/mishamsk/mina/internal/services"
 	"github.com/mishamsk/mina/internal/services/categories"
+	"github.com/mishamsk/mina/internal/services/transactions"
 )
 
 // Terms combines alternative leaf IDs and literal paths in one dimension.
@@ -17,15 +18,18 @@ type Terms struct {
 
 func (t Terms) count() int { return len(t.IDs) + len(t.Paths) }
 
-// SelectionInput holds the authored selectors of a general flow report.
+// SelectionInput holds the authored selectors of a general flow report. Filter is the ID of a filter variable of Page
+// that narrows the report beside them.
 type SelectionInput struct {
 	EconomicIntent                       *categories.CategoryEconomicIntent
 	IncludeCategories, ExcludeCategories Terms
 	IncludeTags, ExcludeTags             Terms
+	Page                                 transactions.PageRead
+	Filter                               string
 }
 
 func (i SelectionInput) empty() bool {
-	return i.EconomicIntent == nil && i.IncludeCategories.count()+i.ExcludeCategories.count()+i.IncludeTags.count()+i.ExcludeTags.count() == 0
+	return i.Filter == "" && i.EconomicIntent == nil && i.IncludeCategories.count()+i.ExcludeCategories.count()+i.IncludeTags.count()+i.ExcludeTags.count() == 0
 }
 
 func (i SelectionInput) categoriesAvailable() bool {
@@ -46,20 +50,22 @@ type Selector struct {
 	FQN string
 }
 
-// Selection echoes the authored terms in input order, IDs before paths.
+// Selection echoes the authored terms in input order, IDs before paths, and the ID of the page filter.
 type Selection struct {
 	EconomicIntent                       *categories.CategoryEconomicIntent
 	IncludeCategories, ExcludeCategories []Selector
 	IncludeTags, ExcludeTags             []Selector
+	Filter                               string
 	CategoriesAvailable                  bool
 }
 
-// FlowFilter restricts records by eligible categories and transactions by tag inclusion and veto.
-// A nil category slice is unrestricted. A non-nil empty slice matches nothing.
+// FlowFilter restricts records by eligible categories, transactions by tag inclusion and veto, and either by a page's filter.
+// A nil category slice or page filter is unrestricted. A non-nil empty slice matches nothing.
 type FlowFilter struct {
 	CategoryIDs                  []int64
 	IncludeTagIDs, ExcludeTagIDs []int64
 	CategoryParent               string
+	Page                         *transactions.PageFilter
 }
 
 type resolvedSelection struct {
@@ -71,6 +77,18 @@ type resolvedSelection struct {
 
 func (r resolvedSelection) accountsOnly() bool {
 	return r.entity.EntityKind == EntityKindCategory && r.entity.ScopeKind == ScopeKindLeaf || r.echo != nil && !r.echo.CategoriesAvailable
+}
+
+// pageFilter works out the filter variable a selection names, nil without one.
+func (s *Service) pageFilter(ctx context.Context, input SelectionInput) (*transactions.PageFilter, error) {
+	switch {
+	case input.Filter == "":
+		return nil, nil
+	case input.Page.ID == "":
+		return nil, fieldError("page_id", "filter needs page_id, the page that declares it")
+	}
+	filter, err := s.pages.PageFilter(ctx, input.Page, input.Filter)
+	return &filter, err
 }
 
 // Detail reads use the same expansion, but require a real group and preserve entity errors and identity.
@@ -100,7 +118,7 @@ func (s *Service) resolveSelection(ctx context.Context, entity Scope, input Sele
 	if input.empty() {
 		return result, nil
 	}
-	echo := Selection{EconomicIntent: input.EconomicIntent, CategoriesAvailable: input.categoriesAvailable()}
+	echo := Selection{EconomicIntent: input.EconomicIntent, Filter: input.Filter, CategoriesAvailable: input.categoriesAvailable()}
 	if !detail {
 		result.echo = &echo
 	}

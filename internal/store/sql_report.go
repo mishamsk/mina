@@ -18,7 +18,7 @@ import (
 
 // ReadSQL pins the live database through rollback, which also drops the tables a read adds. The driver does not support
 // sql.TxOptions.ReadOnly, so every statement must use this connection.
-func (s *PageStore) ReadSQL(ctx context.Context, read func(pages.SQLRun) error) (err error) {
+func (s *PageStore) ReadSQL(ctx context.Context, read func(pages.SQLSnapshot) error) (err error) {
 	conn, err := s.db.db.Conn(ctx)
 	if err != nil {
 		return err
@@ -35,17 +35,21 @@ func (s *PageStore) ReadSQL(ctx context.Context, read func(pages.SQLRun) error) 
 	if _, err = conn.ExecContext(ctx, "BEGIN TRANSACTION READ ONLY; USE "+s.db.accountingSchemaName()); err != nil {
 		return err
 	}
-	return read(func(ctx context.Context, q string, names pages.SQLNames) (pages.SQLResult, error) {
-		return s.runReport(ctx, conn, q, names)
-	})
+	return read(sqlSnapshot{store: s, conn: conn})
 }
 
-func (s *PageStore) runReport(ctx context.Context, conn sqlQueryer, q string, names pages.SQLNames) (pages.SQLResult, error) {
-	tree, used, err := s.checkReport(ctx, conn, q, names)
+// sqlSnapshot reads the state one transaction on conn sees.
+type sqlSnapshot struct {
+	store *PageStore
+	conn  sqlQueryer
+}
+
+func (s sqlSnapshot) Run(ctx context.Context, q string, names pages.SQLNames) (pages.SQLResult, error) {
+	tree, used, err := s.store.checkReport(ctx, s.conn, q, names)
 	if err != nil {
 		return pages.SQLResult{}, err
 	}
-	args, err := s.addNames(ctx, conn, names, used)
+	args, err := s.store.addNames(ctx, s.conn, names, used)
 	if err != nil {
 		return pages.SQLResult{}, err
 	}
@@ -54,14 +58,14 @@ func (s *PageStore) runReport(ctx context.Context, conn sqlQueryer, q string, na
 		return pages.SQLResult{}, err
 	}
 	var query string
-	if err := conn.QueryRowContext(ctx, "SELECT json_deserialize_sql(CAST(? AS JSON))", string(checked)).Scan(&query); err != nil {
+	if err := s.conn.QueryRowContext(ctx, "SELECT json_deserialize_sql(CAST(? AS JSON))", string(checked)).Scan(&query); err != nil {
 		return pages.SQLResult{}, err
 	}
-	columns, selected, err := reportColumns(ctx, conn, query, args)
+	columns, selected, err := reportColumns(ctx, s.conn, query, args)
 	if err != nil {
 		return pages.SQLResult{}, reportError(q, err)
 	}
-	rows, err := conn.QueryContext(ctx, "SELECT "+selected+" FROM ("+query+")", args...)
+	rows, err := s.conn.QueryContext(ctx, "SELECT "+selected+" FROM ("+query+")", args...)
 	if err != nil {
 		return pages.SQLResult{}, reportError(q, err)
 	}
@@ -115,7 +119,8 @@ var (
 )
 
 // reportColumns names a query's columns and lists them as a SELECT of the types a result carries: averages and long
-// decimals rounded to 8 places, and whatever has no type of its own as DuckDB's text.
+// decimals rounded to 8 places, and whatever has no type of its own as DuckDB's text. A number that its type cannot hold,
+// such as the infinity of a division by zero, is NULL.
 func reportColumns(ctx context.Context, conn sqlQueryer, query string, args []any) ([]pages.SQLColumn, string, error) {
 	rows, err := conn.QueryContext(ctx, "SELECT column_name, column_type FROM (DESCRIBE "+query+")", args...)
 	if err != nil {
@@ -143,7 +148,7 @@ func reportColumns(ctx context.Context, conn sqlQueryer, query string, args []an
 			kind, target = "instant", typ
 		}
 		columns = append(columns, pages.SQLColumn{Name: name, Type: kind})
-		selected = append(selected, fmt.Sprintf("CAST(#%d AS %s)", len(columns), target))
+		selected = append(selected, fmt.Sprintf("TRY_CAST(#%d AS %s)", len(columns), target))
 	}
 	return columns, strings.Join(selected, ", "), rows.Err()
 }

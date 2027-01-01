@@ -280,7 +280,288 @@ test("a saved report shows exact cells and labeled series", async ({
   await expect(tooltip).toContainText("May 1, 2020");
   await page.keyboard.press("ArrowRight");
   await expect(tooltip).toContainText("Jun 1, 2020");
-  await expect(tooltip).toContainText("Visits · 2.75");
+  await expect(tooltip).toContainText("2.75");
+  await deletePage(page, id);
+});
+
+test("a saved report reads its columns in the formats its author chose", async ({
+  page,
+}) => {
+  const id = "custom_e2e_formats";
+  await putPage(page, {
+    id,
+    title: "Formats",
+    widgets: [
+      {
+        id: "figures",
+        kind: "sql",
+        config: {
+          display: "table",
+          query:
+            "SELECT 999950 AS spent, -1234.5 AS change, 12.44 AS percent, 19604.72 AS exact, DATE '2020-09-01' AS month",
+          formats: {
+            spent: "usd_compact",
+            change: "usd_compact_signed",
+            percent: "pct_signed",
+            exact: "usd",
+            month: "month",
+          },
+        },
+      },
+    ],
+  });
+  await page.goto("/pages/" + id);
+  const cells = page.locator('[data-widget-id="figures"]').getByRole("cell");
+  await expect(cells).toHaveText([
+    /\$1\.0M$/,
+    /−\$1\.2k$/,
+    /\+12\.4%$/,
+    /19,604\.72 \$$/,
+    /Sep 2020$/,
+  ]);
+  await deletePage(page, id);
+});
+
+test("a saved bar chart names its series and carries a value on each bar", async ({
+  page,
+}) => {
+  const id = "custom_e2e_bars";
+  await putPage(page, {
+    id,
+    title: "Bars",
+    widgets: [
+      {
+        id: "years",
+        kind: "sql",
+        config: {
+          display: "bar",
+          query:
+            'SELECT 2025 AS "Year", 9800 AS "Recorded", 10800 AS "Restated" UNION ALL SELECT 2026, 18420.55, 0',
+          chart: { light: ["Restated"] },
+          formats: { Recorded: "usd", Restated: "usd" },
+        },
+      },
+    ],
+  });
+  await page.goto("/pages/" + id);
+  const years = page.locator('[data-widget-id="years"]');
+  await expect(years.getByRole("listitem")).toHaveText([
+    "Recorded",
+    "Restated",
+  ]);
+  const chart = years.getByRole("application");
+  for (const label of ["9.8k", "11k", "18k", "0", "2025", "$20k"]) {
+    await expect(chart.getByText(label, { exact: true })).toBeVisible();
+  }
+  await chart.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(
+    years.getByRole("status").filter({ hasText: "2026" }),
+  ).toContainText("18,420.55 $");
+  await deletePage(page, id);
+});
+
+test("a group card holds a chart above its note", async ({ page }) => {
+  const id = "custom_e2e_group";
+  await putPage(page, {
+    id,
+    title: "Travel",
+    widgets: [
+      { id: "travel", kind: "group", title: "Where it went", config: {} },
+      {
+        id: "years",
+        kind: "sql",
+        title: "By year",
+        group: "travel",
+        config: {
+          display: "bar",
+          query: 'SELECT 2025 AS "Year", 9800 AS "Spent"',
+        },
+      },
+      { id: "after", kind: "markdown", config: { text: "Outside the card." } },
+      {
+        id: "note",
+        kind: "markdown",
+        group: "travel",
+        config: { text: "Mostly flights." },
+      },
+    ],
+  });
+  await page.goto("/pages/" + id);
+  const card = page.getByRole("region", { name: "Where it went" });
+  await expect(
+    card.getByRole("region", { name: "By year" }).getByRole("application"),
+  ).toBeVisible();
+  await expect(card).toContainText(/By year.*Mostly flights\.$/s);
+  await expect(page.getByText("Outside the card.")).toBeVisible();
+  await deletePage(page, id);
+});
+
+test("live text quotes page figures and names a failed one", async ({
+  page,
+}) => {
+  const id = "custom_e2e_live_text";
+  const reportOf = (sql: string) => ({
+    id,
+    title: "Travel",
+    variables: [
+      {
+        id: "travel",
+        kind: "query",
+        label: "Travel figures",
+        columns: { spent: "decimal", change: "decimal" },
+        sql,
+      },
+      { id: "year", kind: "value", label: "Year", type: "text", value: "2025" },
+    ],
+    widgets: [
+      {
+        id: "spent",
+        kind: "stat",
+        width: "narrow",
+        config: {
+          label: "Travel in {{year}}",
+          value: "{{travel.spent | usd_compact}}",
+          captions: ["{{travel.change | pct_signed}} on the year before"],
+        },
+      },
+      {
+        id: "note",
+        kind: "markdown",
+        width: "wide",
+        config: {
+          live: true,
+          text: "Travel cost **{{travel.spent | usd}}** in {{year}}.",
+        },
+      },
+      {
+        id: "years",
+        kind: "sql",
+        title: "Other report",
+        config: { display: "table", query: 'SELECT 412 AS "Nights"' },
+      },
+    ],
+  });
+  await putPage(page, reportOf("SELECT 18420.55 AS spent, 12.4 AS change"));
+  await page.goto("/pages/" + id);
+  const main = page.getByRole("main");
+  await expect(main).toContainText("Travel in 2025$18.4k+12.4% on the year");
+  await expect(main).toContainText("Travel cost 18,420.55 $ in 2025.");
+
+  await putPage(
+    page,
+    reportOf(
+      "SELECT CAST(account AS DECIMAL(18, 2)) AS spent, 1 AS change FROM records LIMIT 1",
+    ),
+  );
+  await page.reload();
+  await expect(main).toContainText("Travel cost unavailable in 2025.");
+  await expect(
+    main.getByText("“Travel figures” could not be worked out."),
+  ).toHaveCount(2);
+  await expect(
+    main.getByRole("region", { name: "Other report" }).getByRole("cell"),
+  ).toContainText("412");
+  await deletePage(page, id);
+});
+
+test("a big number follows an input control until Reset", async ({ page }) => {
+  const id = "custom_e2e_input";
+  await putPage(page, {
+    id,
+    title: "Projection",
+    variables: [
+      {
+        id: "rate",
+        kind: "value",
+        label: "Growth, %",
+        type: "decimal",
+        value: "2.4",
+      },
+      {
+        id: "next",
+        kind: "query",
+        label: "Next year",
+        columns: { spent: "decimal" },
+        sql: "SELECT 1000 + 10 * $rate AS spent",
+      },
+    ],
+    widgets: [
+      {
+        id: "growth",
+        kind: "input",
+        width: "narrow",
+        config: { variable: "rate" },
+      },
+      {
+        id: "spent",
+        kind: "stat",
+        width: "wide",
+        config: { label: "Next year", value: "{{next.spent | usd}}" },
+      },
+    ],
+  });
+  await page.goto("/pages/" + id);
+  const main = page.getByRole("main");
+  await expect(main).toContainText("1,024.00 $");
+  const field = main.getByLabel("Growth, %");
+  await field.fill("three");
+  await field.press("Enter");
+  await expect(field).toHaveAccessibleDescription("Enter a number.");
+  await field.fill("3");
+  await field.press("Enter");
+  await expect(main).toContainText("1,030.00 $");
+  await main.getByRole("button", { name: "Reset" }).click();
+  await expect(main).toContainText("1,024.00 $");
+  await expect(field).toHaveValue("2.4");
+  await deletePage(page, id);
+});
+
+test("a transaction list follows a filter variable of its page", async ({
+  page,
+}) => {
+  const id = "custom_e2e_named_filter";
+  const listOf = (config: object) => ({
+    id,
+    title: "Meals",
+    variables: [
+      {
+        id: "food",
+        kind: "value",
+        label: "Food",
+        type: "text",
+        value: "Food",
+      },
+      {
+        id: "meals",
+        kind: "filter",
+        label: "Meals",
+        expression: "category:$(food) and initiated<=$(today)",
+      },
+    ],
+    widgets: [
+      {
+        id: "list",
+        kind: "transactions",
+        config: { form: "preview", limit: 3, style: "table", ...config },
+      },
+    ],
+  });
+  await putPage(page, listOf({ filter: 'category:"Food:*"' }));
+  await page.goto("/pages/" + id);
+  const list = page.getByRole("region", { name: "Recent activity" });
+  const rows = list.getByRole("row");
+  await expect(rows).toHaveCount(4);
+  await expect(list.getByRole("link", { name: "View all" })).toBeVisible();
+  const written = await rows.allTextContents();
+
+  await putPage(page, listOf({ filter: "$(meals)" }));
+  await page.reload();
+  await expect(list).toContainText(
+    "Newest 3 matching category:$(food) and initiated<=$(today)",
+  );
+  await expect(rows).toHaveText(written);
+  await expect(list.getByRole("link", { name: "View all" })).toBeHidden();
   await deletePage(page, id);
 });
 

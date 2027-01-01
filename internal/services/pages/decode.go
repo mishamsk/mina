@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	"github.com/mishamsk/mina/internal/services"
+	"github.com/mishamsk/mina/internal/services/values"
 )
 
 var (
@@ -88,11 +89,11 @@ func (row StoredPage) decode(now time.Time) (decodedPage, error) {
 
 func decode(data []byte, now time.Time) (decodedPage, error) {
 	document, err := parseJSON(data)
-	values, ok := document.(map[string]any)
+	fields, ok := document.(map[string]any)
 	if err != nil || !ok {
 		return decodedPage{}, services.InvalidRequest("page definition must be one JSON object")
 	}
-	root := object{values: values}
+	root := object{values: fields}
 	if err := root.only("id", "title", "header", "scope", "primary_widget", "variables", "widgets"); err != nil {
 		return decodedPage{}, err
 	}
@@ -133,8 +134,9 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 		} `json:"widgets"`
 	}
 	page := decodedPage{Definition: Definition{ID: *id, Title: title, Scope: scope, PrimaryWidget: primary, Widgets: make([]Widget, 0, len(items))}, variables: variables}
+	at := surroundings{names: sqlNames(variables, values.LocalCivilDateFromTime(now)), now: now}
 	for index, item := range items {
-		if err := page.decodeWidget(fmt.Sprintf("widgets[%d]", index), item, now); err != nil {
+		if err := page.decodeWidget(fmt.Sprintf("widgets[%d]", index), item, at); err != nil {
 			return decodedPage{}, err
 		}
 	}
@@ -145,6 +147,9 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 		return decodedPage{}, err
 	}
 	if err := checkPeriods(page); err != nil {
+		return decodedPage{}, err
+	}
+	if err := checkGroups(page.Definition); err != nil {
 		return decodedPage{}, err
 	}
 	if primary != nil && !slices.ContainsFunc(page.Widgets, func(widget Widget) bool { return widget.ID == *primary }) {
@@ -204,12 +209,12 @@ func asObject(path string, item any) (object, error) {
 	return object{path: path, values: values}, nil
 }
 
-func (page *decodedPage) decodeWidget(path string, item any, now time.Time) error {
+func (page *decodedPage) decodeWidget(path string, item any, at surroundings) error {
 	widget, err := asObject(path, item)
 	if err != nil {
 		return err
 	}
-	if err := widget.only("id", "kind", "width", "area", "title", "show_header", "show_add", "fill", "controls", "reads", "scope", "config"); err != nil {
+	if err := widget.only("id", "kind", "width", "area", "title", "show_header", "show_add", "fill", "controls", "group", "reads", "scope", "config"); err != nil {
 		return err
 	}
 	id, err := widget.text("id", true)
@@ -267,7 +272,8 @@ func (page *decodedPage) decodeWidget(path string, item any, now time.Time) erro
 			}
 		}
 	}
-	decoded, err := spec.decode(config, scope, now)
+	at.scope = scope
+	decoded, err := spec.decode(config, at)
 	if err != nil {
 		return err
 	}
@@ -342,6 +348,16 @@ func checkPeriods(page decodedPage) error {
 	return nil
 }
 
+// checkGroups checks that every grouped widget names a group of the page.
+func checkGroups(page Definition) error {
+	for index, widget := range page.Widgets {
+		if widget.Group != nil && !slices.ContainsFunc(page.Widgets, func(target Widget) bool { return target.ID == *widget.Group && target.Kind == groupKind }) {
+			return invalid(fmt.Sprintf("widgets[%d].group", index), "must name a group on the page")
+		}
+	}
+	return nil
+}
+
 // decodeSwitches checks the optional envelope fields against the resolved kind.
 func decodeSwitches(widget object, kind string, spec resolvedKind, width *string) (Widget, error) {
 	var decoded Widget
@@ -388,6 +404,12 @@ func decodeSwitches(widget object, kind string, spec resolvedKind, width *string
 	}
 	if decoded.Controls != nil && !spec.takes("controls") {
 		return Widget{}, invalid(widget.field("controls"), spec.label+" has no search and filter row")
+	}
+	if decoded.Group, err = widget.text("group", false); err != nil {
+		return Widget{}, err
+	}
+	if decoded.Group != nil && !spec.takes("group") {
+		return Widget{}, invalid(widget.field("group"), "is not supported by "+spec.label)
 	}
 	reads, present, err := widget.optionalObject("reads")
 	if err != nil {

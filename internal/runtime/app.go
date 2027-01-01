@@ -484,6 +484,8 @@ func newAccountingServices(
 		return appServices{}, err
 	}
 	inflationService := inflation.NewService(householdConfig, store.NewInflationIndexStore(appDB), opts.clock(), inflationSnapshot(appDB, opts))
+	catalog := pages.NewService(store.NewPageStore(appDB), leases.references, opts.clock())
+	transactionService.SetPageFilters(catalog)
 	dataAggregateService := dataaggregates.NewService(
 		store.NewDataAggregateStore(appDB),
 		flowReportSnapshot(appDB, opts),
@@ -491,6 +493,7 @@ func newAccountingServices(
 		categoryService,
 		tagService,
 		transactionService,
+		catalog,
 		opts.clock(),
 	)
 	apiAuditService := apiaudit.NewService(store.NewAPIAuditStore(appDB))
@@ -518,7 +521,6 @@ func newAccountingServices(
 	accountService.SetTypeChangeValidator(transactionService)
 	accountService.SetSearchTransactionFacts(transactionService)
 	transactionService.SetRecurringDefinitions(recurringService)
-	catalog := pages.NewService(store.NewPageStore(appDB), leases.references, opts.clock())
 	return appServices{
 		Dependencies: httpapi.Dependencies{
 			AccountingSchema: accountingschema.NewService(),

@@ -68,7 +68,7 @@ export const PageHeader = ({
   toolbarLoading,
   verbatim = false,
 }: PageHeaderProps) => (
-  <header className="flex flex-col gap-4 border-b-2 border-[var(--border-ink)] pb-5 text-[var(--frame-foreground)]">
+  <header className="paper:hidden flex flex-col gap-4 border-b-2 border-[var(--border-ink)] pb-5 text-[var(--frame-foreground)]">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {eyebrow ? (

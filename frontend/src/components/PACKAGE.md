@@ -6,8 +6,10 @@
 
 ## Implicit Contracts
 
+- `chart-parts` supplies the series colors by position, swatches, bar shapes, scatter marks, the lines drawn over bars, the hover band and the usual legend and tooltip, so no feature keeps a palette. A feature whose legend or tooltip does more, such as one that carries amounts, draws its own from these parts. `HoverBand` needs the number of categories and one equal band for each.
 - Row keyboard and pointer handlers share the interactive-target guard with link activation so nested controls retain their own behavior.
 
+- `fixedPageClassName` and `fillScrollerClassName` in `reference-table-frame` let go of height and scrolling on paper, and no table control prints but the checkboxes of Edit mode.
 - `fixedPageClassName` in `reference-table-frame` bounds roomy pages to the canvas, establishes the containing block for absolute descendants, and clips overflow with physical padding for pixel shadows/focus outlines; compensating margins preserve the content inset, and compact pages retain document flow. Flexing content slots reserve space for headers and banners.
 - `fillScrollerClassName` is the only statement of how a table behaves in a `fill` widget: it goes on the one element that holds the rows, beneath sticky headers, and on the one that holds loading, error or empty content; `fillStateClassName` adds compensated padding for the shadow of a card inside it. Every element up to the widget's wrapper passes the height down, or the content grows the page. Outside a `fill` widget it reserves nothing.
 - Navigable rows mark their primary anchor with `data-row-link`; shared row activation delegates to it and yields to nested controls and native gestures. Navigation side-effect callbacks run only for plain primary activation, following the [web UI link rule](../../../docs/webui-design.md#navigation-links).

@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/mishamsk/mina/internal/services"
@@ -76,6 +75,7 @@ type Widget struct {
 	ShowAdd    *bool           `json:"show_add,omitempty"`
 	Fill       *bool           `json:"fill,omitempty"`
 	Controls   *string         `json:"controls,omitempty"`
+	Group      *string         `json:"group,omitempty"`
 	Reads      *Reads          `json:"reads,omitempty"`
 	Scope      *Scope          `json:"scope,omitempty"`
 	Config     json.RawMessage `json:"config"`
@@ -119,6 +119,7 @@ type Record struct {
 	Definition Definition
 	Source     Source
 	Notices    []Notice
+	Reads      VariableReads
 }
 
 // StoredPage is one stored definition document under its page ID.
@@ -182,9 +183,10 @@ func (s *Service) List(ctx context.Context) ([]Summary, error) {
 // a built-in page's default even under an override; custom pages have none.
 func (s *Service) Get(ctx context.Context, id string, defaultView bool) (Record, error) {
 	var page *decodedPage
+	now := s.clock.Now()
 	if !defaultView {
 		var err error
-		page, err = s.loadStored(ctx, id, s.clock.Now())
+		page, err = s.loadStored(ctx, id, now)
 		if err != nil {
 			return Record{}, err
 		}
@@ -194,19 +196,17 @@ func (s *Service) Get(ctx context.Context, id string, defaultView bool) (Record,
 		if !ok {
 			return Record{}, services.NotFound("page not found")
 		}
-		return Record{Definition: builtin, Source: SourceDefault, Notices: []Notice{}}, nil
+		return Record{Definition: builtin, Source: SourceDefault, Notices: []Notice{}, Reads: noReads()}, nil
 	}
 	problems, err := s.referenceProblems(ctx, *page)
 	if err != nil {
 		return Record{}, err
 	}
-	var needs [][]int
-	if slices.ContainsFunc(problems, func(issue problem) bool { return issue.array == inVariables }) {
-		if needs, err = s.widgetNeeds(ctx, *page); err != nil {
-			return Record{}, err
-		}
+	reads, err := s.pageReads(ctx, *page, now)
+	if err != nil && !isRefusal(err) {
+		return Record{}, err
 	}
-	return Record{Definition: page.Definition, Source: source(id), Notices: page.notices(problems, needs)}, nil
+	return Record{Definition: page.Definition, Source: source(id), Notices: page.notices(problems, reads), Reads: reads}, nil
 }
 
 // loadStored returns nil without an error only for a built-in page without an override. Relative filter dates resolve
@@ -257,6 +257,7 @@ func (s *Service) checkReferences(ctx context.Context, page decodedPage) error {
 // Candidate is a complete definition that passed every check but its references, ready to store.
 type Candidate struct {
 	page   decodedPage
+	reads  VariableReads
 	stored json.RawMessage
 }
 
@@ -271,19 +272,13 @@ func (s *Service) Prepare(ctx context.Context, id string, document json.RawMessa
 	if page.ID != id {
 		return Candidate{}, invalid("id", "must match the page ID in the path")
 	}
-	if err := s.checkVariables(ctx, page.variables, now); err != nil {
+	reads, err := s.pageReads(ctx, page, now)
+	if err != nil {
 		return Candidate{}, err
 	}
-	today := values.LocalCivilDateFromTime(now)
-	names := sqlNames(page.variables, today)
 	for index, config := range page.configs {
-		if sql, ok := config.(SQLConfig); ok {
-			if _, err := s.repo.CheckSQL(ctx, sql.Query, names); err != nil {
-				return Candidate{}, sqlError(fmt.Sprintf("widgets[%d].config.query", index), err)
-			}
-		}
 		if report, ok := config.(flowReportConfig); ok {
-			if err := report.checkSavedAnchor(today); err != nil {
+			if err := report.checkSavedAnchor(values.LocalCivilDateFromTime(now)); err != nil {
 				return Candidate{}, invalid(fmt.Sprintf("widgets[%d].config.anchor_date", index), err.Error())
 			}
 		}
@@ -292,7 +287,7 @@ func (s *Service) Prepare(ctx context.Context, id string, document json.RawMessa
 	if err != nil {
 		return Candidate{}, err
 	}
-	return Candidate{page: page, stored: stored}, nil
+	return Candidate{page: page, reads: reads, stored: stored}, nil
 }
 
 // Store creates or replaces the candidate's stored document. The last successful write wins. Every reference must
@@ -308,7 +303,7 @@ func (s *Service) Store(ctx context.Context, candidate Candidate) (Record, error
 	if err != nil {
 		return Record{}, err
 	}
-	return Record{Definition: page.Definition, Source: source(page.ID), Notices: []Notice{}}, nil
+	return Record{Definition: page.Definition, Source: source(page.ID), Notices: []Notice{}, Reads: candidate.reads}, nil
 }
 
 // Delete removes only the stored document for id; the next read serves the built-in default or no custom page.

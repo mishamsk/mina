@@ -111,6 +111,7 @@ func TestPageSQLShowsEveryResultType(t *testing.T) {
 		{"SELECT 2 / 3, avg(x), quantile_cont(x, 1.0 / 3), sum(x) * 0.123456789, sum(x) FROM range(1, 5) t(x)", "decimal decimal decimal decimal integer", "0.66666667 2.50000000 2.00000000 1.23456789 10"},
 		{"SELECT date_trunc('month', DATE '2026-05-31'), DATE '2026-05-31' + INTERVAL 1 DAY, DATE '2026-05-31' + INTERVAL 90 MINUTE", "date date text", "2026-05-01 2026-06-01 2026-05-31 01:30:00"},
 		{"SELECT '2026-05-31'::TIMESTAMP_S, '2026-05-31'::TIMESTAMP_MS, '2026-05-31 01:30:00'::TIMESTAMP_NS", "date date text", "2026-05-31 2026-05-31 2026-05-31 01:30:00"},
+		{"SELECT 1 / 0, 0 / 0, CAST(10000000000 AS DECIMAL(38,8)), 9223372036854775808::HUGEINT", "decimal decimal decimal integer", "NULL NULL NULL NULL"},
 		{"SELECT ['Rent', 'Power'], '{\"b\": 1}'::JSON, INTERVAL 1 MONTH, 7::UTINYINT", "text text text integer", `[Rent, Power] {"b": 1} 1 month 7`},
 	} {
 		response := previewSQL(t, client, tc.query)
@@ -161,7 +162,6 @@ func TestPageSQLRefusals(t *testing.T) {
 		{"SELECT nextval('primary_key_gen_seq')", "query"},
 		{"SELECT $missing", `"$missing" is not a value or list of the page`},
 		{"SELECT ?", `"$1" is not a value or list of the page`},
-		{"SELECT 9223372036854775808::HUGEINT", "query"},
 		{"SELECT nothing FROM account", "Check column nothing"},
 		{"SELECT date_format(created_at) FROM account", "DuckDB has no function date_format"},
 		{"SELECT * FROM transactions", "Check table transactions"},

@@ -66,6 +66,10 @@ Extended theme namespace (theme-owned, used by domain components): `--color-mone
 - Class badges/chips: bright-form fill, ink text, ink outline; `spend` uses a white/`--band` neutral chip; `mixed` is outlined-only with no fill.
 - Pending: `--muted-foreground` text plus the pending indicator; cancelled: strikethrough + `--muted-foreground`.
 - Status chips (posted, pending, reconciliation when relevant): mint bright for settled/positive states, yellow bright for in-flight states, ink text always.
+- Chart series fill with the accents' ink forms, the one place an ink form is a large fill: `--chart-1` to `--chart-5` in order, then `--muted-foreground` as a sixth, neutral slot.
+- A donut's `Other` always takes the neutral slot.
+- `--chart-1-bright` to `--chart-5-bright` are the bright forms of the same accents (sky, mint, magenta, coral, yellow). A lighter series fills with the bright form of the series before it and takes no slot of its own.
+- A big number's change is an arrow and a sign in ink, never an accent: a rise in spending is neither good nor bad by itself.
 
 ## Typography
 
@@ -79,6 +83,9 @@ Two families, bundled locally (local-first app; no CDN fetches). No bitmap/pixel
 Rules:
 
 - Scale: page title 20–24 mono bold uppercase; section heading 16 mono bold uppercase; table header 12 mono uppercase; data cells 13–14 mono regular; secondary/meta 12; prose 14 sans.
+- Chart text (legend, axis ticks, axis titles, value labels) is 12px mono, value labels SemiBold.
+- A big number's value is 36px mono Bold, the largest type on a data surface.
+- A live amount, number, percent or date in prose is mono Medium at 0.93em, and never under 12px. A live figure whose value is text takes the face, weight, size and color of the words around it.
 - Emphasis within data comes from weight (mono SemiBold) and chips, not from color or italics.
 - Amounts always mono, tabular numerals, right-aligned (per webui-design rules).
 - Uppercase is reserved for headings, table headers, nav, buttons, and chip micro-labels whose text Mina supplies. Text from a stored page definition, household navigation or an entity keeps its own case wherever it is drawn.
@@ -130,6 +137,26 @@ Theme treatments for the shared component inventory in `docs/webui-design.md`:
 - Category, Tag, and Member drill-downs keep the dark route `PageHeader` as their only identity landmark, with no raised white identity card duplicating it; their content surfaces follow the owning design documents and standard data-surface treatments.
 - Markdown block: a white card with ink outline and pixel shadow holding 14px sans prose with oblique emphasis; headings sans SemiBold, sized by rank and never uppercased because the text is the household's own; inline code and code blocks in mono on `--band`; links underlined with the standard focus ring; table cells and quotes ruled with `--hairline`.
 - Divider: a 2px `--frame-muted` rule on the ground.
+- Big number: a white card with ink outline, pixel shadow and 16px padding. Label 12px mono SemiBold in `--muted-foreground`; value 36px mono Bold tabular, 28px when the card is under 15rem, and smaller still where an exact amount needs it; captions 12px sans muted, with live amounts, numbers, percents and dates in ink.
+- Big number change line: 13px mono with a 16px pixel arrow, the percent SemiBold in ink and `vs a year earlier` muted.
+- Big number layout: from 28rem of card width the details sit right of the value behind a 1px `--hairline`. Inside a group card it is a flat `--band` tile.
+- A centered big number centers its label, value and lines, with no divider, and sits in the middle of a taller tile.
+- Figure markers: flat square badges in 12px mono with a 1px outline, never chips. `unavailable` is yellow-bright with an ink outline; `no value` is `--band` with a `--muted-foreground` outline and muted text.
+- In place of a big number's value a marker is 16px with a 2px outline, and `unavailable` gains a 16px warning glyph.
+- Failure line: 12px sans under a 1px `--hairline`, with a 16px warning glyph in yellow ink, the error disclosure and an xs Retry button.
+- Charts: flat fills in series colors with square corners, a 4px gap inside a group, a 1px ink grid at 30% and no axis lines; the active band fills `--band`. Legend swatches are 12px squares with a 1px ink outline.
+- Chart value labels are ink, and white inside ink-form fills. They stand upright down to 13px from bar to bar.
+- A lighter series is its partner's bright form inside a 2px outline of the partner's ink form, in the plot and the legend alike.
+- Lines over bars: 4px ink, dashed `8 4` then `2 8` with flat ends, and 4px dots outlined in ink and filled yellow-bright then white, as on the flow report's trend.
+- Donut: 176px across with a 60% hole, 2px card-colored gaps between slices and the total in 20px mono Bold; beside its legend from 28rem of card width and above it below.
+- A chart's `not drawn` line is 12px sans muted, 8px under the chart and its legend. A legend entry that is not drawn leaves its swatch cell empty.
+- Scatter marks: squares, diamonds and triangles by series, a 65% fill under a 1.5px outline of the same color, 9px across or 7 to 22px by size.
+- Group card: one white card with 16px padding; rows 16px apart with a 1px `--hairline` between them; inner titles 14px mono SemiBold; inner blocks have no outline, shadow or padding, except the padding of a big number's tile.
+- Group card columns: narrow and wide widgets share a row 2:3 from 32rem of card width, or by the group's own split; no column is narrower than 11rem.
+- Input control: a white card with 12px padding like the period control. Label 12px mono SemiBold; fields are the standard 36px mono inputs; choices are xs outline buttons in their own case that fill ink while pressed.
+- An invalid input field takes a `--destructive` outline and a 12px destructive reason beneath it.
+- Paper: a white ground with no grid and 0.4in margins; cards keep the 2px ink outline and take `--shadow-chip`; widget titles turn ink; colors print as on screen; no type falls below 12px.
+- Loading: dither blocks in the shape and size of what is coming: a 40px block for a big number's value, an inline chip for a live figure, bar-shaped blocks for a chart.
 - `AmountText`: IBM Plex Mono, tabular; color per domain color rules; in transaction lines wrapped as an amount chip (white fill, ink text for all classes).
 - `FqnPath`: de-emphasized ancestors + emphasized leaf in mono; dense-cell leaf-chip variant per webui-design display rules.
 - `AccountDisplayLabel`: effective label in mono with a flat full-FQN tooltip. Link mode (transaction detail record account cells): rest state matches the non-interactive label; hover underlines with no fill (fill stays filter vocabulary); no press-in; standard focus ring.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -106,7 +107,7 @@ type SQLName struct {
 	List   bool
 	Type   ValueType
 	Value  any
-	Filter *SQLFilter
+	Filter *transactions.PageFilter
 	Row    []SQLFigure
 }
 
@@ -120,16 +121,9 @@ type SQLFigure struct {
 // Table reports a name that page SQL reads as a table.
 func (n SQLName) Table() bool { return n.Filter != nil || n.Row != nil }
 
-// SQLFilter is a parsed filter over transactions or, with Records, over records. Its terms hold what the names they read
-// held when it was parsed.
-type SQLFilter struct {
-	Records    bool
-	Expression transactions.FilterExpression
-}
-
-// picks names one row the filter picks.
-func (f SQLFilter) picks() string {
-	if f.Records {
+// picks names one row a filter picks.
+func picks(filter transactions.PageFilter) string {
+	if filter.Records {
 		return "record"
 	}
 	return "transaction"
@@ -146,13 +140,14 @@ type VariableError struct {
 
 func (e VariableError) Error() string { return e.Message }
 
-// variable is one decoded page variable. text is a filter's expression, parsed once every name is known and again by a
+// variable is one decoded page variable. label is its name for people. text is a filter's expression, parsed once every name is known and again by a
 // read that reaches it, or a query's SQL, checked and run through the repository.
 type variable struct {
-	id   string
-	kind string
-	name SQLName
-	text string
+	id    string
+	kind  string
+	label string
+	name  SQLName
+	text  string
 }
 
 // textField is the field that holds a filter's or a query's text.
@@ -170,6 +165,12 @@ func sqlNames(variables []variable, today values.CivilDate) SQLNames {
 		names[declared.id] = declared.name
 	}
 	return names
+}
+
+// readNames gives one read at now the page's names, its session inputs in place of the values they replace.
+func readNames(variables []variable, now time.Time, inputs []string) (SQLNames, error) {
+	names := sqlNames(variables, values.LocalCivilDateFromTime(now))
+	return names, names.apply(inputs)
 }
 
 // apply replaces the values of value variables for one read with its session inputs, each written id=value.
@@ -195,17 +196,16 @@ func (names SQLNames) apply(inputs []string) error {
 	return nil
 }
 
-// inFilter is what a filter reads as $(name): a value, a list or, written query.figure, one figure of a query's row.
-func (names SQLNames) inFilter(name string) (SQLName, error) {
+// lookup is what a name written in the page holds: a value, a list, a filter or, written query.figure, one figure of a
+// query's row. spell writes a name the way its place does.
+func (names SQLNames) lookup(name string, spell func(string) string) (SQLName, error) {
 	id, figure, dotted := strings.Cut(name, ".")
 	declared, ok := names[id]
 	switch {
 	case !ok:
-		return SQLName{}, fmt.Errorf("names $(%s), which is not a variable of the page,", name)
-	case declared.Filter != nil:
-		return SQLName{}, fmt.Errorf("names $(%s), another filter,", name)
+		return SQLName{}, fmt.Errorf("names %s, which is not a variable of the page", spell(name))
 	case !dotted && declared.Row != nil:
-		return SQLName{}, fmt.Errorf("names $(%s), which holds figures, so write one as $(%s.%s),", name, id, declared.Row[0].Name)
+		return SQLName{}, fmt.Errorf("names %s, which holds figures, so write one as %s", spell(name), spell(id+"."+declared.Row[0].Name))
 	case !dotted:
 		return declared, nil
 	}
@@ -214,17 +214,43 @@ func (names SQLNames) inFilter(name string) (SQLName, error) {
 			return SQLName{Type: column.Type, Value: column.Value}, nil
 		}
 	}
-	return SQLName{}, fmt.Errorf("names $(%s), and %s has no figure %s,", name, id, figure)
+	return SQLName{}, fmt.Errorf("names %s, and %s has no figure %s", spell(name), id, figure)
 }
 
-// parseFilter parses a filter variable with what the names it reads hold now, so one parser applies the rules of the
-// filter language to literals, saved values, session inputs and query results alike.
-func (names SQLNames) parseFilter(declared variable, now time.Time) (SQLName, error) {
-	expression, err := transactions.ParseFilter(declared.text, now, func(name string) (transactions.FilterParameter, error) {
-		read, err := names.inFilter(name)
+func spellReference(name string) string { return "$(" + name + ")" }
+
+// writtenName is how a page writes a name: a variable, one figure of a query or today.
+const writtenName = `[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?`
+
+var referencePattern = regexp.MustCompile(`^\$\((` + writtenName + `)\)$`)
+
+// referenceName is the name a setting that otherwise holds a literal writes as $(name) alone, empty for a literal.
+func referenceName(text string) string {
+	if match := referencePattern.FindStringSubmatch(text); match != nil {
+		return match[1]
+	}
+	return ""
+}
+
+// parseFilter parses a filter with what the names it reads hold now, so one parser applies the rules of the filter
+// language to literals, saved values, session inputs and query results alike.
+func (names SQLNames) parseFilter(text string, now time.Time) (transactions.FilterExpression, error) {
+	return transactions.ParseFilter(text, now, func(name string) (transactions.FilterParameter, error) {
+		read, err := names.lookup(name, spellReference)
+		if err == nil && read.Filter != nil {
+			err = fmt.Errorf("names %s, another filter", spellReference(name))
+		}
+		if err != nil {
+			err = fmt.Errorf("%w,", err) // the parser goes on to say where
+		}
 		return transactions.FilterParameter{Name: name, List: read.List, Type: transactions.FilterValueType(read.Type), Value: read.Value}, err
 	})
-	return SQLName{Filter: &SQLFilter{Records: declared.name.Filter.Records, Expression: expression}}, err
+}
+
+// parseVariable is a filter variable with what the names its expression reads hold now.
+func (names SQLNames) parseVariable(declared variable, now time.Time) (SQLName, error) {
+	expression, err := names.parseFilter(declared.text, now)
+	return SQLName{Filter: &transactions.PageFilter{Records: declared.name.Filter.Records, Expression: expression}}, err
 }
 
 // CheckVariables decodes the variables array of an unsaved page as a save does.
@@ -273,7 +299,7 @@ func decodeVariables(root object, now time.Time) ([]variable, error) {
 		if declared.kind != variableFilter {
 			continue
 		}
-		if variables[index].name, err = names.parseFilter(declared, now); err != nil {
+		if variables[index].name, err = names.parseVariable(declared, now); err != nil {
 			return nil, invalid(variableField(index, declared.textField()), err.Error())
 		}
 	}
@@ -312,11 +338,12 @@ func decodeVariable(fields object) (variable, error) {
 	if slices.Contains(reservedVariableIDs, *id) {
 		return variable{}, invalid(fields.field("id"), fmt.Sprintf("%q is reserved in page SQL", *id))
 	}
-	if _, err := fields.plainText("label"); err != nil {
+	label, err := fields.plainText("label")
+	if err != nil {
 		return variable{}, err
 	}
 	decoded, err := spec.decode(fields)
-	decoded.id, decoded.kind = *id, *kind
+	decoded.id, decoded.kind, decoded.label = *id, *kind, label
 	return decoded, err
 }
 
@@ -378,7 +405,7 @@ func decodeFilterVariable(fields object) (variable, error) {
 	if over != nil && *over != overTransactions && *over != overRecords {
 		return variable{}, invalid(fields.field("over"), "must be "+overTransactions+" or "+overRecords)
 	}
-	return variable{name: SQLName{Filter: &SQLFilter{Records: over != nil && *over == overRecords}}, text: *expression}, nil
+	return variable{name: SQLName{Filter: &transactions.PageFilter{Records: over != nil && *over == overRecords}}, text: *expression}, nil
 }
 
 func decodeQueryVariable(fields object) (variable, error) {

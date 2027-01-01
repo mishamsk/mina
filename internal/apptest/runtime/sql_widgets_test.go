@@ -67,9 +67,10 @@ func TestSQLPreview(t *testing.T) {
 		{"SELECT * FROM", "table", 400, "position"},
 		{"SELECT 1 WHERE 1e999 > 0", "table", 400, "query"},
 		{"SELECT 1", "trend", 400, "display"},
-		{"SELECT current_date, 1 FROM range(2)", "trend", 400, "increasing"},
+		{"SELECT DATE '2026-03-01', 3 UNION ALL SELECT DATE '2026-01-01', 1 UNION ALL SELECT DATE '2026-03-01', 4", "trend", 200, `"rows":[["2026-01-01","1"],["2026-03-01","3"],["2026-03-01","4"]]`},
 		{"SELECT 1; INSERT INTO tag DEFAULT VALUES", "table", 400, "SELECT"},
-		{"SELECT NULL::DATE, 2", "trend", 400, "increasing"},
+		{"SELECT date_trunc('month', DATE '2026-03-09'), avg(i) FROM range(4) t(i)", "trend", 200, `"rows":[["2026-03-01","1.50000000"]]`},
+		{"SELECT 'March', 3 UNION ALL SELECT 'January', 1", "trend", 200, `"rows":[["March","3"],["January","1"]]`},
 	}
 	for _, tc := range cases {
 		r, err := c.REST().PreviewSQLWidgetWithResponse(context.Background(), httpclient.SQLWidgetPreview{Query: tc.q, Display: tc.display})
@@ -86,6 +87,175 @@ func TestSQLPreview(t *testing.T) {
 	for _, e := range entries.Entries {
 		if e.RequestJsonPresent || e.ResponseJsonPresent {
 			t.Fatal("preview retained bodies")
+		}
+	}
+}
+
+func TestSQLFormats(t *testing.T) {
+	c := apptest.New(t)
+	ctx := context.Background()
+	const definition = `{"id":"custom_formats","title":"Formats","widgets":[{"id":"totals","kind":"sql","config":{"query":"SELECT 5.25 AS spent, DATE '2026-05-01' AS month, 'Food' AS name","display":"table","formats":{"spent":"usd_compact","month":"month"}}},{"id":"typo","kind":"sql","config":{"query":"SELECT 1 AS spent","display":"table","formats":{"spend":"usd"}}}]}`
+	putPage(t, c, "custom_formats", definition)
+	requireDefinition(t, "formats", getPage(t, c, "custom_formats", nil).Definition, definition)
+	requireRejections(t, c, "custom_formats", []rejection{
+		{name: "unknown format", body: strings.Replace(definition, `"usd_compact"`, `"eur"`, 1), fragment: "widgets[0].config.formats.spent: must be usd, usd_compact"},
+		{name: "unnamed format", body: strings.Replace(definition, `"usd_compact"`, `null`, 1), fragment: "widgets[0].config.formats.spent"},
+	})
+	data, err := c.REST().GetSQLWidgetDataWithResponse(ctx, "custom_formats", "totals", nil)
+	requireClientResponse(t, "formatted columns", err, data.StatusCode(), 200, data.Body)
+	data, err = c.REST().GetSQLWidgetDataWithResponse(ctx, "custom_formats", "typo", nil)
+	requireClientResponse(t, "format of an absent column", err, data.StatusCode(), 400, data.Body)
+	if !strings.Contains(data.JSON400.Error.Message, `formats: the query returned no column "spend"`) {
+		t.Fatal(string(data.Body))
+	}
+	for _, tc := range []struct {
+		column string
+		format httpclient.FigureFormat
+		want   string
+	}{
+		{"1", httpclient.FormatPct, `[["1"]]`},
+		{"1.5", httpclient.FormatNumber, `[["1.50000000"]]`},
+		{"date_trunc('month', DATE '2026-05-09')", httpclient.FormatDate, "2026-05-01"},
+		{"DATE '2026-05-01'", httpclient.FormatMonthName, "2026-05-01"},
+	} {
+		formats := httpclient.SQLWidgetFormats{"figure": tc.format}
+		r, err := c.REST().PreviewSQLWidgetWithResponse(ctx, httpclient.SQLWidgetPreview{Query: "SELECT " + tc.column + " AS figure", Display: "table", Formats: &formats})
+		requireClientResponse(t, tc.column, err, r.StatusCode(), 200, r.Body)
+		if !strings.Contains(string(r.Body), tc.want) {
+			t.Fatalf("%s as %s: %s", tc.column, tc.format, r.Body)
+		}
+	}
+}
+
+func TestSQLBars(t *testing.T) {
+	c := apptest.New(t)
+	ctx := context.Background()
+	const spending = "SELECT 'Food' AS name, 10.10 AS spent, 20.20 AS planned, NULL::BIGINT AS gifts UNION ALL SELECT 'Rent', 0, 0, 0 UNION ALL SELECT 'Fun', 1, 1, 1 UNION ALL SELECT NULL, NULL, NULL, NULL UNION ALL SELECT 'Travel', -200, 1, 3 UNION ALL SELECT 'Refunds', -1, NULL, -2"
+	preview := func(query string, chart httpclient.SQLWidgetChart) *httpclient.PreviewSQLWidgetResponse {
+		t.Helper()
+		r, err := c.REST().PreviewSQLWidgetWithResponse(ctx, httpclient.SQLWidgetPreview{Query: query, Display: httpclient.SQLDisplayBar, Chart: &chart})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	yes, sideways, tilted := true, httpclient.BarSideways, httpclient.SQLWidgetChartOrientation("tilted")
+	for _, tc := range []struct {
+		name  string
+		chart httpclient.SQLWidgetChart
+		want  string
+	}{
+		{"grouped", httpclient.SQLWidgetChart{Light: &[]string{"planned"}}, ``},
+		{"stacked", httpclient.SQLWidgetChart{Stack: &yes, Orientation: &sideways}, `"chart":{"totals":["30.30000000","0.00000000","3.00000000",null,"-196.00000000","-3.00000000"]}`},
+		{"shares", httpclient.SQLWidgetChart{Shares: &yes}, `"chart":{"not_drawn":3,"shares":[["33.33333333","66.66666667",null],[null,null,null],["33.33333333","33.33333333","33.33333333"],[null,null,null],[null,"25.00000000","75.00000000"],[null,null,null]],"totals":["30.30000000","0.00000000","3.00000000",null,"4.00000000",null]}`},
+	} {
+		r := preview(spending, tc.chart)
+		requireClientResponse(t, tc.name, nil, r.StatusCode(), 200, r.Body)
+		if !strings.Contains(string(r.Body), tc.want) || tc.want == "" && r.JSON200.Chart != nil {
+			t.Fatalf("%s: %s", tc.name, r.Body)
+		}
+	}
+	for _, tc := range []struct {
+		query string
+		chart httpclient.SQLWidgetChart
+		want  string
+	}{
+		{"SELECT 'Food' AS name", httpclient.SQLWidgetChart{}, "display: bar needs a numeric series after its first column"},
+		{"SELECT 'Food' AS name, 1 AS spent, 'x' AS note", httpclient.SQLWidgetChart{}, "display: bar column 3 must be integer or decimal"},
+		{spending, httpclient.SQLWidgetChart{Light: &[]string{"plan"}}, "display: light names no series"},
+		{spending, httpclient.SQLWidgetChart{Orientation: &tilted}, "chart.orientation: value is not one of the allowed values"},
+	} {
+		r := preview(tc.query, tc.chart)
+		requireClientResponse(t, tc.want, nil, r.StatusCode(), 400, r.Body)
+		if !strings.Contains(r.JSON400.Error.Message, tc.want) {
+			t.Fatalf("%s: %s", tc.want, r.Body)
+		}
+	}
+	const definition = `{"id":"custom_bars","title":"Bars","widgets":[{"id":"bars","kind":"sql","config":{"query":"SELECT 2026 AS year, 5 AS spent, 6 AS restated","display":"bar","chart":{"stack":true,"light":["restated"]}}}]}`
+	putPage(t, c, "custom_bars", definition)
+	requireDefinition(t, "bars", getPage(t, c, "custom_bars", nil).Definition, definition)
+	data, err := c.REST().GetSQLWidgetDataWithResponse(ctx, "custom_bars", "bars", nil)
+	requireClientResponse(t, "stored bars", err, data.StatusCode(), 200, data.Body)
+	if totals := data.JSON200.Chart.Totals; totals == nil || *(*totals)[0] != "11.00000000" {
+		t.Fatal(string(data.Body))
+	}
+	requireRejections(t, c, "custom_bars", []rejection{
+		{name: "unknown setting", body: strings.Replace(definition, `"stack":true`, `"height":3`, 1), fragment: "widgets[0].config.chart.height: is not a supported property"},
+		{name: "unknown orientation", body: strings.Replace(definition, `"stack":true`, `"orientation":"tilted"`, 1), fragment: "widgets[0].config.chart.orientation: must be upright or sideways"},
+	})
+}
+
+func TestSQLCombo(t *testing.T) {
+	c := apptest.New(t)
+	const months = "SELECT 'Jan' AS month, 10 AS spent, 12 AS forecast, 11 AS target, 9 AS restated"
+	for _, tc := range []struct {
+		chart httpclient.SQLWidgetChart
+		want  string
+	}{
+		{httpclient.SQLWidgetChart{Lines: &[]string{"target", "forecast"}, Light: &[]string{"restated"}}, ""},
+		{httpclient.SQLWidgetChart{Lines: &[]string{"spent", "forecast", "target"}}, "chart.lines: combo draws at most 2 series as lines"},
+		{httpclient.SQLWidgetChart{Lines: &[]string{"plan"}}, "display: lines names no series"},
+	} {
+		r, err := c.REST().PreviewSQLWidgetWithResponse(t.Context(), httpclient.SQLWidgetPreview{Query: months, Display: httpclient.SQLDisplayCombo, Chart: &tc.chart})
+		status := 200
+		if tc.want != "" {
+			status = 400
+		}
+		requireClientResponse(t, tc.want, err, r.StatusCode(), status, r.Body)
+		if tc.want != "" && !strings.Contains(r.JSON400.Error.Message, tc.want) {
+			t.Fatalf("%s: %s", tc.want, r.Body)
+		}
+	}
+}
+
+func TestSQLScatter(t *testing.T) {
+	c := apptest.New(t)
+	const trips = "SELECT 'Lisbon' AS trip, 9 AS nights, 6210.40 AS cost, 4 AS travellers, 'City' AS kind UNION ALL SELECT NULL, NULL, 12, NULL, NULL"
+	for _, tc := range []struct {
+		chart httpclient.SQLWidgetChart
+		want  string
+	}{
+		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("cost"), Size: new("travellers"), Series: new("kind"), Name: new("trip")}, ""},
+		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("cost")}, ""},
+		{httpclient.SQLWidgetChart{X: new("nights")}, "chart: scatter needs the columns for x and y"},
+		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("price")}, `display: y names no column "price"`},
+		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("cost"), Name: new("place")}, `display: name names no column "place"`},
+		{httpclient.SQLWidgetChart{X: new("nights"), Y: new("cost"), Size: new("kind")}, `display: size must be integer or decimal, and "kind" is text`},
+	} {
+		r, err := c.REST().PreviewSQLWidgetWithResponse(t.Context(), httpclient.SQLWidgetPreview{Query: trips, Display: httpclient.SQLDisplayScatter, Chart: &tc.chart})
+		status := 200
+		if tc.want != "" {
+			status = 400
+		}
+		requireClientResponse(t, tc.want, err, r.StatusCode(), status, r.Body)
+		if tc.want != "" && !strings.Contains(r.JSON400.Error.Message, tc.want) {
+			t.Fatalf("%s: %s", tc.want, r.Body)
+		}
+	}
+}
+
+func TestSQLDonut(t *testing.T) {
+	c := apptest.New(t)
+	const five = "SELECT 'Rent' AS name, 30 AS spent UNION ALL SELECT 'Food', 25 UNION ALL SELECT 'Other', 20 UNION ALL SELECT 'Fun', 15 UNION ALL SELECT 'Gifts', NULL"
+	for _, tc := range []struct{ name, query, want string }{
+		{"five rows", five, `"chart":{"shares":[["33.33333333"],["27.77777778"],["22.22222222"],["16.66666667"],[null]],"total":"90.00000000"}`},
+		{"five rows as returned", five, `"rows":[["Rent","30"],["Food","25"],["Other","20"],["Fun","15"],["Gifts",null]]`},
+		{"rest folded", five + " UNION ALL SELECT 'Pets', 5 UNION ALL SELECT 'Trips', 5 UNION ALL SELECT 'Books', 100", `"rows":[["Rent","30"],["Food","25"],["Fun","15"],["Pets","5"],["Books","100"],["Other","25"]]`},
+		{"rest folded exactly", "SELECT 'Slice ' || i AS name, CAST(0.1 * i AS DECIMAL(18,8)) AS spent FROM range(1, 9) t(i)", `["Slice 8","0.80000000"],["Other","0.60000000"]]`},
+		{"nothing spent", "SELECT 'Food' AS name, 0 AS spent", `"chart":{"shares":[[null]],"total":"0.00000000"}`},
+		{"negative left out", "SELECT 'Refund' AS name, -1 AS spent UNION ALL SELECT 'Other', -7 UNION ALL " + five, `"chart":{"not_drawn":2,"shares":[["33.33333333"],["27.77777778"],["22.22222222"],["16.66666667"],[null],[null],[null]],"total":"90.00000000"}`},
+		{"negative after the fold", "SELECT 'Refund' AS name, -1 AS spent UNION ALL " + five + " UNION ALL SELECT 'Pets', 5 UNION ALL SELECT 'Books', 5", `["Pets","5"],["Books","5"],["Other","20"],["Refund","-1"]]`},
+		{"nothing positive", "SELECT 'Food' AS name, 0 AS spent UNION ALL SELECT 'Refund', -1", `"chart":{"not_drawn":1,"shares":[[null],[null]],"total":"0.00000000"}`},
+		{"no amount", "SELECT 'Food' AS name", "display: donut needs a numeric series after its first column"},
+	} {
+		r, err := c.REST().PreviewSQLWidgetWithResponse(t.Context(), httpclient.SQLWidgetPreview{Query: tc.query, Display: httpclient.SQLDisplayDonut})
+		status := 200
+		if strings.HasPrefix(tc.want, "display:") {
+			status = 400
+		}
+		requireClientResponse(t, tc.name, err, r.StatusCode(), status, r.Body)
+		if !strings.Contains(string(r.Body), tc.want) {
+			t.Fatalf("%s: %s", tc.name, r.Body)
 		}
 	}
 }

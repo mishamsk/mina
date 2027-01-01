@@ -27,13 +27,15 @@ import {
   type OverlayOpener,
   restoreOverlayOpener,
 } from "@/features/overlay-focus";
+import { usePageNames, useVariableFailure } from "@/features/page-names";
 import { NamesControlsContext } from "@/features/widget-frame";
 import { useWidgetUrl } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
-import type { ResolvedScope } from "@/models/page-definition";
+import type { PageRead, ResolvedScope } from "@/models/page-definition";
 import {
   addRequiredInitiatedRange,
   addRequiredTransactionFilterMembership,
+  filterReadsNames,
   type InitiatedRange,
   transactionFilterRows,
   type TransactionFilters,
@@ -140,7 +142,10 @@ export const useTransactionChips = (
     );
   };
 
-  const enabled = !local || transactionFilterRows(local.filters) !== undefined;
+  // The Transactions page cannot read another page's names, so a chip has nowhere to go.
+  const enabled = local
+    ? transactionFilterRows(local.filters) !== undefined
+    : !filterReadsNames(destination.filterText);
   return {
     onClearFilterChips: () => {
       cancelEntityFilterRequests();
@@ -429,6 +434,7 @@ export const useBoundEntity = (
 
 /** Both read-only forms wait for the bound entity before fetching or publishing rows. */
 export const useReadOnlyTransactions = (
+  pageRead: PageRead,
   scope: ResolvedScope | undefined,
   filters: TransactionFilters,
   position: Parameters<typeof transactionListRequest>[2],
@@ -440,10 +446,17 @@ export const useReadOnlyTransactions = (
     filters,
   );
   const resource = useTransactionListResource(
-    transactionListRequest(filters, scope, position, range),
+    transactionListRequest(
+      filters,
+      scope,
+      position,
+      usePageNames(pageRead),
+      range,
+    ),
     enabled && ready,
     range,
   );
+  const failure = useVariableFailure(pageRead, resource.errorMessage);
   const preview = "limit" in position;
   const transactions =
     enabled && ready && lookups && (!preview || resource.matching)
@@ -462,6 +475,7 @@ export const useReadOnlyTransactions = (
   return {
     caption,
     destination,
+    failure,
     lookups,
     notice,
     ready,
@@ -531,6 +545,7 @@ export const useReadOnlyTable = (
   };
 };
 
+/** A preview's table and the panel of its open transaction, which stays while the rows are read again. */
 export const ReportPreview = ({
   filters,
   lookups,
@@ -539,7 +554,7 @@ export const ReportPreview = ({
 }: {
   readonly filters: TransactionFilters;
   readonly lookups: LedgerLookupsSnapshot;
-  readonly transactions: readonly Transaction[];
+  readonly transactions: readonly Transaction[] | undefined;
   readonly widgetId: string;
 }) => {
   const { panel, table } = useReadOnlyTable(
@@ -550,7 +565,7 @@ export const ReportPreview = ({
   );
   return (
     <>
-      {transactions.length > 0 ? (
+      {transactions?.length ? (
         <TransactionBrowser amountDisplayMode="native" {...table} />
       ) : null}
       {panel}

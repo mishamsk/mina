@@ -8,6 +8,7 @@ export {
 export {
   PageCommandsContext,
   usePageCommands,
+  WidgetCard,
   WidgetFrame,
   WidgetSwitchesContext,
 } from "./widget-frame";

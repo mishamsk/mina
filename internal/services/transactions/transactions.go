@@ -248,8 +248,10 @@ type ListOptions struct {
 	services.ListOptions
 	AnchorDate *values.CivilDate
 	// OffsetSpecified distinguishes an explicit absolute merged-sequence offset from an omitted landing offset.
-	OffsetSpecified    bool
-	FilterText         *string
+	OffsetSpecified bool
+	FilterText      *string
+	// Page is where FilterText reads its $(name) values from, empty for a filter that reads none.
+	Page               PageRead
 	Filter             *ResolvedFilter
 	TransactionClasses []TransactionClass
 	Search             *string
@@ -458,6 +460,26 @@ type RecurringDefinitions interface {
 	WithProjectedTransactions(context.Context, *values.CivilDate, ListOptions, func(context.Context, []Transaction) error) error
 }
 
+// PageRead is one read of a page's names: the page, and session inputs, each written id=value, that replace its value
+// variables for this read only.
+type PageRead struct {
+	ID     string
+	Inputs []string
+}
+
+// PageFilter is a filter a page declares, over transactions or, with Records, over records. Its terms hold what the names
+// they read held when it was parsed.
+type PageFilter struct {
+	Records    bool
+	Expression FilterExpression
+}
+
+// PageFilters works out filters that read the names of a page.
+type PageFilters interface {
+	// ParsePageFilter parses text with what each $(name) in it holds in this read.
+	ParsePageFilter(ctx context.Context, page PageRead, text string) (FilterExpression, error)
+}
+
 // Service owns transaction, journal record, and bulk record use cases.
 type Service struct {
 	repo                 Repository
@@ -470,11 +492,17 @@ type Service struct {
 	clock                Clock
 	currencyUsageChanged func()
 	recurring            RecurringDefinitions
+	pages                PageFilters
 }
 
 // SetRecurringDefinitions connects transaction listing to recurring references and projection.
 func (s *Service) SetRecurringDefinitions(definitions RecurringDefinitions) {
 	s.recurring = definitions
+}
+
+// SetPageFilters connects transaction listing to the names of pages.
+func (s *Service) SetPageFilters(filters PageFilters) {
+	s.pages = filters
 }
 
 // Clock supplies operation timestamps at the service boundary.
@@ -937,14 +965,17 @@ func (s *Service) List(ctx context.Context, opts ListOptions) (ListResult, error
 	if opts.FilterText == nil {
 		return s.listValidatedTransactions(ctx, validatedOpts)
 	}
+	expression, err := s.parseListFilter(ctx, *opts.FilterText, opts.Page)
+	if err != nil {
+		return ListResult{}, err
+	}
 
 	var result ListResult
 	err = s.refs.WithSharedLease(ctx, func(ctx context.Context) error {
-		resolvedFilter, err := s.resolveTransactionFilter(ctx, *opts.FilterText)
-		if err != nil {
+		if err := ResolveFilterEntities(expression, s.activeFilterEntity(ctx)); err != nil {
 			return err
 		}
-		validatedOpts.Filter = resolvedFilter
+		validatedOpts.Filter = &ResolvedFilter{Expression: expression}
 		result, err = s.listValidatedTransactions(ctx, validatedOpts)
 		return err
 	})

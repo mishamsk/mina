@@ -27,6 +27,7 @@ type filterParityFixture struct {
 	names       map[int64]string
 	definitions map[string]int64
 	refs        map[string]int64
+	page        *string // whose names the expressions read
 }
 
 type parityRecord struct {
@@ -116,7 +117,7 @@ func newFilterParityFixture(t *testing.T) filterParityFixture {
 func (f filterParityFixture) matches(t *testing.T, expression string) (stored []string, projected []string) {
 	t.Helper()
 	response, err := f.client.REST().ListTransactionsWithResponse(context.Background(), &httpclient.ListTransactionsParams{
-		Filter: &expression, AnchorDate: apptest.DatePtr(parityProjectedDate), Offset: ptrTo(0), Limit: ptrTo(100),
+		Filter: &expression, PageId: f.page, AnchorDate: apptest.DatePtr(parityProjectedDate), Offset: ptrTo(0), Limit: ptrTo(100),
 	})
 	requireClientResponse(t, expression, err, response.StatusCode(), http.StatusOK, response.Body)
 	if got := int(response.JSON200.TotalCount); got != len(response.JSON200.Transactions) {
