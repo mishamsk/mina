@@ -25,7 +25,7 @@ type ConnectionLoad struct {
 	// FromStart says why the read began at the start of the bank's history; it is empty when it continued from a position.
 	FromStart FromStartReason
 	Added     int
-	// Changed counts known lines that took a bank change, a new id or the way back after the bank had deleted them.
+	// Changed counts known lines that took a bank change or a new id.
 	Changed int
 	Deleted int
 	LeftOut []LeftOutLine

@@ -1566,7 +1566,7 @@ export type ConnectionLoad = {
      */
     added: number;
     /**
-     * Known bank lines that took new facts from the bank, among them a posted line that replaced its pending one and a deleted line that the bank lists again.
+     * Known bank lines that took new facts from the bank, among them a posted line that replaced its pending one.
      */
     changed: number;
     /**
@@ -3729,7 +3729,7 @@ export type ImportDetails = {
     amount: string;
     currency: string;
     /**
-     * When the bank took the line back; null while it lists it.
+     * When the bank took the line back; null for every other line.
      */
     bank_deleted_at: string | null;
 };

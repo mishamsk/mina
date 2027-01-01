@@ -4091,7 +4091,7 @@ type ConnectionLoad struct {
 	Added    int    `json:"added"`
 	BankName string `json:"bank_name"`
 
-	// Changed Known bank lines that took new facts from the bank, among them a posted line that replaced its pending one and a deleted line that the bank lists again.
+	// Changed Known bank lines that took new facts from the bank, among them a posted line that replaced its pending one.
 	Changed int `json:"changed"`
 
 	// ConnectionHandle Mina's stable name for the connection.
@@ -5138,7 +5138,7 @@ type ImportDetails struct {
 	// BankDateAt Exact time behind `bank_date`, when the bank gives one.
 	BankDateAt *time.Time `json:"bank_date_at"`
 
-	// BankDeletedAt When the bank took the line back; null while it lists it.
+	// BankDeletedAt When the bank took the line back; null for every other line.
 	BankDeletedAt *time.Time `json:"bank_deleted_at"`
 	Currency      string     `json:"currency"`
 

@@ -1537,8 +1537,9 @@ func (s *Service) BulkReassignAccount(ctx context.Context, recordIDs []int64, ac
 }
 
 // BulkReplaceAccount replaces one common account across selected active transactions. The only system account it replaces is
-// system:suspense, and only where one bank line can lend its settlement; such a record takes replacementCategoryID, or that
-// settlement. Any other record keeps its own category.
+// system:suspense. A flow account takes over such a record with replacementCategoryID, anywhere. An owned or party account takes it
+// over with the settlement of the transaction's one bank line, and only where there is exactly one. Any other record keeps its own
+// category.
 func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64, sourceAccountID int64, replacementAccountID int64, replacementCategoryID *int64) (BulkAccountReplaceResponse, error) {
 	if err := validatePositiveUniqueIDs("transaction_ids", transactionIDs); err != nil {
 		return BulkAccountReplaceResponse{}, err
