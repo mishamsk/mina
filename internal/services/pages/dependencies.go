@@ -66,6 +66,9 @@ func (s *Service) pageReads(ctx context.Context, page decodedPage, now time.Time
 		if problem == nil {
 			problem = err
 		}
+		if follows := page.Widgets[index].Reads; follows != nil {
+			used[follows.Period] = true
+		}
 		add(reads.Widgets, page.Widgets[index].ID, used)
 	}
 	return reads, problem
@@ -157,7 +160,7 @@ func filterVariables(expression transactions.FilterExpression) map[string]bool {
 	return read
 }
 
-// variableID is the variable a written name reads: the query of query.figure, or the name itself.
+// variableID is the variable a written name reads: the query or period before a dot, or the name itself.
 func variableID(name string) string {
 	id, _, _ := strings.Cut(name, ".")
 	return id

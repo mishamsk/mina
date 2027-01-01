@@ -143,10 +143,13 @@ func filterReferences(from place, expression transactions.FilterExpression, pick
 	return result
 }
 
-// variableReferences lists what the page writes in the value or list variable a filter term reads as ref. What a query
-// returns is known only when it runs.
+// variableReferences lists what the page writes in the value or list variable a filter term reads as ref. A figure is
+// worked out, not written, so it refers to nothing the page saves.
 func variableReferences(ref reference, read *transactions.FilterParameter, variables []variable) []reference {
 	index := slices.IndexFunc(variables, func(declared variable) bool { return declared.id == read.Name })
+	if index < 0 {
+		return nil
+	}
 	var result []reference
 	add := func(element int, id int64, name string) {
 		field := "value"

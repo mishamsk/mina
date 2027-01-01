@@ -2,7 +2,6 @@ package pages
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -35,12 +34,13 @@ type widgetKind struct {
 	binds []string
 	// fixedHint says how the kind fixes a selection when it rejects a fixed scope.
 	fixedHint string
-	// providesPeriod marks a window that reads.period may name.
-	providesPeriod bool
 }
 
 // controlsKind is where a table that names it draws its search and filter row; it holds no state of its own.
 const controlsKind = "controls"
+
+// periodControlKind sets a period variable of its page.
+const periodControlKind = "period_control"
 
 // groupKind is a card that holds the widgets naming it in their group field.
 const groupKind = "group"
@@ -99,11 +99,11 @@ var widgetKinds = map[string]*widgetKind{
 		decode: decodeEmptyConfig, takes: headingFields,
 		binds: []string{entityAccount}, needsScope: true, readOnly: true,
 	},
-	controlsKind:     {decode: decodeEmptyConfig, takes: slices.Concat(headingFields, []string{"area"})},
-	"period_control": {decode: decodePeriodConfig, takes: slices.Concat(headingFields, []string{"area"}), providesPeriod: true},
-	"input":          {decode: decodeInputConfig, takes: headingFields},
-	"divider":        {decode: decodeEmptyConfig},
-	groupKind:        {decode: decodeGroupConfig, takes: headingFields},
+	controlsKind:      {decode: decodeEmptyConfig, takes: slices.Concat(headingFields, []string{"area"})},
+	periodControlKind: {decode: decodePeriodControlConfig, takes: slices.Concat(headingFields, []string{"area"})},
+	"input":           {decode: decodeInputConfig, takes: headingFields},
+	"divider":         {decode: decodeEmptyConfig},
+	groupKind:         {decode: decodeGroupConfig, takes: headingFields},
 	"flow_report": {
 		decode: decodeFlowReportConfig, takes: slices.Concat(headingFields, []string{"reads"}),
 		inherits:  []string{entityCategory, entityTag},
@@ -171,16 +171,6 @@ func decodeMarkdownConfig(config object, at surroundings) (widgetConfig, error) 
 	return decoded, err
 }
 
-var periodFields = []string{"grain", "period_count", "anchor_date"}
-
-// A control stores just the window of a report request, including its save-only anchor check.
-func decodePeriodConfig(config object, at surroundings) (widgetConfig, error) {
-	if err := config.only(periodFields...); err != nil {
-		return nil, err
-	}
-	return decodeFlowReportConfig(config, at)
-}
-
 // flowReportConfig is a stored flow report request for the household, narrowed by a filter variable when it names one,
 // or, when inherited, for the page scope's entity.
 type flowReportConfig struct {
@@ -212,26 +202,8 @@ func decodeFlowReportConfig(config object, at surroundings) (widgetConfig, error
 	if breakdown != nil {
 		input.BreakdownDimension = new(dataaggregates.BreakdownDimension(*breakdown))
 	}
-	grain, err := config.text("grain", false)
-	if err != nil {
+	if err := decodeWindow(config, &input); err != nil {
 		return nil, err
-	}
-	if grain != nil {
-		input.Grain = new(dataaggregates.Grain(*grain))
-	}
-	if input.PeriodCount, err = config.integer("period_count", false); err != nil {
-		return nil, err
-	}
-	anchor, err := config.text("anchor_date", false)
-	if err != nil {
-		return nil, err
-	}
-	if anchor != nil {
-		date, err := values.ParseCivilDate(*anchor)
-		if err != nil {
-			return nil, invalid(config.field("anchor_date"), "must be a date in YYYY-MM-DD form")
-		}
-		input.AnchorDate = &date
 	}
 	if input.NamedSeriesCount, err = config.integer("named_series_count", false); err != nil {
 		return nil, err
@@ -261,12 +233,8 @@ func decodeFlowReportConfig(config object, at surroundings) (widgetConfig, error
 		reportScope = dataaggregates.Scope{EntityKind: dataaggregates.EntityKind(at.scope.EntityKind), ScopeKind: dataaggregates.ScopeKind(at.scope.ScopeKind)}
 	}
 	resolved, err := dataaggregates.CheckConfiguration(reportScope, input)
-	var fieldErr *dataaggregates.FieldError
-	if errors.As(err, &fieldErr) {
-		return nil, invalid(config.field(fieldErr.Field), fieldErr.Err.Message)
-	}
 	if err != nil {
-		return nil, err
+		return nil, atField(config, err)
 	}
 	decoded.anchor = input.AnchorDate
 	kind := referenceCategory
@@ -376,14 +344,6 @@ func (c *flowReportConfig) decodeSelection(config object, names SQLNames, input 
 
 func (c flowReportConfig) references() []reference {
 	return c.refs
-}
-
-// checkSavedAnchor rejects a future anchor when the configuration is saved.
-func (c flowReportConfig) checkSavedAnchor(today values.CivilDate) error {
-	if c.anchor == nil {
-		return nil
-	}
-	return dataaggregates.CheckAnchorDate(*c.anchor, today)
 }
 
 // transactionFilterConfig is a list whose filter is an expression, or the ID of a filter variable.

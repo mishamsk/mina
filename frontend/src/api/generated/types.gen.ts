@@ -1598,11 +1598,11 @@ export type PageDefinition = {
 };
 
 /**
- * Named values, lists, filters and queries the page's SQL reads, in any order. A variable may read the others but not itself, directly or through them. The built-in `$today`, the server's date, needs no variable.
+ * Named values, lists, periods, filters and queries the page's SQL reads, in any order. A variable may read the others but not itself, directly or through them. The built-in `$today`, the server's date, needs no variable.
  */
 export type PageVariables = Array<PageVariable>;
 
-export type PageVariable = PageValueVariable | PageListVariable | PageFilterVariable | PageQueryVariable;
+export type PageVariable = PageValueVariable | PageListVariable | PagePeriodVariable | PageFilterVariable | PageQueryVariable;
 
 /**
  * Unique among the page's variables. Not `today`, `records` or `cpi`.
@@ -1640,6 +1640,24 @@ export type PageListVariable = {
 };
 
 /**
+ * One window of calendar months or years, the last 12 months when it sets nothing. It holds three figures: `first_day` and `last_day`, the dates of its first and last day, and `grain`, `month` or `year`. SQL reads them from the one-row table named by its ID and a filter as `$(id.first_day)`. Example: `{"id":"review","kind":"period","label":"Review window","grain":"month","period_count":12}`.
+ */
+export type PagePeriodVariable = {
+    id: PageVariableId;
+    kind: 'period';
+    label: PageVariableLabel;
+    grain?: HouseholdFlowGrain;
+    /**
+     * Month accepts 2–24 (default 12); year accepts 3 or more (default 6).
+     */
+    period_count?: number;
+    /**
+     * Date whose month or year is the window's last period; cannot be in the future when saved. Without it the window ends in the month or year of `today`.
+     */
+    anchor_date?: string;
+};
+
+/**
  * One SELECT whose result other SQL and filters read. Give either columns or list. With columns it returns at most one row with exactly those columns: SQL reads them from the one-row table named by the ID and a filter as `$(id.column)`. With list it returns one column, read like a list variable without its NULLs. Each query may run for two seconds. When it fails, everything that reads it fails. Example: `{"id":"dates","kind":"query","label":"Report dates","columns":{"as_of":"date","year_start":"date"},"sql":"SELECT $today AS as_of, date_trunc('year', $today) AS year_start"}`.
  */
 export type PageQueryVariable = {
@@ -1667,7 +1685,7 @@ export type PageFilterVariable = {
     kind: 'filter';
     label: PageVariableLabel;
     /**
-     * The transaction filter language. `$(name)` reads a value or list of the page, `$(query.column)` a query's figure and `$(today)` the server's date, as a term's whole value: after `:` on account, category, tag, recurring_definition and member a text or text list, on transaction and record an integer or integer list; on memo a text; in a comparison on initiated, pending and posted a date, and on amount and amount_usd a decimal or an integer. A named text on account, category, tag and recurring_definition is a path that also matches everything under it; on member it is one exact name, which must exist. An empty list or a missing figure matches nothing and its negation everything. A filter names no other filter.
+     * The transaction filter language. `$(name)` reads a value or list of the page, `$(query.column)` a query's or a period's figure and `$(today)` the server's date, as a term's whole value: after `:` on account, category, tag, recurring_definition and member a text or text list, on transaction and record an integer or integer list; on memo a text; in a comparison on initiated, pending and posted a date, and on amount and amount_usd a decimal or an integer. A named text on account, category, tag and recurring_definition is a path that also matches everything under it; on member it is one exact name, which must exist. An empty list or a missing figure matches nothing and its negation everything. A filter names no other filter.
      */
     expression: string;
     /**
@@ -1834,7 +1852,7 @@ export type PageLinkActionTarget = {
 export type PageWidgetWidth = 'full' | 'narrow' | 'wide';
 
 /**
- * Month or Year and a sliding window in the page or, with `area` set to `header`, the header band. At least one flow report or browse table must name it in `reads.period`. Multiple period controls each need a distinct title. The window stays in memory across page and entity changes and resets on reload.
+ * Month or Year and a sliding window that sets one `period` variable of the page for the session, in the page or, with `area` set to `header`, the header band. Multiple period controls each need a distinct title. The window stays in memory across page and entity changes and resets on reload.
  */
 export type PeriodControlPageWidget = {
     id: PageWidgetId;
@@ -1847,25 +1865,20 @@ export type PeriodControlPageWidget = {
 };
 
 /**
- * Starting report window. Defaults to 12 months through the current month.
+ * Example: `{"variable":"review"}`.
  */
 export type PeriodControlWidgetConfig = {
-    grain?: HouseholdFlowGrain;
     /**
-     * Month accepts 2–24 (default 12); year accepts 3 or more (default 6).
+     * The ID of the `period` variable it sets.
      */
-    period_count?: number;
-    /**
-     * Date whose month or year is the final visible period; cannot be in the future when saved.
-     */
-    anchor_date?: string;
+    variable: string;
 };
 
 /**
- * The period control on this page that supplies the window. Flow reports omit grain, period_count and anchor_date from config. Browse tables narrow transactions by initiated date through the window's last day, including dates after today, alongside their scope and filters.
+ * The `period` variable of this page that supplies the window. Flow reports omit grain, period_count and anchor_date from config. Browse tables narrow transactions by initiated date through the window's last day, including dates after today, alongside their scope and filters.
  */
 export type PageWidgetReads = {
-    period: PageWidgetId;
+    period: PageVariableId;
 };
 
 /**
@@ -2054,7 +2067,7 @@ export type InputWidgetConfig = {
 export type PageMeasure = 'net_spend' | 'net_income' | 'net_flow' | 'count' | 'amount';
 
 /**
- * Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
+ * Plain text that quotes page figures. `{{name}}` reads a `value` variable, `{{query.figure}}` one figure of a query with columns or of a period and `{{today}}` the server's date, each with an optional format after a bar, as in `{{totals.spent | usd_compact}}`. Every `{{` starts a figure. Without a format a date reads as `date`, an integer as plain digits and a decimal as a SQL table shows it.
  */
 export type LiveText = string;
 
@@ -2232,7 +2245,7 @@ export type SqlWidgetFormats = {
 export type FigureFormat = 'usd' | 'usd_compact' | 'usd_compact_signed' | 'pct' | 'pct_signed' | 'number' | 'date' | 'month' | 'month_name';
 
 /**
- * Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
+ * Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A period variable is a one-row table named by its ID, with first_day, last_day and grain. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable, a period variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).
  */
 export type SqlWidgetQuery = string;
 
@@ -2251,7 +2264,7 @@ export type SqlWidgetPreview = {
     chart?: SqlWidgetChart;
     variables?: PageVariables;
     /**
-     * Session inputs, each `<id>=<value>`, that replace `value` variables for this read.
+     * Session inputs, each `<id>=<value>`, that replace `value` or `period` variables for this read.
      */
     inputs?: Array<string>;
 };
@@ -3593,7 +3606,7 @@ export type PageId = string;
 export type WidgetId = PageWidgetId;
 
 /**
- * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+ * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` or `period` variable with that ID for this read only; repeat it for more variables. A period is written `<grain>:<period_count>` or `<grain>:<period_count>:<anchor_date>`, such as `review=month:6:2026-05-31`.
  */
 export type PageInput = Array<string>;
 
@@ -4396,7 +4409,7 @@ export type GetSqlWidgetDataData = {
     };
     query?: {
         /**
-         * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+         * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` or `period` variable with that ID for this read only; repeat it for more variables. A period is written `<grain>:<period_count>` or `<grain>:<period_count>:<anchor_date>`, such as `review=month:6:2026-05-31`.
          */
         input?: Array<string>;
     };
@@ -4448,7 +4461,7 @@ export type GetWidgetFiguresData = {
     };
     query?: {
         /**
-         * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+         * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` or `period` variable with that ID for this read only; repeat it for more variables. A period is written `<grain>:<period_count>` or `<grain>:<period_count>:<anchor_date>`, such as `review=month:6:2026-05-31`.
          */
         input?: Array<string>;
     };
@@ -4745,7 +4758,7 @@ export type GetHouseholdFlowReportData = {
          */
         filter?: string;
         /**
-         * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+         * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` or `period` variable with that ID for this read only; repeat it for more variables. A period is written `<grain>:<period_count>` or `<grain>:<period_count>:<anchor_date>`, such as `review=month:6:2026-05-31`.
          */
         input?: Array<string>;
         economic_intent?: CategoryEconomicIntent;
@@ -8575,11 +8588,11 @@ export type ListTransactionsData = {
          */
         filter?: string;
         /**
-         * The page whose names `filter` may read, each written `$(name)` as the whole value of a term: a `value` or `list` variable, one figure of a `query` variable, or `today`. Without it a filter reads no names.
+         * The page whose names `filter` may read, each written `$(name)` as the whole value of a term: a `value` or `list` variable, one figure of a `query` variable or of a period, or `today`. Without it a filter reads no names.
          */
         page_id?: string;
         /**
-         * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.
+         * One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` or `period` variable with that ID for this read only; repeat it for more variables. A period is written `<grain>:<period_count>` or `<grain>:<period_count>:<anchor_date>`, such as `review=month:6:2026-05-31`.
          */
         input?: Array<string>;
         /**

@@ -2004,7 +2004,7 @@ func Operations() []Operation {
 					{
 						Name:        "input",
 						Type:        "array",
-						Description: "One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.",
+						Description: "One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` or `period` variable with that ID for this read only; repeat it for more variables. A period is written `<grain>:<period_count>` or `<grain>:<period_count>:<anchor_date>`, such as `review=month:6:2026-05-31`.",
 						Required:    false,
 						Array:       true,
 						ItemType:    "string",
@@ -2327,7 +2327,7 @@ func Operations() []Operation {
 					{
 						Name:        "input",
 						Type:        "array",
-						Description: "One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.",
+						Description: "One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` or `period` variable with that ID for this read only; repeat it for more variables. A period is written `<grain>:<period_count>` or `<grain>:<period_count>:<anchor_date>`, such as `review=month:6:2026-05-31`.",
 						Required:    false,
 						Array:       true,
 						ItemType:    "string",
@@ -2634,7 +2634,7 @@ func Operations() []Operation {
 					{
 						Name:        "input",
 						Type:        "array",
-						Description: "One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.",
+						Description: "One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` or `period` variable with that ID for this read only; repeat it for more variables. A period is written `<grain>:<period_count>` or `<grain>:<period_count>:<anchor_date>`, such as `review=month:6:2026-05-31`.",
 						Required:    false,
 						Array:       true,
 						ItemType:    "string",
@@ -3406,13 +3406,13 @@ func Operations() []Operation {
 					{
 						Name:        "page_id",
 						Type:        "string",
-						Description: "The page whose names `filter` may read, each written `$(name)` as the whole value of a term: a `value` or `list` variable, one figure of a `query` variable, or `today`. Without it a filter reads no names.",
+						Description: "The page whose names `filter` may read, each written `$(name)` as the whole value of a term: a `value` or `list` variable, one figure of a `query` variable or of a period, or `today`. Without it a filter reads no names.",
 						Required:    false,
 					},
 					{
 						Name:        "input",
 						Type:        "array",
-						Description: "One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` variable with that ID for this read only; repeat it for more variables.",
+						Description: "One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` or `period` variable with that ID for this read only; repeat it for more variables. A period is written `<grain>:<period_count>` or `<grain>:<period_count>:<anchor_date>`, such as `review=month:6:2026-05-31`.",
 						Required:    false,
 						Array:       true,
 						ItemType:    "string",
@@ -3460,7 +3460,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/pages/sql/preview",
 			Summary:     "Preview a read-only SQL widget before saving.",
-			Description: "Inspect the schema with mina db schema. It leaves out records and cpi, which only page SQL has.\nPreview the widget with mina client pages preview-sql --json @config.json. Its variables take the page's variables array and its inputs replace values for this read.\nRun mina client pages get <page_id> and edit the returned definition object.\nSave that complete object as page.json and replace the page with mina client pages put <page_id> --json @page.json.",
+			Description: "Inspect the schema with mina db schema. It leaves out records and cpi, which only page SQL has.\nPreview the widget with mina client pages preview-sql --json @config.json. Its variables take the page's variables array and its inputs replace values and periods for this read, such as [\"as_of=2026-06-30\"] or [\"review=month:6:2026-05-31\"].\nRun mina client pages get <page_id> and edit the returned definition object.\nSave that complete object as page.json and replace the page with mina client pages put <page_id> --json @page.json.",
 			CLI:         CLIOperation{Area: "pages", Name: "preview-sql"},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -3490,7 +3490,7 @@ func Operations() []Operation {
 						{
 							Name:        "inputs",
 							Type:        "array",
-							Description: "Session inputs, each `<id>=<value>`, that replace `value` variables for this read.",
+							Description: "Session inputs, each `<id>=<value>`, that replace `value` or `period` variables for this read.",
 							Required:    false,
 							Array:       true,
 							ItemType:    "string",
@@ -3498,13 +3498,13 @@ func Operations() []Operation {
 						{
 							Name:        "query",
 							Type:        "string",
-							Description: "Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).",
+							Description: "Nonblank SQL without NUL. One read-only DuckDB SELECT over the whole accounting schema, each table written like account or mina.account. Includes hidden and historical rows. Renames can silently change matches and schema changes may break reports. Saved SQL is visible to page readers and in write audits. Two more tables save joins. records has one row per record of an active transaction: record_id, transaction_id, date, role, account_id, account, category_id, category, member_id, member, tag_ids, tags, memo, currency, amount, amount_usd, net_spend, net_income. net_spend and net_income are what the record adds to spending and income, by the rule flow reports use; a flow report also has its own dates, scope and attribution. Both are NULL on records that do not count or have no stored USD amount, so sum them as coalesce(sum(net_spend), 0). records includes purchases dated after today; add date <= $today to leave them out. cpi has month, index_value and kind for the household's chosen price index. Reads the page's values and lists as `$id`, each with its declared type, and the server's date as `$today`. A query variable with columns is a one-row table named by its ID, and one with list reads as `$id`. A period variable is a one-row table named by its ID, with first_day, last_day and grain. A filter variable is a table named by its ID: transaction_id, or record_id and transaction_id over records, in every lifecycle its expression admits. Join it to records for active rows. A bare name in FROM is first a WITH name in scope, then a filter variable, a period variable or a query variable with columns, then an accounting table, which mina.account always reads. Takes any DuckDB function except those that read or list files, run SQL given as text, change the database's state or show its settings and secrets. FROM takes no file, web address or other database. Decimal results are rounded to eight places. A result that cannot be shown, as a division by zero or a number beyond DECIMAL(18,8), or int64 when whole, is null. A type without its own display, such as a list, comes as text. DuckDB fails a product of two stored amounts or rates once it reaches 100, so widen one with CAST(x AS DECIMAL(38,8)).",
 							Required:    true,
 						},
 						{
 							Name:        "variables",
 							Type:        "array",
-							Description: "Named values, lists, filters and queries the page's SQL reads, in any order. A variable may read the others but not itself, directly or through them. The built-in `$today`, the server's date, needs no variable.",
+							Description: "Named values, lists, periods, filters and queries the page's SQL reads, in any order. A variable may read the others but not itself, directly or through them. The built-in `$today`, the server's date, needs no variable.",
 							Required:    false,
 							Array:       true,
 							ItemType:    "",
@@ -3570,7 +3570,7 @@ func Operations() []Operation {
 						{
 							Name:        "variables",
 							Type:        "array",
-							Description: "Named values, lists, filters and queries the page's SQL reads, in any order. A variable may read the others but not itself, directly or through them. The built-in `$today`, the server's date, needs no variable.",
+							Description: "Named values, lists, periods, filters and queries the page's SQL reads, in any order. A variable may read the others but not itself, directly or through them. The built-in `$today`, the server's date, needs no variable.",
 							Required:    false,
 							Array:       true,
 							ItemType:    "",

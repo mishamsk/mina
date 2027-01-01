@@ -12,7 +12,7 @@
 - Selected and detail reads hold the shared reference lease from active leaf expansion through the dataset and any preview. Only the general selection echoes authored terms with current names. The repository receives eligible Category IDs separately from transaction-wide Tag matches and vetoes.
 - A page filter is a selector the injected `PageFilterReader` works out, entity IDs included, before the reference lease is taken, because it may run the page's queries. The repository receives it parsed and resolved and compiles it as any transaction filter. The selection echoes its variable's ID.
 - Entity transaction previews delegate to the transaction service's classified list behavior through a leaf's stable entity ID or a group's descendant-scoped FQN and remain outside chart filtering and user-expression limits.
-- `CheckConfiguration` and `CheckAnchorDate` apply the same grain-specific period limits and other configuration rules to saved page widgets without running a report; their errors carry the request field name.
+- `CheckConfiguration` and `CheckAnchorDate` apply the same grain-specific period limits and other configuration rules to saved page widgets without running a report; their errors carry the request field name. `WindowDays` gives the days a report of that window covers, so a page period and a chart cannot drift.
 
 ## Boundaries
 

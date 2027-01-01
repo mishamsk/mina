@@ -88,7 +88,7 @@ These rules hold over transactions.
 
 ## Named values
 
-- `$(name)` reads one of a page's values or lists, `$(query.figure)` one figure of its queries, and `$(today)` the page's date. A page's filter variables, a widget's own `filter` and a list request that names a page may read names. Everywhere else a name is an invalid request. A filter names no other filter.
+- `$(name)` reads one of a page's values or lists, `$(query.figure)` one figure of its queries or periods, and `$(today)` the page's date. A page's filter variables, a widget's own `filter` and a list request that names a page may read names. Everywhere else a name is an invalid request. A filter names no other filter.
 - A name is the whole value, unquoted: no interval, currency suffix, offset or other text around it. `category:"$(housing)"` is a category with that name.
 
 | Position | Takes |

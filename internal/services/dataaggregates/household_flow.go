@@ -438,51 +438,28 @@ func (s *Service) query(ctx context.Context, index InflationIndexReader, resolve
 		return Query{}, nil, err
 	}
 	today := values.LocalCivilDateFromTime(s.clock.Now())
-	currentMonthTime := time.Date(today.Time().Year(), today.Time().Month(), 1, 0, 0, 0, 0, time.UTC)
-	currentPeriodTime := currentMonthTime
-	if configuration.Grain == GrainYear {
-		currentPeriodTime = time.Date(today.Time().Year(), time.January, 1, 0, 0, 0, 0, time.UTC)
-	}
-	visibleEndTime := currentPeriodTime
+	end := today
 	if input.AnchorDate != nil {
 		if err := CheckAnchorDate(*input.AnchorDate, today); err != nil {
 			return Query{}, nil, err
 		}
-		visibleEndTime = time.Date(input.AnchorDate.Time().Year(), input.AnchorDate.Time().Month(), 1, 0, 0, 0, 0, time.UTC)
-		if configuration.Grain == GrainYear {
-			visibleEndTime = time.Date(input.AnchorDate.Time().Year(), time.January, 1, 0, 0, 0, 0, time.UTC)
-		}
+		end = *input.AnchorDate
 	}
-	configuration.AnchorPeriod = periodLabel(configuration.Grain, visibleEndTime)
-	visibleEndExclusiveTime := visibleEndTime.AddDate(0, 1, 0)
-	if configuration.Grain == GrainYear {
-		visibleEndExclusiveTime = visibleEndTime.AddDate(1, 0, 0)
+	grain := configuration.Grain
+	currentMonth, visibleEnd := periodStart(GrainMonth, today), periodStart(grain, end)
+	visibleStart, lastDay := WindowDays(grain, configuration.PeriodCount, end)
+	configuration.AnchorPeriod = periodLabel(grain, visibleEnd)
+	analysisStart := addPeriods(grain, visibleStart.Time(), -3)
+	if topLineStart := currentMonth.AddDate(0, -14, 0); topLineStart.Before(analysisStart) {
+		analysisStart = topLineStart
 	}
 	query := Query{
 		Filter: resolved.filter, Configuration: configuration, Today: today,
-		CurrentMonth: values.CivilDateFromTime(currentMonthTime), CurrentPeriod: values.CivilDateFromTime(currentPeriodTime),
-		VisibleEnd: values.CivilDateFromTime(visibleEndTime), VisibleEndExclusive: values.CivilDateFromTime(visibleEndExclusiveTime),
+		CurrentMonth: values.CivilDateFromTime(currentMonth), CurrentPeriod: values.CivilDateFromTime(periodStart(grain, today)),
+		VisibleStart: visibleStart, VisibleEnd: values.CivilDateFromTime(visibleEnd),
+		VisibleEndExclusive: values.CivilDateFromTime(lastDay.Time().AddDate(0, 0, 1)),
+		AnalysisStart:       values.CivilDateFromTime(analysisStart),
 	}
-	visibleStartTime := visibleEndTime
-	if configuration.Grain == GrainMonth {
-		visibleStartTime = visibleStartTime.AddDate(0, -(configuration.PeriodCount - 1), 0)
-	} else {
-		visibleStartTime = visibleStartTime.AddDate(-(configuration.PeriodCount - 1), 0, 0)
-	}
-	analysisStartTime := visibleStartTime
-	if configuration.Grain == GrainMonth {
-		analysisStartTime = analysisStartTime.AddDate(0, -3, 0)
-	} else {
-		analysisStartTime = analysisStartTime.AddDate(-3, 0, 0)
-	}
-	topLineStart := currentMonthTime.AddDate(0, -14, 0)
-	if topLineStart.Before(analysisStartTime) {
-		analysisStartTime = topLineStart
-	}
-	visibleStart := values.CivilDateFromTime(visibleStartTime)
-	analysisStart := values.CivilDateFromTime(analysisStartTime)
-	query.VisibleStart = visibleStart
-	query.AnalysisStart = analysisStart
 	if configuration.InflationAdjustment != InflationAdjustmentCPI {
 		return query, nil, nil
 	}
@@ -491,6 +468,27 @@ func (s *Service) query(ctx context.Context, index InflationIndexReader, resolve
 		return Query{}, nil, err
 	}
 	return query, disclosure, nil
+}
+
+// WindowDays returns the first and last day of a window of count calendar periods, the last of which holds end.
+func WindowDays(grain Grain, count int, end values.CivilDate) (first, last values.CivilDate) {
+	start := periodStart(grain, end)
+	return values.CivilDateFromTime(addPeriods(grain, start, 1-count)), values.CivilDateFromTime(addPeriods(grain, start, 1).AddDate(0, 0, -1))
+}
+
+func periodStart(grain Grain, day values.CivilDate) time.Time {
+	year, month, _ := day.Time().Date()
+	if grain == GrainYear {
+		month = time.January
+	}
+	return time.Date(year, month, 1, 0, 0, 0, 0, time.UTC)
+}
+
+func addPeriods(grain Grain, start time.Time, count int) time.Time {
+	if grain == GrainYear {
+		return start.AddDate(count, 0, 0)
+	}
+	return start.AddDate(0, count, 0)
 }
 
 func resolveInflation(ctx context.Context, reader InflationIndexReader, query *Query, basePeriod *values.CivilDate) (*InflationDisclosure, error) {

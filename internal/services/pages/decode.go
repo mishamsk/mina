@@ -146,7 +146,7 @@ func decode(data []byte, now time.Time) (decodedPage, error) {
 	if err := checkControls(page.Definition); err != nil {
 		return decodedPage{}, err
 	}
-	if err := checkPeriods(page); err != nil {
+	if err := checkPeriods(page.Definition, at.names); err != nil {
 		return decodedPage{}, err
 	}
 	if err := checkGroups(page.Definition); err != nil {
@@ -311,39 +311,27 @@ func checkControls(page Definition) error {
 	return nil
 }
 
-// checkPeriods allows any number of followers, including ones placed before the control.
-func checkPeriods(page decodedPage) error {
-	controls := map[string]bool{}
-	for i, kind := range page.kinds {
-		if kind.row.providesPeriod {
-			controls[page.Widgets[i].ID] = false
+// checkPeriods checks that every reads.period names a period variable and that a reader can tell period controls apart.
+func checkPeriods(page Definition, names SQLNames) error {
+	var controls []int
+	for index, widget := range page.Widgets {
+		if widget.Reads != nil && !names[widget.Reads.Period].Period {
+			return invalid(fmt.Sprintf("widgets[%d].reads.period", index), "must name a period variable of the page")
+		}
+		if widget.Kind == periodControlKind {
+			controls = append(controls, index)
 		}
 	}
-	for i, widget := range page.Widgets {
-		if widget.Reads == nil {
-			continue
-		}
-		if _, ok := controls[widget.Reads.Period]; !ok {
-			return invalid(fmt.Sprintf("widgets[%d].reads.period", i), "must name a period control on the page")
-		}
-		controls[widget.Reads.Period] = true
+	if len(controls) < 2 {
+		return nil
 	}
 	titles := map[string]bool{}
-	for i, widget := range page.Widgets {
-		followed, ok := controls[widget.ID]
-		if !ok {
-			continue
+	for _, index := range controls {
+		title := page.Widgets[index].Title
+		if title == nil || titles[*title] {
+			return invalid(fmt.Sprintf("widgets[%d].title", index), "each period control needs a distinct title")
 		}
-		field := fmt.Sprintf("widgets[%d]", i)
-		if !followed {
-			return invalid(field, "is a period control no widget follows")
-		}
-		if len(controls) > 1 {
-			if widget.Title == nil || titles[*widget.Title] {
-				return invalid(field+".title", "each period control needs a distinct title")
-			}
-			titles[*widget.Title] = true
-		}
+		titles[*title] = true
 	}
 	return nil
 }

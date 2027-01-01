@@ -4,8 +4,9 @@ import { useShallow } from "zustand/react/shallow";
 import {
   apiErrorMessage,
   fetchAccountingHistoryRange,
+  type PagePeriodVariable,
+  type PageRecord,
   type PageWidgetReads,
-  type PeriodControlPageWidget,
 } from "@/api";
 import { transactionEntrySavedEvent } from "@/features/ledger";
 import type { PageRead } from "@/models/page-definition";
@@ -13,17 +14,21 @@ import {
   getPagesSnapshot,
   getWidgetsSnapshot,
   pageReadKey,
+  setPageInput,
   setWidgetResource,
   setWidgetResourceError,
   setWidgetResourceLoading,
   usePageRecordView,
   useWidgetResourceView,
   useWidgetsStore,
-  widgetStateKey,
 } from "@/store";
 import { localYearMonth } from "@/utils/date";
 
-import { anchorDateFromPeriod, defaultCount } from "./window-control";
+import {
+  anchorDateFromPeriod,
+  defaultCount,
+  type PeriodWindow,
+} from "./window-control";
 
 export const WidgetReadsContext = createContext<PageWidgetReads | undefined>(
   undefined,
@@ -46,7 +51,7 @@ const requestHistoryRange = async () => {
     );
 };
 
-// Multiple controls can mount or receive the same save together. Share that refresh,
+// Controls, reports and tables can mount or receive the same save together. Share that refresh,
 // but supersede any read already sent to the server.
 let refreshQueued = false;
 const refreshHistoryRange = () => {
@@ -72,39 +77,102 @@ export const useHistoryRange = (enabled = true) => {
   return { ...view, retry: requestHistoryRange };
 };
 
-// The control can render after a follower. Its saved entry alone gives the initial window.
-export const periodWindow = (
-  pageRead: PageRead,
-  id: string,
-  state = getWidgetsSnapshot(),
-  record = getPagesSnapshot().records[pageReadKey(pageRead)]?.record,
-) => {
-  const key = widgetStateKey(pageRead, id);
-  const control = record?.definition.widgets.find(
-    (widget) => widget.id === id,
-  ) as PeriodControlPageWidget | undefined;
-  const config = state.periods[key] ?? control?.config;
-  if (!config) return undefined;
-  const end =
-    config.anchor_date ?? state.resources.historyRange[""]?.snapshot?.end_date;
-  if (!end) return undefined;
-  const grain = config.grain ?? "month";
+const periodVariable = (
+  record: PageRecord | undefined,
+  id: string | undefined,
+) =>
+  record?.definition.variables?.find(
+    (variable): variable is PagePeriodVariable =>
+      variable.id === id && variable.kind === "period",
+  );
+
+const ownSelection = (variable: PagePeriodVariable): PeriodWindow => {
+  const grain = variable.grain ?? "month";
   return {
     grain,
-    period_count: config.period_count ?? defaultCount(grain),
+    periodCount: variable.period_count ?? defaultCount(grain),
+    anchorDate: variable.anchor_date,
+  };
+};
+
+/** A session input writes a window as `<grain>:<period_count>` with `:<anchor_date>` after it when its end is pinned. */
+const selectionText = ({ grain, periodCount, anchorDate }: PeriodWindow) =>
+  [grain, periodCount, ...(anchorDate ? [anchorDate] : [])].join(":");
+
+const sessionSelection = (text: string): PeriodWindow => {
+  const [grain, count, anchorDate] = text.split(":");
+  return {
+    grain: grain === "year" ? "year" : "month",
+    periodCount: Number(count),
+    anchorDate,
+  };
+};
+
+/** The window a period holds: what the session set, else what its variable says. */
+const periodSelection = (
+  pageRead: PageRead,
+  variable: PagePeriodVariable | undefined,
+  state: ReturnType<typeof getWidgetsSnapshot>,
+) => {
+  if (!variable) return undefined;
+  const session = state.inputs[pageReadKey(pageRead)]?.[variable.id];
+  return session === undefined
+    ? ownSelection(variable)
+    : sessionSelection(session);
+};
+
+/** A period's label and window for a control. Setting the variable's own window again ends the session's. */
+export const usePeriodInput = (pageRead: PageRead, id: string) => {
+  const variable = periodVariable(usePageRecordView(pageRead).record, id);
+  const selection = useWidgetsStore(
+    useShallow((state) => periodSelection(pageRead, variable, state)),
+  );
+  if (!variable || !selection) return undefined;
+  return {
+    label: variable.label,
+    selection,
+    set: (next: PeriodWindow) => {
+      const text = selectionText(next);
+      const own = selectionText(ownSelection(variable));
+      setPageInput(pageRead, id, text === own ? undefined : text);
+    },
+  };
+};
+
+/** A selection with its end worked out, undefined until the server's date is known to one without an end. */
+const resolveWindow = (
+  selection: PeriodWindow | undefined,
+  today: string | undefined,
+) => {
+  const end = selection?.anchorDate ?? today;
+  if (!selection || !end) return undefined;
+  const { grain, periodCount } = selection;
+  return {
+    grain,
+    period_count: periodCount,
     anchor_date: anchorDateFromPeriod(end.slice(0, grain === "year" ? 4 : 7)),
   };
 };
 
+/** The window of a period, read outside React. */
+export const periodWindow = (pageRead: PageRead, id: string) => {
+  const state = getWidgetsSnapshot();
+  const { record } = getPagesSnapshot().records[pageReadKey(pageRead)] ?? {};
+  return resolveWindow(
+    periodSelection(pageRead, periodVariable(record, id), state),
+    state.resources.historyRange[""]?.snapshot?.end_date,
+  );
+};
+
+/** The window `reads.period` gives a report or table. One without an end date needs the history read, so this starts it. */
 export const usePeriodWindow = (pageRead: PageRead) => {
   const period = useContext(WidgetReadsContext)?.period;
-  const { record } = usePageRecordView(pageRead);
-  const window = useWidgetsStore(
-    useShallow((state) =>
-      period ? periodWindow(pageRead, period, state, record) : undefined,
-    ),
+  const variable = periodVariable(usePageRecordView(pageRead).record, period);
+  const selection = useWidgetsStore(
+    useShallow((state) => periodSelection(pageRead, variable, state)),
   );
-  const history = useHistoryRange(false);
+  const history = useHistoryRange(!!selection && !selection.anchorDate);
+  const window = resolveWindow(selection, history.snapshot?.end_date);
   return {
     period,
     window,

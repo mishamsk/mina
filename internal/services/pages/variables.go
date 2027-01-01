@@ -25,6 +25,7 @@ const (
 const (
 	variableValue  = "value"
 	variableList   = "list"
+	variablePeriod = "period"
 	variableQuery  = "query"
 	variableFilter = "filter"
 
@@ -101,17 +102,19 @@ func (t ValueType) decode(field string, value any) (any, error) {
 }
 
 // SQLName is what one name means in page SQL. A value or a list is read as $name: Value holds a values.CivilDate, int64,
-// values.Decimal or string by Type, or an []int64 or []string for a list. A Filter, or the Row of figures a query
-// returned, sorted by name, is read as the table name instead. What a query returns is filled in as a read reaches it.
+// values.Decimal or string by Type, or an []int64 or []string for a list. A Filter, or the Row of figures that a query
+// returned or a Period holds, sorted by name, is read as the table name instead. What a query returns is filled in as a
+// read reaches it.
 type SQLName struct {
 	List   bool
 	Type   ValueType
 	Value  any
 	Filter *transactions.PageFilter
 	Row    []SQLFigure
+	Period bool
 }
 
-// SQLFigure is one column of a query's one row. Value is nil when the figure is missing: NULL, or no row at all.
+// SQLFigure is one column of a one-row table. Value is nil when the figure is missing: NULL, or no row at all.
 type SQLFigure struct {
 	Name  string
 	Type  ValueType
@@ -141,13 +144,15 @@ type VariableError struct {
 func (e VariableError) Error() string { return e.Message }
 
 // variable is one decoded page variable. label is its name for people. text is a filter's expression, parsed once every name is known and again by a
-// read that reaches it, or a query's SQL, checked and run through the repository.
+// read that reaches it, or a query's SQL, checked and run through the repository. window is a period's, whose name
+// sqlNames fills in from the day.
 type variable struct {
-	id    string
-	kind  string
-	label string
-	name  SQLName
-	text  string
+	id     string
+	kind   string
+	label  string
+	name   SQLName
+	text   string
+	window window
 }
 
 // textField is the field that holds a filter's or a query's text.
@@ -163,6 +168,9 @@ func sqlNames(variables []variable, today values.CivilDate) SQLNames {
 	names := SQLNames{TodayName: {Type: ValueDate, Value: today}}
 	for _, declared := range variables {
 		names[declared.id] = declared.name
+		if declared.kind == variablePeriod {
+			names[declared.id] = declared.window.name(today)
+		}
 	}
 	return names
 }
@@ -173,7 +181,7 @@ func readNames(variables []variable, now time.Time, inputs []string) (SQLNames, 
 	return names, names.apply(inputs)
 }
 
-// apply replaces the values of value variables for one read with its session inputs, each written id=value.
+// apply replaces values and periods for one read with its session inputs, each written id=value.
 func (names SQLNames) apply(inputs []string) error {
 	for _, input := range inputs {
 		id, text, ok := strings.Cut(input, "=")
@@ -183,6 +191,14 @@ func (names SQLNames) apply(inputs []string) error {
 			return invalid("input", "must be written id=value")
 		case !declared || id == TodayName:
 			return invalid("input", fmt.Sprintf("%q is not a variable of the page", id))
+		case name.Period:
+			today := names[TodayName].Value.(values.CivilDate)
+			window, err := parseWindow(text, today)
+			if err != nil {
+				return invalid("input", fmt.Sprintf("%q %s", id, err))
+			}
+			names[id] = window.name(today)
+			continue
 		case name.List || name.Table():
 			return invalid("input", fmt.Sprintf("%q is not a value variable", id))
 		}
@@ -197,7 +213,7 @@ func (names SQLNames) apply(inputs []string) error {
 }
 
 // lookup is what a name written in the page holds: a value, a list, a filter or, written query.figure, one figure of a
-// query's row. spell writes a name the way its place does.
+// query's or a period's row. spell writes a name the way its place does.
 func (names SQLNames) lookup(name string, spell func(string) string) (SQLName, error) {
 	id, figure, dotted := strings.Cut(name, ".")
 	declared, ok := names[id]
@@ -219,7 +235,7 @@ func (names SQLNames) lookup(name string, spell func(string) string) (SQLName, e
 
 func spellReference(name string) string { return "$(" + name + ")" }
 
-// writtenName is how a page writes a name: a variable, one figure of a query or today.
+// writtenName is how a page writes a name: a variable, one figure of a query or a period, or today.
 const writtenName = `[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?`
 
 var referencePattern = regexp.MustCompile(`^\$\((` + writtenName + `)\)$`)
@@ -267,7 +283,11 @@ func parseVariables(array json.RawMessage, now time.Time) ([]variable, error) {
 	if err != nil {
 		return nil, invalid("variables", "must be an array")
 	}
-	return decodeVariables(object{values: map[string]any{"variables": parsed}}, now)
+	variables, err := decodeVariables(object{values: map[string]any{"variables": parsed}}, now)
+	if err != nil {
+		return nil, err
+	}
+	return variables, checkSavedPeriods(variables, values.LocalCivilDateFromTime(now))
 }
 
 // decodeVariables reads the optional variables array of a page document. Relative dates in a filter resolve against now.
@@ -312,6 +332,7 @@ var variableKinds = map[string]struct {
 }{
 	variableValue:  {fields: []string{"type", "value"}, decode: decodeValueVariable},
 	variableList:   {fields: []string{"type", "values"}, decode: decodeListVariable},
+	variablePeriod: {fields: periodFields, decode: decodePeriodVariable},
 	variableQuery:  {fields: []string{"sql", "columns", "list"}, decode: decodeQueryVariable},
 	variableFilter: {fields: []string{"expression", "over"}, decode: decodeFilterVariable},
 }

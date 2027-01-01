@@ -971,7 +971,7 @@ export const TransactionDetailPanel = ({
   const period = useContext(WidgetReadsContext)?.period;
   useOutsidePointerClose({
     floatingOverlaySelectors: period
-      ? [...floatingOverlaySelectors, `[data-widget-id="${period}"]`]
+      ? [...floatingOverlaySelectors, `[data-period="${period}"]`]
       : floatingOverlaySelectors,
     onOutsideClose: () => {
       restoreFocusOnCloseRef.current = false;

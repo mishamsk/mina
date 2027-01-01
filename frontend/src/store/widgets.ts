@@ -21,7 +21,6 @@ import type {
   Member,
   PageDefinition,
   PageWidget,
-  PeriodControlWidgetConfig,
   RecurringDefinition,
   SqlWidgetResult,
   Tag,
@@ -125,6 +124,7 @@ export interface WidgetResource<TSnapshot> {
 export interface HouseholdFlowWidgetSession {
   readonly pageRead: PageRead;
   readonly config: HouseholdFlowReportQuery;
+  /** The period variable that gives its window. */
   readonly period?: string;
   readonly entity?: ResolvedScope;
   /** The last request, including a pending or failed selection, and the result on screen with its own request. */
@@ -159,8 +159,7 @@ interface WidgetsState {
     /** The newest generation when the latest refresh of transaction lists started. */
     readonly refreshedAt: number;
   };
-  readonly periods: Readonly<Record<string, PeriodControlWidgetConfig>>;
-  /** What input controls set for the session: the text of a value by variable ID, for each page read. */
+  /** What input and period controls set for the session: the text of an input by variable ID, for each page read. */
   readonly inputs: Readonly<Record<string, Readonly<Record<string, string>>>>;
   readonly controlSessions: Readonly<Record<string, WidgetControlSession>>;
   readonly householdFlowSessions: Readonly<
@@ -171,7 +170,6 @@ interface WidgetsState {
 
 const initialWidgetsState: WidgetsState = {
   transactionWrites: { sending: 0, refreshedAt: 0 },
-  periods: {},
   inputs: {},
   controlSessions: {},
   householdFlowSessions: {},
@@ -220,22 +218,7 @@ export const widgetStateIds = (key: string) =>
 
 export const getWidgetsSnapshot = (): WidgetsState => widgetsStore.getState();
 
-export const setPeriodWindow = (
-  pageRead: PageRead,
-  widgetId: string,
-  window: PeriodControlWidgetConfig,
-) => {
-  const key = widgetStateKey(pageRead, widgetId);
-  widgetsStore.setState(
-    (state) => ({
-      periods: { ...state.periods, [key]: window },
-    }),
-    false,
-    "WidgetsStore/setPeriodWindow",
-  );
-};
-
-/** Sets one page value for the session. Without a value the page's own returns. */
+/** Sets one page value or period for the session. Without a value the page's own returns. */
 export const setPageInput = (
   pageRead: PageRead,
   variable: string,
@@ -258,7 +241,9 @@ const inputSource = (definition: PageDefinition | undefined, id: string) =>
   JSON.stringify([
     definition?.variables?.find((variable) => variable.id === id),
     definition?.widgets.filter(
-      (widget) => widget.kind === "input" && widget.config.variable === id,
+      (widget) =>
+        (widget.kind === "input" || widget.kind === "period_control") &&
+        widget.config.variable === id,
     ),
   ]);
 
@@ -269,9 +254,8 @@ const reportSource = (widget: PageWidget) =>
     "reads" in widget ? widget.reads : undefined,
   ]);
 
-// A definition may change while its widgets are unmounted. A report follows its own config and binding,
-// while a control resets for any change to its entry, and an input also for a change to its variable. Changing a control
-// alone preserves report sessions.
+// A definition may change while its widgets are unmounted. An input resets for any change to its variable or to a
+// control of it. A report follows its own config and binding, so neither change alone ends its session.
 usePagesStore.subscribe(({ records }, previous) => {
   for (const [readKey, view] of Object.entries(records)) {
     const before = previous.records[readKey];
@@ -280,7 +264,7 @@ usePagesStore.subscribe(({ records }, previous) => {
     const entries = new Map(
       view.record?.definition.widgets.map((widget) => [widget.id, widget]),
     );
-    const { inputs, periods, householdFlowSessions } = getWidgetsSnapshot();
+    const { inputs, householdFlowSessions } = getWidgetsSnapshot();
     for (const id of Object.keys(inputs[readKey] ?? {})) {
       if (
         inputSource(before.record?.definition, id) !==
@@ -292,17 +276,6 @@ usePagesStore.subscribe(({ records }, previous) => {
     for (const widget of before.record?.definition.widgets ?? []) {
       const key = widgetStateKey(before.pageRead, widget.id);
       const next = entries.get(widget.id);
-      if (periods[key] && JSON.stringify(widget) !== JSON.stringify(next)) {
-        widgetsStore.setState(
-          (state) => {
-            const periods = { ...state.periods };
-            delete periods[key];
-            return { periods };
-          },
-          false,
-          "WidgetsStore/clearPeriodWindow",
-        );
-      }
       if (
         householdFlowSessions[key] &&
         (!next || reportSource(next) !== reportSource(widget))

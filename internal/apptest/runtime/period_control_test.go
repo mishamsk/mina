@@ -1,91 +1,101 @@
 package runtime_test
 
 import (
+	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/mishamsk/mina/internal/apptest"
 )
 
-func TestFlowReportsFollowPeriodControls(t *testing.T) {
+func periodPage(id, fields, variables string, widgets ...string) string {
+	return fmt.Sprintf(`{"id":%q,"title":"Review",%s"variables":[%s],"widgets":[%s]}`, id, fields, variables, strings.Join(widgets, ","))
+}
+
+func TestPeriodControlsAndReadersNameAPeriod(t *testing.T) {
 	client := apptest.New(t)
 	client.Scenario().Category("Food:Dining")
 	const (
-		review = `{"id":"review","kind":"period_control","area":"header","title":"Review","config":{"grain":"month","period_count":2}}`
-		flow   = `{"id":"flow","kind":"flow_report","reads":{"period":"review"},"config":{}}`
-		food   = `{"id":"food","kind":"flow_report","reads":{"period":"review"},"config":{"include_category_path":["Food"],"economic_intent":"expense"}}`
-		years  = `{"id":"years","kind":"period_control","title":"Long run","show_header":false,"width":"wide","config":{"grain":"year","period_count":3,"anchor_date":"2020-06-01"}}`
+		review  = `{"id":"review","kind":"period_control","area":"header","title":"Review window","config":{"variable":"review"}}`
+		flow    = `{"id":"flow","kind":"flow_report","title":"Household flow","reads":{"period":"review"},"config":{}}`
+		food    = `{"id":"food","kind":"flow_report","reads":{"period":"review"},"config":{"include_category_path":["Food"],"economic_intent":"expense"}}`
+		row     = `{"id":"row","kind":"controls","config":{}}`
+		lines   = `{"id":"lines","kind":"transactions","controls":"row","reads":{"period":"review"},"scope":{"source":"fixed","entity_kind":"category","scope_kind":"group","path":"Food"},"config":{"form":"browse","filter":"initiated<=$(today)"}}`
+		history = `{"id":"history","kind":"period","label":"Long run","grain":"year","period_count":3,"anchor_date":"2020-06-01"}`
+		years   = `{"id":"years","kind":"period_control","title":"Long run","show_header":false,"width":"wide","config":{"variable":"history"}}`
+		trend   = `{"id":"trend","kind":"flow_report","reads":{"period":"history"},"config":{}}`
 	)
-	for _, page := range []struct{ id, definition string }{
-		{"custom_review", `{"id":"custom_review","title":"Spending review","widgets":[` + flow + "," + review + "," + food + `]}`},
-		{"custom_pair", `{"id":"custom_pair","title":"Comparison","primary_widget":"years","widgets":[` + review + "," + flow + "," + years + "," + strings.Replace(food, "review", "years", 1) + `]}`},
-		{"tag", `{"id":"tag","title":"Tag","scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},"widgets":[
-			{"id":"period","kind":"period_control","config":{}},
-			{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"reads":{"period":"period"},"config":{"trend":"rolling_sum"}}]}`},
+	months := periodVariable(`,"grain":"month","period_count":12`)
+	one := []string{"review"}
+	for _, page := range []struct {
+		id, definition string
+		reads          map[string][]string
+	}{
+		{"custom_review", periodPage("custom_review", `"primary_widget":"lines",`, months, flow, review, food, row, lines),
+			map[string][]string{"review": one, "flow": one, "food": one, "lines": one}},
+		{"custom_pair", periodPage("custom_pair", "", months+","+history, review, flow, years, trend),
+			map[string][]string{"review": one, "flow": one, "years": {"history"}, "trend": {"history"}}},
+		{"tag", periodPage("tag", `"scope":{"source":"url","entity_kind":"tag","scope_kind":"leaf"},`, periodVariable(""),
+			`{"id":"window","kind":"period_control","config":{"variable":"review"}}`,
+			`{"id":"flow","kind":"flow_report","scope":{"source":"shell"},"reads":{"period":"review"},"config":{"trend":"rolling_sum"}}`),
+			map[string][]string{"window": one, "flow": one}},
+		{"custom_readers", periodPage("custom_readers", "", months, flow, row, lines), map[string][]string{"flow": one, "lines": one}},
+		{"custom_control", periodPage("custom_control", "", months, review), map[string][]string{"review": one}},
 	} {
 		putPage(t, client, page.id, page.definition)
 		got := getPage(t, client, page.id, nil)
 		requireDefinition(t, page.id, got.Definition, page.definition)
 		if len(got.Notices) != 0 {
-			t.Fatalf("%s notices = %+v", page.id, got.Notices)
+			t.Errorf("%s notices = %+v", page.id, got.Notices)
+		}
+		if !reflect.DeepEqual(got.Reads.Widgets, page.reads) {
+			t.Errorf("%s reads = %v, want %v", page.id, got.Reads.Widgets, page.reads)
 		}
 	}
 }
 
-func TestBrowseTableFollowsPeriodControl(t *testing.T) {
+func TestPeriodControlsAndReadersAreRejectedByField(t *testing.T) {
 	client := apptest.New(t)
-	client.Scenario().Category("Food:Dining")
-	const page = `{"id":"custom_review","title":"Review","primary_widget":"lines","widgets":[
-		{"id":"review","kind":"period_control","config":{}},
-		{"id":"row","kind":"controls","config":{}},
-		{"id":"lines","kind":"transactions","controls":"row","reads":{"period":"review"},
-		 "scope":{"source":"fixed","entity_kind":"category","scope_kind":"group","path":"Food"},
-		 "config":{"form":"browse","filter":"initiated<=+0d"}}]}`
-	putPage(t, client, "custom_review", page)
-	got := getPage(t, client, "custom_review", nil)
-	requireDefinition(t, "custom_review", got.Definition, page)
-}
-
-func TestPeriodControlRejections(t *testing.T) {
-	client := apptest.New(t)
-	const control = `{"id":"period","kind":"period_control","config":{}}`
-	const report = `{"id":"flow","kind":"flow_report","reads":{"period":"period"},"config":{}}`
-	const pair = control + "," + report
-	const second = `,{"id":"years","kind":"period_control","title":"Years","config":{}},{"id":"long","kind":"flow_report","reads":{"period":"years"},"config":{}}`
+	const (
+		control = `{"id":"set","kind":"period_control","config":{"variable":"review"}}`
+		report  = `{"id":"flow","kind":"flow_report","reads":{"period":"review"},"config":{}}`
+		titled  = `{"id":"other","kind":"period_control","title":"Window","config":{"variable":"review"}}`
+	)
+	with := func(widget, field string) string {
+		return strings.Replace(widget, `"config"`, field+`,"config"`, 1)
+	}
+	configured := func(widget, config string) string {
+		before, _, _ := strings.Cut(widget, `"config"`)
+		return before + `"config":{` + config + `}}`
+	}
 	var cases []rejection
-	reject := func(name, widgets, field string) {
-		body := `{"id":"custom_review","title":"Review","widgets":[` + widgets + `]}`
-		cases = append(cases, rejection{name: name, body: body, fragment: field + ":"})
-	}
-	for _, test := range []struct{ field, value string }{
-		{"grain", `"day"`}, {"period_count", "25"}, {"period_count", "1"},
-		{"anchor_date", `"2025-02-30"`}, {"anchor_date", `"2999-01-01"`}, {"trend", `"rolling_sum"`},
+	for _, tc := range []struct{ widgets, want string }{
+		{configured(control, ""), "widgets[0].config.variable: is required"},
+		{configured(control, `"variable":"set"`), `widgets[0].config.variable: "set" is not a variable of the page`},
+		{configured(control, `"variable":"as_of"`), `widgets[0].config.variable: "as_of" is not a period variable`},
+		{configured(control, `"variable":"review","grain":"month"`), "widgets[0].config.grain: is not a supported property"},
+		{control + "," + titled, "widgets[0].title: each period control needs a distinct title"},
+		{with(control, `"title":"Window"`) + "," + titled, "widgets[1].title: each period control needs a distinct title"},
+		{with(control, `"scope":{"source":"fixed","entity_kind":"tag","scope_kind":"leaf","id":1}`), "widgets[0].scope:"},
+		{with(control, `"controls":"row"`) + `,{"id":"row","kind":"controls","config":{}}`, "widgets[0].controls:"},
+		{with(control, `"reads":{"period":"review"}`), "widgets[0].reads:"},
+		{with(control, `"group":"card"`) + `,{"id":"card","kind":"group","config":{}}`, "widgets[0].group:"},
+		{with(control, `"show_add":false`), "widgets[0].show_add:"},
+		{with(control, `"fill":false`), "widgets[0].fill:"},
+		{`{"id":"list","kind":"balances","reads":{"period":"review"},"config":{}}`, "widgets[0].reads:"},
+		{`{"id":"list","kind":"transactions","reads":{"period":"review"},"config":{"form":"preview","limit":1}}`, "widgets[0].reads:"},
+		{`{"id":"list","kind":"transactions","reads":{"period":"review"},"config":{"form":"full"}}`, "widgets[0].reads:"},
+		{strings.Replace(report, `{"period":"review"}`, "{}", 1), "widgets[0].reads:"},
+		{strings.Replace(report, `"review"`, `"review","other":"review"`, 1), "widgets[0].reads:"},
+		{control + "," + strings.Replace(report, `"review"`, `"set"`, 1), "widgets[1].reads.period: must name a period variable of the page"},
+		{strings.Replace(report, `"review"`, `"as_of"`, 1), "widgets[0].reads.period: must name a period variable of the page"},
+		{configured(report, `"grain":"month"`), "widgets[0].config.grain: is supplied by reads.period"},
+		{configured(report, `"period_count":12`), "widgets[0].config.period_count: is supplied by reads.period"},
+		{configured(report, `"anchor_date":"2020-01-01"`), "widgets[0].config.anchor_date: is supplied by reads.period"},
 	} {
-		entry := `"` + test.field + `":` + test.value
-		reject(entry, strings.Replace(pair, "{}", "{"+entry+"}", 1), "widgets[0].config."+test.field)
+		variables := periodVariable("") + `,{"id":"as_of","kind":"value","label":"As of","type":"date","value":"2026-05-31"}`
+		cases = append(cases, rejection{name: tc.want, body: periodPage("custom_review", "", variables, tc.widgets), fragment: tc.want})
 	}
-	reject("short year", strings.Replace(pair, "{}", `{"grain":"year","period_count":2}`, 1), "widgets[0].config.period_count")
-	reject("untitled", pair+second, "widgets[0].title")
-	reject("duplicate title", strings.Replace(pair, `"config"`, `"title":"Years","config"`, 1)+second, "widgets[2].title")
-	reject("unused", control, "widgets[0]")
-	for _, test := range []struct{ field, value string }{
-		{"scope", `{"source":"fixed","entity_kind":"tag","scope_kind":"leaf","id":1}`},
-		{"reads", `{"period":"other"}`}, {"show_add", "false"}, {"fill", "false"},
-	} {
-		reject(test.field, strings.Replace(pair, `"config"`, `"`+test.field+`":`+test.value+`,"config"`, 1), "widgets[0]."+test.field)
-	}
-	reject("controls", strings.Replace(pair, `"config"`, `"controls":"row","config"`, 1)+`,{"id":"row","kind":"controls","config":{}}`, "widgets[0].controls")
-	for _, config := range []string{`"grain":"month"`, `"period_count":12`, `"anchor_date":"2020-01-01"`} {
-		field, _, _ := strings.Cut(config, ":")
-		reject("supplied "+field, control+","+strings.Replace(report, "{}", "{"+config+"}", 1), "widgets[1].config."+strings.Trim(field, `"`))
-	}
-	reject("empty", strings.Replace(pair, `{"period":"period"}`, "{}", 1), "widgets[1].reads")
-	reject("extra", strings.Replace(pair, `{"period":"period"}`, `{"period":"period","other":"period"}`, 1), "widgets[1].reads")
-	reject("missing", report, "widgets[0].reads.period")
-	reject("wrong target", strings.Replace(pair, "period_control", "balances", 1), "widgets[1].reads.period")
-	reject("balances", strings.Replace(pair, "flow_report", "balances", 1), "widgets[1].reads")
-	reject("preview", `{"id":"list","kind":"transactions","reads":{"period":"period"},"config":{"form":"preview","limit":1}}`, "widgets[0].reads")
-	reject("full", `{"id":"list","kind":"transactions","reads":{"period":"period"},"config":{"form":"full"}}`, "widgets[0].reads")
-	reject("report area", strings.Replace(report, `"reads"`, `"area":"header","reads"`, 1), "widgets[0].area")
 	requireRejections(t, client, "custom_review", cases)
 }

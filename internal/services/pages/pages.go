@@ -81,7 +81,7 @@ type Widget struct {
 	Config     json.RawMessage `json:"config"`
 }
 
-// Reads names the controls a widget follows by widget ID on the same page.
+// Reads names the period variable of its page that gives a widget its window.
 type Reads struct {
 	Period string `json:"period"`
 }
@@ -276,9 +276,13 @@ func (s *Service) Prepare(ctx context.Context, id string, document json.RawMessa
 	if err != nil {
 		return Candidate{}, err
 	}
+	today := values.LocalCivilDateFromTime(now)
+	if err := checkSavedPeriods(page.variables, today); err != nil {
+		return Candidate{}, err
+	}
 	for index, config := range page.configs {
 		if report, ok := config.(flowReportConfig); ok {
-			if err := report.checkSavedAnchor(values.LocalCivilDateFromTime(now)); err != nil {
+			if err := checkAnchor(report.anchor, today); err != nil {
 				return Candidate{}, invalid(fmt.Sprintf("widgets[%d].config.anchor_date", index), err.Error())
 			}
 		}

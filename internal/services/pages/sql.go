@@ -112,7 +112,7 @@ type SQLResult struct {
 }
 
 // SQLData runs only the selected widget from the current stored definition. Each input, written id=value, replaces a
-// value variable for this read.
+// value or a period for this read.
 func (s *Service) SQLData(ctx context.Context, pageID, widgetID string, inputs []string) (SQLResult, error) {
 	now := s.clock.Now()
 	page, err := s.loadStored(ctx, pageID, now)

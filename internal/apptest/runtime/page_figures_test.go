@@ -28,8 +28,12 @@ func readFigures(t *testing.T, client *apptest.Client, widget string, inputs ...
 	}
 	response, err := client.REST().GetWidgetFiguresWithResponse(t.Context(), "custom_figures", widget, params)
 	requireClientResponse(t, "read figures of "+widget, err, response.StatusCode(), http.StatusOK, response.Body)
+	return figureLines(response.JSON200)
+}
+
+func figureLines(read *httpclient.WidgetFigures) string {
 	var lines []string
-	for _, figure := range response.JSON200.Figures {
+	for _, figure := range read.Figures {
 		switch figure.State {
 		case httpclient.FigureHasValue:
 			lines = append(lines, figure.Text+"="+*figure.Value)
@@ -39,7 +43,7 @@ func readFigures(t *testing.T, client *apptest.Client, widget string, inputs ...
 			lines = append(lines, figure.Text+"!"+*figure.Variable)
 		}
 	}
-	for _, failure := range response.JSON200.Failures {
+	for _, failure := range read.Failures {
 		lines = append(lines, failure.Label+": "+failure.Message)
 	}
 	return strings.Join(lines, "\n")
