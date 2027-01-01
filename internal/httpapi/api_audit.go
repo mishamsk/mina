@@ -40,6 +40,9 @@ var apiAuditDenylist = []auditDenylistRule{
 	{OperationID: "login", Direction: auditRequestPayload, JSONPointer: "/password"},
 }
 
+// apiAuditMetadataOnly lists operations whose request and response JSON are never recorded.
+var apiAuditMetadataOnly = []string{"previewSQLWidget", "refreshProvider"}
+
 // apiAuditAcceptedOnlyPayloads lists operations whose request and response JSON are recorded only for 2xx responses.
 var apiAuditAcceptedOnlyPayloads = []string{"replaceHouseholdConfig", "putPage", "deletePage", "replaceNavigation", "replaceDefaultPage", "replacePageRoles", "deleteNavigation", "deleteDefaultPage", "deletePageRoles"}
 
@@ -53,7 +56,11 @@ func mustNewAPIAuditMiddleware(
 	if err != nil {
 		panic(fmt.Errorf("validate API audit denylist: %w", err))
 	}
-	acceptedOnly, err := compileAPIAuditAcceptedOnlyPayloads(spec, apiAuditAcceptedOnlyPayloads)
+	metadataOnly, err := compileAPIAuditOperations(spec, apiAuditMetadataOnly)
+	if err != nil {
+		panic(fmt.Errorf("validate API audit metadata-only operations: %w", err))
+	}
+	acceptedOnly, err := compileAPIAuditOperations(spec, apiAuditAcceptedOnlyPayloads)
 	if err != nil {
 		panic(fmt.Errorf("validate API audit accepted-only payloads: %w", err))
 	}
@@ -75,7 +82,7 @@ func mustNewAPIAuditMiddleware(
 			var requestBody *auditBodyCapture
 			wrapped := middleware.NewWrapResponseWriter(w, request.ProtoMajor)
 			var responseCapture bytes.Buffer
-			if route.Operation.OperationID != "previewSQLWidget" {
+			if !metadataOnly[route.Operation.OperationID] {
 				requestBody = captureAuditRequestBody(request)
 				wrapped.Tee(&responseCapture)
 			}
@@ -328,7 +335,7 @@ func compileAPIAuditDenylist(spec *openapi3.T, rules []auditDenylistRule) ([]aud
 	return compiled, nil
 }
 
-func compileAPIAuditAcceptedOnlyPayloads(spec *openapi3.T, operationIDs []string) (map[string]bool, error) {
+func compileAPIAuditOperations(spec *openapi3.T, operationIDs []string) (map[string]bool, error) {
 	known := map[string]bool{}
 	for _, pathItem := range spec.Paths.Map() {
 		for _, operation := range pathItem.Operations() {

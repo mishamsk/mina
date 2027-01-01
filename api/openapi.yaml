@@ -219,6 +219,54 @@ paths:
                 $ref: "#/components/schemas/SettingsResponse"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+  /api/providers/{provider_id}:
+    get:
+      operationId: getProvider
+      tags:
+        - providers
+      summary: Read a bank-feed provider's status, host settings, and connections.
+      description: Answers every provider state with 200 and never contacts the provider's source. Health, consent expiry, balances, and last errors are what this process last read; they start empty after a restart. Keys, access tokens, and the source's own ids are never returned.
+      parameters:
+        - $ref: "#/components/parameters/ProviderID"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "200":
+          description: The provider's current status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+  /api/providers/{provider_id}/refresh:
+    post:
+      operationId: refreshProvider
+      tags:
+        - providers
+      summary: Refresh the health, consent expiry, and balances of a provider's bank connections.
+      description: Asks the provider's source about each connection once and answers with the status that results. A connection that fails keeps the failure as its last error and does not fail the request. Nothing is written to the household's books, and the result is lost on a restart.
+      parameters:
+        - $ref: "#/components/parameters/ProviderID"
+      responses:
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "200":
+          description: The provider's status after the refresh.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProviderResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /api/household-config:
     get:
       operationId: listHouseholdConfig
@@ -4799,6 +4847,13 @@ components:
       name: mina_session
       description: Long-lived signed browser session created by the login endpoint.
   parameters:
+    ProviderID:
+      name: provider_id
+      in: path
+      required: true
+      description: Bank-feed provider.
+      schema:
+        $ref: "#/components/schemas/ProviderId"
     PageID:
       name: page_id
       in: path
@@ -9999,6 +10054,233 @@ components:
           minItems: 1
           items:
             $ref: "#/components/schemas/SettingField"
+    ProviderId:
+      type: string
+      enum:
+        - plaid
+      x-enum-varnames:
+        - ProviderIdPlaid
+    ProviderState:
+      type: string
+      description: "`ready` can contact its source. `not_configured` lacks a key. `configuration_unreadable` found provider configuration that it cannot use and leaves it untouched. `demo` never contacts its source."
+      enum:
+        - not_configured
+        - configuration_unreadable
+        - ready
+        - demo
+      x-enum-varnames:
+        - ProviderStateNotConfigured
+        - ProviderStateConfigurationUnreadable
+        - ProviderStateReady
+        - ProviderStateDemo
+    ProviderKey:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - is_set
+      properties:
+        name:
+          type: string
+          description: Environment variable of the Mina process that holds the key.
+        is_set:
+          type: boolean
+    ProviderConnectionHealth:
+      type: string
+      description: "`not_checked` until this process has asked the provider. `needs_repair` waits for a new sign-in at the bank."
+      enum:
+        - not_checked
+        - healthy
+        - needs_repair
+      x-enum-varnames:
+        - ProviderConnectionHealthNotChecked
+        - ProviderConnectionHealthHealthy
+        - ProviderConnectionHealthNeedsRepair
+    ProviderConnectionRepairReason:
+      type: string
+      description: "`sign_in_required` is repaired by signing in at the bank again; `connection_gone` is no longer known to the provider's source, so the bank has to be connected as new."
+      enum:
+        - sign_in_required
+        - connection_gone
+      x-enum-varnames:
+        - ProviderConnectionRepairReasonSignInRequired
+        - ProviderConnectionRepairReasonConnectionGone
+    ProviderConnectionErrorKind:
+      type: string
+      description: "`bank_unavailable`: the provider cannot reach the bank. `try_later`: the provider gave no usable answer. `not_configured`: the provider rejected its keys."
+      enum:
+        - bank_unavailable
+        - try_later
+        - not_configured
+      x-enum-varnames:
+        - ProviderConnectionErrorKindBankUnavailable
+        - ProviderConnectionErrorKindTryLater
+        - ProviderConnectionErrorKindNotConfigured
+    ProviderConnectionError:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - occurred_at
+      properties:
+        kind:
+          $ref: "#/components/schemas/ProviderConnectionErrorKind"
+        occurred_at:
+          type: string
+          format: date-time
+    ProviderBankAccountMappingState:
+      type: string
+      enum:
+        - undecided
+        - do_not_import
+        - mapped
+      x-enum-varnames:
+        - ProviderBankAccountMappingStateUndecided
+        - ProviderBankAccountMappingStateDoNotImport
+        - ProviderBankAccountMappingStateMapped
+    ProviderBankAccountMapping:
+      type: object
+      additionalProperties: false
+      required:
+        - state
+        - account_id
+        - first_day
+      properties:
+        state:
+          $ref: "#/components/schemas/ProviderBankAccountMappingState"
+        account_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: Mina account the bank account feeds; null unless it is mapped.
+        first_day:
+          type: string
+          format: date
+          nullable: true
+          description: First bank day to import; null unless the bank account is mapped.
+    ProviderBankAccountBalance:
+      type: object
+      additionalProperties: false
+      required:
+        - amount
+        - currency
+        - read_at
+      properties:
+        amount:
+          type: string
+          description: The bank's current balance in Mina's sign convention, so what is owed is negative.
+        currency:
+          type: string
+        read_at:
+          type: string
+          format: date-time
+          description: When Mina read the balance.
+    ProviderBankAccount:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - last_digits
+        - type
+        - subtype
+        - mapping
+        - balance
+      properties:
+        name:
+          type: string
+          description: The bank's name for the account.
+        last_digits:
+          type: string
+          nullable: true
+        type:
+          type: string
+          description: Account type as the provider reports it, such as `depository` or `credit`.
+        subtype:
+          type: string
+          nullable: true
+        mapping:
+          $ref: "#/components/schemas/ProviderBankAccountMapping"
+        balance:
+          allOf:
+            - $ref: "#/components/schemas/ProviderBankAccountBalance"
+          nullable: true
+          description: Null until this process has read it, and when the bank gives no figure in an official currency.
+    ProviderConnection:
+      type: object
+      additionalProperties: false
+      required:
+        - handle
+        - bank_name
+        - health
+        - repair_reason
+        - consent_expires_at
+        - consent_expiring
+        - last_error
+        - bank_accounts
+      properties:
+        handle:
+          type: string
+          description: Mina's stable name for the connection.
+        bank_name:
+          type: string
+        health:
+          $ref: "#/components/schemas/ProviderConnectionHealth"
+        repair_reason:
+          allOf:
+            - $ref: "#/components/schemas/ProviderConnectionRepairReason"
+          nullable: true
+          description: Why the connection needs repair; null when it does not.
+        consent_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the bank's consent ends; null until this process has read it, and when it has no end.
+        consent_expiring:
+          type: boolean
+          description: Whether the consent ends within 30 days or has ended.
+        last_error:
+          allOf:
+            - $ref: "#/components/schemas/ProviderConnectionError"
+          nullable: true
+          description: The failure of the last refresh; null when it succeeded.
+        bank_accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProviderBankAccount"
+    ProviderResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - provider_id
+        - state
+        - reason
+        - keys
+        - settings
+        - connections
+      properties:
+        provider_id:
+          $ref: "#/components/schemas/ProviderId"
+        state:
+          $ref: "#/components/schemas/ProviderState"
+        reason:
+          type: string
+          nullable: true
+          description: Why the provider cannot be used; null when it is ready.
+        keys:
+          type: array
+          description: The provider's keys and whether each is set; empty in demo, which never looks for them.
+          items:
+            $ref: "#/components/schemas/ProviderKey"
+        settings:
+          type: array
+          description: The provider's host settings, as the settings read reports them.
+          items:
+            $ref: "#/components/schemas/SettingField"
+        connections:
+          type: array
+          description: Connections made for the running environment and keys. Others are kept and not listed.
+          items:
+            $ref: "#/components/schemas/ProviderConnection"
     SettingsResponse:
       type: object
       additionalProperties: false

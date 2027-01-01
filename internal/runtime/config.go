@@ -36,6 +36,8 @@ type Options struct {
 	HTTP             HTTPConfig
 	Operations       OperationConfig
 	Dependencies     Dependencies
+	// Demo composes bank-feed providers that never read their keys or provider configuration and never contact their source.
+	Demo bool
 	// BeforeMigrate, when set, inspects the opened database before migration.
 	// An error closes the database without migrating it or starting the app.
 	BeforeMigrate func(context.Context, DatabaseState) error
@@ -119,6 +121,8 @@ type Dependencies struct {
 	FrankfurterCacheHTTPClient         *http.Client
 	// InflationHTTPClient, when set, carries every BLS request of the real provider.
 	InflationHTTPClient *http.Client
+	// PlaidHTTPClient, when set, carries every Plaid request of the real provider.
+	PlaidHTTPClient *http.Client
 }
 
 // OperationConfig controls whether and when runtime-owned background operations run.
@@ -145,6 +149,11 @@ func Validate(cfg appconfig.Config, operationsEnabled bool) error {
 		if err := background.ValidateSchedule(cfg.Inflation.LoadScheduleUTC); err != nil {
 			return fmt.Errorf("inflation load schedule: %w", err)
 		}
+	}
+	switch cfg.Plaid.Environment {
+	case "sandbox", "production":
+	default:
+		return fmt.Errorf("plaid environment must be one of sandbox or production")
 	}
 	if cfg.Backups.File.RetentionCount < 0 {
 		return fmt.Errorf("backup file retention count must be greater than or equal to 0")

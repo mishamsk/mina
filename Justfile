@@ -528,9 +528,10 @@ evidence-serve:
 
 [doc('''Serve demo data for PR UI evidence until interrupted; capture screenshots at a 1440x900 viewport.
 Uses a throwaway in-memory database, the pinned demo anchor date, an empty config, and no login.
-Recurring catch-up and the browser still follow the wall clock, so capture date-relative views with explicit periods.''')]
+Recurring catch-up and the browser still follow the wall clock, so capture date-relative views with explicit periods.
+Mode no-keys or made-up-keys serves no demo data, without Plaid keys or with made-up ones.''')]
 [group('demo')]
-ui-evidence port="18083": build
+ui-evidence port="18083" mode="demo": build
     #!/usr/bin/env bash
     set -euo pipefail
 
@@ -543,8 +544,27 @@ ui-evidence port="18083": build
     done < <(compgen -e | grep '^MINA_' || true)
     export XDG_CACHE_HOME="$root/cache" MINA_BACKUP_FILE_DIRECTORY="$root/backups" MINA_FX_AUTO_LOAD_ENABLED=false MINA_INFLATION_AUTO_LOAD_ENABLED=false
 
-    echo "UI evidence: demo data anchored at $anchor_date on a throwaway database; capture at a 1440x900 viewport"
-    ./bin/mina --config-file "$root/config.toml" serve --host 127.0.0.1 --port {{ quote(port) }} --demo --demo-anchor-date "$anchor_date" &
+    serve=(./bin/mina --config-file "$root/config.toml" serve --host 127.0.0.1 --port {{ quote(port) }})
+    case {{ quote(mode) }} in
+        demo)
+            serve+=(--demo --demo-anchor-date "$anchor_date")
+            data="demo data anchored at $anchor_date"
+            ;;
+        no-keys)
+            data="no data and no Plaid keys"
+            ;;
+        made-up-keys)
+            export MINA_PLAID_CLIENT_ID=made-up-client-id MINA_PLAID_SECRET=made-up-secret
+            data="no data and made-up Plaid keys"
+            ;;
+        *)
+            echo "mode must be demo, no-keys, or made-up-keys" >&2
+            exit 2
+            ;;
+    esac
+
+    echo "UI evidence: $data on a throwaway database; capture at a 1440x900 viewport"
+    "${serve[@]}" &
     pid="$!"
     interrupted=false
     trap 'interrupted=true; kill -TERM "$pid" 2>/dev/null || true' INT TERM

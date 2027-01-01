@@ -13,6 +13,7 @@ import (
 	"github.com/mishamsk/mina/internal/services/accounts"
 	"github.com/mishamsk/mina/internal/services/apiaudit"
 	authentication "github.com/mishamsk/mina/internal/services/authentication/online"
+	"github.com/mishamsk/mina/internal/services/bankfeeds"
 	"github.com/mishamsk/mina/internal/services/categories"
 	"github.com/mishamsk/mina/internal/services/creditlimits"
 	"github.com/mishamsk/mina/internal/services/dataaggregates"
@@ -42,6 +43,7 @@ type Dependencies struct {
 	HouseholdConfig   *householdconfig.Service
 	Inflation         *inflation.Service
 	Settings          *settingservice.Service
+	BankFeeds         *bankfeeds.Service
 	Health            *health.Service
 	Operations        *operationruns.Service
 	Categories        *categories.Service
