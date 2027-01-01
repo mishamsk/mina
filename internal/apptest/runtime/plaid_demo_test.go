@@ -37,7 +37,7 @@ func TestPlaidDemoHoldsWhatItsLoadsAndDecisionsLeft(t *testing.T) {
 		"typed_entry approved exact equal_amount: bank:Chase:joint_checking 3250 of 2026-07-29 ~ bank:Chase:joint_checking 3250 #demo-payroll-earlier",
 		"typed_entry proposed not exact close_amount: bank:Chase:joint_checking -123.5 #demo-withdrawal ~ bank:Chase:joint_checking -120 of 2026-07-31",
 		"transfer proposed exact equal_amount: bank:Chase:joint_checking -1200 #demo-payment-out ~ bank:Chase:Sapphire 1200 #demo-payment-in",
-		"possible_duplicate proposed exact bank_deleted: bank:Chase:Sapphire -186 #demo-hotel ~ bank:Chase:Sapphire -186 #demo-hotel-pending",
+		"possible_duplicate proposed exact bank_deleted: bank:Chase:Sapphire -186 #demo-hotel ~ bank:Chase:Sapphire -186 of 2026-08-08",
 		"typed_entry proposed exact equal_amount: bank:Chase:joint_checking 3250 #demo-payroll ~ bank:Chase:joint_checking 3250 of 2026-08-12",
 	)
 	household.requireReview("bank_line:unreconciled and lifecycle:active",
