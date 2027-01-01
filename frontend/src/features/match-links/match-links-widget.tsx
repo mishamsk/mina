@@ -76,6 +76,10 @@ export const MatchLinksWidget = () => {
 
   const links = (snapshot?.links ?? []).filter((link) => link.state === state);
   const exact = links.filter(approvedTogether);
+  // A skipped link that was settled on its row since is not left out any more.
+  const notMerged = leftOut.filter(({ link }) =>
+    links.some(({ match_link_id: id }) => id === link.match_link_id),
+  );
 
   const approveExact = (opener: HTMLElement) => {
     const sent = exact.slice(0, maxApproved);
@@ -168,16 +172,16 @@ export const MatchLinksWidget = () => {
       <ActionFailure
         message={actions.confirmation ? undefined : actions.failure}
       />
-      {leftOut.length > 0 ? (
+      {notMerged.length > 0 ? (
         <div
           className="bg-card border-2 border-[var(--border-ink)] p-3 text-sm"
           role="status"
         >
           <p className="font-semibold">
-            {counted(leftOut.length, "link")} not merged:
+            {counted(notMerged.length, "link")} not merged:
           </p>
           <ul className="list-disc pl-5">
-            {leftOut.map(({ link, skipped }) => (
+            {notMerged.map(({ link, skipped }) => (
               <li key={link.match_link_id}>
                 {kindWords[link.kind]}, {link.other_transaction.display_title}:{" "}
                 {skipWords[skipped.reason]}.
