@@ -86,7 +86,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - The amount uses the journal sign convention: money entering the account is positive.
 - The initiated date is the day the bank says the line was authorized, else the bank's day for the line.
 - A pending line sets the bank record's pending time; a posted line sets its posted time and keeps a pending time it had. A pending time later than the posted time is dropped. Exact bank times are kept; a bank day without a time is stored as a manual settlement on that civil date is.
-- Every provider id belongs to exactly one bank line, counting tombstoned ones. The import sets it; only a named replacement or an approved match link moves it. Generic transaction writes cannot change it on an existing record.
+- Every provider id belongs to exactly one bank line, counting tombstoned ones. The import sets it; only a named replacement or an approved match link moves or frees it. Generic transaction writes cannot change it on an existing record.
 - Categorizing replaces or splits the suspense side through ordinary transaction editing. To divide a bank line, split the other side.
 
 ## Bank Changes
@@ -156,6 +156,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - **Possible duplicate:** the earlier record keeps its work and takes the current line's id and import details, restored first when the bank had deleted it. The retired id and its import details move to the current line's own record, which is tombstoned. While the link stands, no later message about the retired id changes the books.
 - A request naming one link approves any kind. A request naming several approves only exact expected-bill and typed-entry links whose bank line is posted and a plain import; it skips the others. Every answer lists what merged and what was skipped, with the reason.
 - After approval the bank id lives on the surviving record, so later bank changes and deletions apply there.
+- An approval that deletes a transaction lets go of a line in it that the bank had taken back before. When the bank lists that line again, it is a new line like any other.
 
 ### Rejecting and Splitting Apart
 

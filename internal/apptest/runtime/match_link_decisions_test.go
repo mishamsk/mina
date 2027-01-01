@@ -188,6 +188,23 @@ func TestMatchLinksLeaveATransferThatAPersonDeletedOrCancelled(t *testing.T) {
 	household.requireReopens()
 }
 
+func TestMatchLinksLetGoOfALegWhoseTransferIsMergedAway(t *testing.T) {
+	household := newMatchLinkHousehold(t)
+	out, in := bankLine("out", bankChecking, "200", "2026-08-10"), bankLine("in", bankCard, "-200", "2026-08-11")
+	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{out, in}})
+	household.requireMerged(household.linkOf("out"))
+	household.requireCounts(household.load(apptest.PlaidPage{Removed: []string{"in"}}), 0, 0, 1)
+	household.enter("2026-08-09", side{account: household.checking, amount: "-200", settles: true}, side{account: household.grocer, category: &household.food, amount: "200"})
+	household.findLinks()
+	household.requireMerged(household.links()[1])
+	entry := "2026-08-10: checking:Everyday -200 posted 2026-08-10 reconciled #out | expense:Grocer 200 [Food] reconciled"
+	household.requireBooks(entry)
+
+	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{in}}), 1, 0, 0)
+	household.requireBooks(entry, "2026-08-11: card:Travel 200 posted 2026-08-11 #in | system:suspense -200")
+	household.requireReopens()
+}
+
 func TestMatchLinksMergeAPossibleDuplicate(t *testing.T) {
 	household := newMatchLinkHousehold(t)
 	retired, current := bankLine("retired", bankChecking, "90", "2026-08-01"), bankLine("current", bankChecking, "90", "2026-08-03")

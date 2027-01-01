@@ -183,6 +183,22 @@ func (s *TransactionStore) MarkBankDeleted(ctx context.Context, recordID int64) 
 	return s.updateBankLine(ctx, recordID, "import_details", "bank_deleted_at = CURRENT_TIMESTAMP")
 }
 
+// ForgetBankDeleted takes the id and the import details from the lines that the bank took back from a transaction.
+func (s *TransactionStore) ForgetBankDeleted(ctx context.Context, transactionID int64) error {
+	return s.db.withTx(ctx, nil, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName("journal_record")+`
+SET external_system = NULL, external_id = NULL, updated_at = CURRENT_TIMESTAMP
+WHERE transaction_id = ? AND record_id IN (SELECT record_id FROM `+s.db.accountingName("import_details")+` WHERE bank_deleted_at IS NOT NULL)`, transactionID); err != nil {
+			return fmt.Errorf("free the ids of bank-deleted lines: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+s.db.accountingName("import_details")+`
+WHERE bank_deleted_at IS NOT NULL AND record_id IN (SELECT record_id FROM `+s.db.accountingName("journal_record")+` WHERE transaction_id = ?)`, transactionID); err != nil {
+			return fmt.Errorf("delete the import details of bank-deleted lines: %w", err)
+		}
+		return nil
+	})
+}
+
 func (s *TransactionStore) updateBankLine(ctx context.Context, recordID int64, table string, assignments string, args ...any) error {
 	return s.db.withTx(ctx, nil, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName(table)+` SET `+assignments+`, updated_at = CURRENT_TIMESTAMP WHERE record_id = ?`,

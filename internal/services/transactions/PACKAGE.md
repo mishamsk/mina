@@ -8,6 +8,7 @@
 
 - The bank-line methods have no REST operation: they run inside their caller's database transaction and shared reference lease, and change a transaction through the same create and replace path as an edit.
 - Merging and separating bank lines follows its caller's judgment: these methods move the bank's id and import details between records and never ask whether two records are one event.
+- A merge that deletes a transaction also forgets the lines that the bank had taken back from it, before any import details move there.
 - Import details alone make a record a bank line; an outside id on any other record means nothing to the import.
 - Category suggestions are computed for the page a list returns and set only when it asks; the transaction they are based on is the newest reconciled one alike, and a split there gives none rather than an older answer.
 - A bank change is measured against the import details, not against the record, so an edited value stays until the bank changes that fact again.

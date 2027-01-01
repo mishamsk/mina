@@ -38,7 +38,7 @@ func (s *Service) MergeBankLine(ctx context.Context, line RecordRef, entry Recor
 		return err
 	}
 	bank := journalRecordsByID(own.Records)[line.RecordID]
-	if err := s.repo.Tombstone(ctx, line.TransactionID); err != nil {
+	if err := s.deleteMergedAway(ctx, line.TransactionID); err != nil {
 		return err
 	}
 	if err := s.repo.MoveBankLines(ctx, map[int64]int64{line.RecordID: entry.RecordID}); err != nil {
@@ -103,7 +103,7 @@ func (s *Service) JoinTransfer(ctx context.Context, outgoing RecordRef, incoming
 	}
 	_, suspense, _ := plainImport(current)
 	joined := suspense.ID
-	if err := s.repo.Tombstone(ctx, incoming.TransactionID); err != nil {
+	if err := s.deleteMergedAway(ctx, incoming.TransactionID); err != nil {
 		return 0, err
 	}
 	if err := s.repo.MoveBankLines(ctx, map[int64]int64{incoming.RecordID: joined}); err != nil {
@@ -167,7 +167,7 @@ func (s *Service) SupersedeBankLine(ctx context.Context, earlier RecordRef, curr
 		return err
 	}
 	retired, listed := lines[earlier.RecordID], lines[current.RecordID]
-	if err := s.repo.Tombstone(ctx, current.TransactionID); err != nil {
+	if err := s.deleteMergedAway(ctx, current.TransactionID); err != nil {
 		return err
 	}
 	if err := s.repo.MoveBankLines(ctx, map[int64]int64{earlier.RecordID: current.RecordID, current.RecordID: earlier.RecordID}); err != nil {
@@ -200,6 +200,16 @@ func (s *Service) UnsupersedeBankLine(ctx context.Context, earlier RecordRef, cu
 	}
 
 	return nil
+}
+
+// deleteMergedAway deletes the transaction that a bank line had of its own. A line that the bank took back from it earlier has no place to
+// return to, so Mina forgets that line, and a later listing books it as new.
+func (s *Service) deleteMergedAway(ctx context.Context, transactionID int64) error {
+	if err := s.repo.Tombstone(ctx, transactionID); err != nil {
+		return err
+	}
+
+	return s.repo.ForgetBankDeleted(ctx, transactionID)
 }
 
 // restorePlainImport brings a deleted bank line back as the import would book it now.
