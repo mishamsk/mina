@@ -116,7 +116,10 @@ interface HostPage {
 const fillClassName =
   "flex min-w-0 flex-col gap-6 roomy-shell:flex-1 roomy-shell:[--list-min-height:12rem] paper:[--list-min-height:0px]";
 const naturalClassName = "flex min-w-0 shrink-0 flex-col gap-6";
-/** On paper a row keeps to one sheet. Its margin sits below it, so none opens the next sheet. */
+/**
+ * On paper a row keeps to one sheet, and a taller one breaks between its lines. Its margin sits below it, so none opens
+ * the next sheet.
+ */
 const paperRowClassName = "paper:mb-2.5 paper:break-inside-avoid";
 
 /**
@@ -253,7 +256,7 @@ const GroupRows = ({
           <div
             key={widget.id}
             className={cn(
-              "flex min-w-0 flex-col",
+              "paper:break-inside-avoid flex min-w-0 flex-col",
               !shares &&
                 (isFull(widget)
                   ? "@lg:w-full"
@@ -312,7 +315,7 @@ const WidgetRows = ({
           <div
             key={widget.id}
             className={cn(
-              "flex min-w-0 flex-col",
+              "paper:break-inside-avoid flex min-w-0 flex-col",
               widget.width === "narrow"
                 ? "paper:flex-[2_1_16rem] xl:flex-[2_1_18rem]"
                 : "paper:flex-[3_1_24rem] xl:flex-[3_1_27rem]",
