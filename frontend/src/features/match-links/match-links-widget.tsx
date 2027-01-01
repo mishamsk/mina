@@ -16,6 +16,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   buildLookupMaps,
+  parsePositiveInteger,
   refreshAfterTransactionWrite,
   useLedgerLookupsResource,
 } from "@/features/ledger";
@@ -25,7 +26,9 @@ import {
 } from "@/features/overlay-focus";
 import { refreshAfterRecurringDefinitionConfirmation } from "@/features/recurring";
 import { WidgetFrame } from "@/features/widget-frame";
+import { useWidgetControls } from "@/features/widget-url";
 import { cn } from "@/lib/utils";
+import type { WidgetConfig, WidgetProps } from "@/models/page-definition";
 
 import { MatchLinkConfirmation, MatchLinkRow } from "./match-link-row";
 import { useMatchLinkActions } from "./use-match-link-actions";
@@ -37,6 +40,12 @@ const pageSize = 25;
 const maxApproved = 500;
 
 const states = { approved: "Approved", proposed: "Proposed" } as const;
+
+const stateKey = "state";
+const limitKey = "limit";
+export const matchLinksParamNames = [stateKey, limitKey];
+const stateDefaults = ["proposed"];
+const limitDefaults = [String(pageSize)];
 
 const captureFocus = (control: HTMLElement) => {
   const opener = captureOverlayOpener(control);
@@ -51,14 +60,38 @@ const counted = (count: number, noun: string): string =>
   `${count} ${noun}${count === 1 ? "" : "s"}`;
 
 /** Proposed match links with the actions that settle them, or the approved ones with Split apart. */
-export const MatchLinksWidget = () => {
+export const MatchLinksWidget = ({
+  pageRead,
+  widgetId,
+}: WidgetProps<WidgetConfig<"match_links">>) => {
   const lookups = useLedgerLookupsResource();
   const maps = useMemo(
     () => buildLookupMaps(lookups.snapshot),
     [lookups.snapshot],
   );
-  const [state, setState] = useState<keyof typeof states>("proposed");
-  const [limit, setLimit] = useState(pageSize);
+  const controls = useWidgetControls(pageRead, widgetId);
+  const state =
+    controls.read(controls.params, stateKey, stateDefaults)[0] === "approved"
+      ? "approved"
+      : "proposed";
+  const limit = parsePositiveInteger(
+    controls.read(controls.params, limitKey, limitDefaults)[0] ?? null,
+    pageSize,
+  );
+  const show = (nextState: keyof typeof states, nextLimit: number) =>
+    controls.setParams(
+      controls.write(
+        controls.write(
+          controls.currentParams(),
+          stateKey,
+          [nextState],
+          stateDefaults,
+        ),
+        limitKey,
+        [String(nextLimit)],
+        limitDefaults,
+      ),
+    );
   const { errorMessage, loading, retry, snapshot } = useMatchLinks({
     limit,
     state,
@@ -148,10 +181,7 @@ export const MatchLinksWidget = () => {
                 className={
                   state === option ? "bg-[var(--table-header)]" : undefined
                 }
-                onClick={() => {
-                  setState(option);
-                  setLimit(pageSize);
-                }}
+                onClick={() => show(option, pageSize)}
               >
                 {states[option]}
               </Button>
@@ -235,7 +265,7 @@ export const MatchLinksWidget = () => {
           type="button"
           variant="outline"
           className="self-start"
-          onClick={() => setLimit(limit + pageSize)}
+          onClick={() => show(state, limit + pageSize)}
         >
           Show more
         </Button>
