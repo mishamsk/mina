@@ -64,17 +64,15 @@ const recordLoader =
             account?.account_type !== "party"
           )
             return [];
-          const label = `${formatInitiatedDate(transaction.initiated_date)} · ${transaction.display_title}`;
-          const amount = `${formatDecimalAmount(record.amount, record.currency)} ${currencyDisplayMarker(record.currency)}`;
           return [
             {
               kind: "leaf" as const,
               option: {
-                detail: `${amount} on ${account.display_label}`,
-                detailTooltip: `${amount} on ${account.fqn}`,
+                detail: `${formatDecimalAmount(record.amount, record.currency)} ${currencyDisplayMarker(record.currency)} on ${account.display_label}`,
                 id: record.record_id,
-                label,
-                searchLabel: label,
+                label: `${formatInitiatedDate(transaction.initiated_date)} · ${transaction.display_title}`,
+                // Tells apart records on accounts with one display label.
+                searchLabel: `on ${account.fqn}`,
               },
             },
           ];
