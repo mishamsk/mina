@@ -630,13 +630,17 @@ export type BulkReplaceTransactionAccountRequest = {
      */
     transaction_ids: Array<number>;
     /**
-     * Non-system account that must occur in at least one active journal record on every selected transaction.
+     * Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense`.
      */
     source_account_id: number;
     /**
      * Distinct non-system account compatible with the source account.
      */
     replacement_account_id: number;
+    /**
+     * Category of the records that a flow account takes over from `system:suspense`; ignored in any other replacement.
+     */
+    category_id?: number;
 };
 
 export type BulkTransactionAccountReplaceResult = {
@@ -1373,7 +1377,7 @@ export type BackgroundOperationSummary = {
     links: BackgroundOperationLinks;
 };
 
-export type BackgroundOperationId = 'exchange-rate-loading' | 'database-backup' | 'audit-log-compaction' | 'recurring-catch-up' | 'inflation-index-loading';
+export type BackgroundOperationId = 'exchange-rate-loading' | 'database-backup' | 'audit-log-compaction' | 'recurring-catch-up' | 'inflation-index-loading' | 'plaid-transaction-loading';
 
 export type BackgroundOperationRunOutcome = 'running' | 'succeeded' | 'failed' | 'skipped' | 'canceled';
 
@@ -1469,9 +1473,35 @@ export type InflationIndexLoadingStatusResponse = {
     completed_run_revision: number;
 };
 
+export type PlaidTransactionLoadingStatusResponse = {
+    operation_id: 'plaid-transaction-loading';
+    /**
+     * Whether a load can run; false in demo.
+     */
+    enabled: boolean;
+    /**
+     * Five-field cron-style schedule interpreted in UTC; empty when loads run only when asked.
+     */
+    schedule_utc: string;
+    state: 'idle' | 'running';
+    last_started_at?: string | null;
+    last_completed_at?: string | null;
+    last_success?: boolean | null;
+    last_error?: string | null;
+    run_count: number;
+    completed_run_revision: number;
+};
+
+export type PlaidTransactionLoadingStartRequest = {
+    /**
+     * Read the whole history the bank gives instead of what changed since the last load. Lines already in the books do not come twice.
+     */
+    read_from_start?: boolean;
+};
+
 export type OperationRunReferenceResponse = {
     operation_run_id: number;
-    operation_id: 'exchange-rate-loading' | 'database-backup' | 'audit-log-compaction' | 'recurring-catch-up' | 'inflation-index-loading';
+    operation_id: 'exchange-rate-loading' | 'database-backup' | 'audit-log-compaction' | 'recurring-catch-up' | 'inflation-index-loading' | 'plaid-transaction-loading';
     status_url: string;
 };
 
@@ -1503,6 +1533,80 @@ export type RecurringCatchUpRun = BackgroundOperationRun & {
 
 export type InflationIndexLoadingRun = BackgroundOperationRun & {
     operation_id: 'inflation-index-loading';
+};
+
+export type PlaidTransactionLoadingRun = BackgroundOperationRun & {
+    operation_id: 'plaid-transaction-loading';
+    /**
+     * What the load did for each connection it has come to, in order.
+     */
+    connections: Array<ConnectionLoad>;
+    /**
+     * How many match links the load proposed.
+     */
+    proposed_links: number;
+};
+
+export type ConnectionLoad = {
+    /**
+     * Mina's stable name for the connection.
+     */
+    connection_handle: string;
+    bank_name: string;
+    /**
+     * Why nothing of this connection was applied; null when it was loaded.
+     */
+    skip_reason: ConnectionLoadSkipReason | null;
+    /**
+     * Why the connection was read from the start; null when it was read since the last load, or not at all.
+     */
+    from_start_reason: ConnectionLoadFromStartReason | null;
+    /**
+     * Bank lines that became new transactions.
+     */
+    added: number;
+    /**
+     * Known bank lines that took new facts from the bank, among them a posted line that replaced its pending one.
+     */
+    changed: number;
+    /**
+     * Bank lines in the books that the bank took back or changed to zero.
+     */
+    deleted: number;
+    /**
+     * Bank lines that could not be booked. A later read from the start brings one once its cause is gone. A new line that moves no money is not named.
+     */
+    left_out: Array<ConnectionLoadLeftOutLine>;
+};
+
+/**
+ * `needs_repair`: the bank asks for a new sign-in, or the provider no longer knows the connection. `bank_unavailable`, `try_later`, and `not_configured` are the provider's errors. `history_not_ready`: the provider has not read the bank yet. The next load tries every one of them again.
+ */
+export type ConnectionLoadSkipReason = 'needs_repair' | 'bank_unavailable' | 'try_later' | 'not_configured' | 'history_not_ready';
+
+/**
+ * `asked`: the start of the load asked for it. `no_position`: no earlier load read the bank's whole history. `mapping_changed`: a mapping or a first day changed since the last load. `position_not_accepted`: the provider could not continue from where the last load ended.
+ */
+export type ConnectionLoadFromStartReason = 'asked' | 'no_position' | 'mapping_changed' | 'position_not_accepted';
+
+export type ConnectionLoadLeftOutLine = {
+    /**
+     * The bank's day for the line.
+     */
+    day: string;
+    description: string;
+    /**
+     * The amount in the journal's sign convention.
+     */
+    amount: string;
+    /**
+     * Null when the bank gives no official currency code.
+     */
+    currency: string | null;
+    /**
+     * `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency.
+     */
+    reason: 'no_currency' | 'account_currency';
 };
 
 export type BackgroundOperationRunListResponse = {
@@ -3093,9 +3197,189 @@ export type ProviderBankAccountMapping = {
      */
     account_id: number | null;
     /**
+     * The Mina account's FQN, or the one it had when it was mapped if the mapping waits; null unless the bank account is mapped.
+     */
+    account_name: string | null;
+    /**
      * First bank day to import; null unless the bank account is mapped.
      */
     first_day: string | null;
+    /**
+     * Why nothing loads until a person sets the mapping again; null while the mapping holds.
+     */
+    waiting_reason: ProviderMappingWaitingReason | null;
+};
+
+/**
+ * `account_gone`: the Mina account is not active any more. `other_account`: the account id now belongs to an account created at another time.
+ */
+export type ProviderMappingWaitingReason = 'account_gone' | 'other_account';
+
+export type ProviderSuggestedAccount = {
+    account_id: number;
+    /**
+     * The Mina account's FQN.
+     */
+    account_name: string;
+};
+
+export type ProviderMappingRequest = {
+    connection_handle: string;
+    bank_account_handle: string;
+    state: ProviderBankAccountMappingState;
+    /**
+     * Active owned or party Mina account; required for `mapped` and ignored otherwise.
+     */
+    account_id?: number;
+    /**
+     * First bank day to import; the suggested first day when `mapped` comes without one, and ignored otherwise.
+     */
+    first_day?: string;
+};
+
+export type ProviderUnlinkedBankAccount = {
+    connection_handle: string;
+    bank_account_handle: string;
+    bank_name: string;
+    /**
+     * The bank's name for the account.
+     */
+    name: string;
+};
+
+export type ProviderMappingResponse = {
+    bank_account: ProviderBankAccount;
+    /**
+     * The bank account that fed the same Mina account before and is undecided now; null when there was none.
+     */
+    unlinked: ProviderUnlinkedBankAccount | null;
+};
+
+export type ProviderFirstDayBasis = 'newest_bank_line' | 'newest_posted_record' | 'no_posted_records';
+
+/**
+ * `expected_bill` is a bank line and a record of an expected transaction; `typed_entry` a bank line and a record of an active transaction that is no bank line; `transfer` the outgoing and the incoming bank line of one transfer; `possible_duplicate` a bank line and an earlier one that the bank no longer lists.
+ */
+export type MatchLinkKind = 'expected_bill' | 'typed_entry' | 'transfer' | 'possible_duplicate';
+
+export type MatchLinkState = 'proposed' | 'approved' | 'rejected';
+
+/**
+ * What the pair rests on. `bank_deleted` means that the bank deleted the earlier line, `left_out` that the bank's complete history came without it, and `by_hand` that a person or an agent chose the pair.
+ */
+export type MatchLinkBasis = 'equal_amount' | 'close_amount' | 'bank_deleted' | 'left_out' | 'by_hand';
+
+/**
+ * What approving would lose, which is everything on the deleted import beyond a plain import. All lists are empty when nothing is lost, and on a link that is not proposed.
+ */
+export type MatchLinkDiscards = {
+    /**
+     * Accounts other than the bank line's and `system:suspense`.
+     */
+    account_ids: Array<number>;
+    /**
+     * Categories.
+     */
+    category_ids: Array<number>;
+    /**
+     * Tags.
+     */
+    tag_ids: Array<number>;
+    /**
+     * Members.
+     */
+    member_ids: Array<number>;
+    /**
+     * Memos.
+     */
+    memos: Array<string>;
+};
+
+export type MatchLink = {
+    match_link_id: number;
+    kind: MatchLinkKind;
+    state: MatchLinkState;
+    basis: MatchLinkBasis;
+    /**
+     * The amounts are equal and neither record has another candidate of the kind, as of the last find.
+     */
+    is_exact: boolean;
+    /**
+     * The bank line, which is the outgoing one of a transfer and the later one of a possible duplicate.
+     */
+    record_id: number;
+    /**
+     * The entry, the incoming line of a transfer, or the earlier line of a possible duplicate.
+     */
+    other_record_id: number;
+    /**
+     * The record that the approval deleted in favor of another; null unless approved.
+     */
+    absorbed_record_id: number | null;
+    /**
+     * The transaction of `record_id`, also when it is deleted.
+     */
+    transaction: Transaction;
+    /**
+     * The transaction of `other_record_id`, also when it is deleted. It is `transaction` again for an approved transfer.
+     */
+    other_transaction: Transaction;
+    discards: MatchLinkDiscards;
+    created_at: string;
+    /**
+     * When the link was last proposed or decided.
+     */
+    updated_at: string;
+};
+
+export type MatchLinkListResponse = {
+    match_links: Array<MatchLink>;
+    /**
+     * Count of matching links before limit and offset are applied.
+     */
+    total_count: number;
+};
+
+export type CreateMatchLinkRequest = {
+    /**
+     * One of the two journal records; at least one of them is a bank line.
+     */
+    record_id: number;
+    /**
+     * The other journal record.
+     */
+    other_record_id: number;
+};
+
+export type MatchLinkFindResult = {
+    /**
+     * How many links are new.
+     */
+    proposed: number;
+};
+
+export type ApproveMatchLinksRequest = {
+    match_link_ids: Array<number>;
+};
+
+/**
+ * `not_proposed` when the link is decided already or its proposal was withdrawn, and `no_longer_matches` when the records no longer qualify. The other reasons hold only for a request with several links: `needs_own_request` for the kinds that are approved one at a time, `not_exact`, `pending` when the bank line is not posted yet, and `not_plain_import` when the bank line carries work that would be discarded.
+ */
+export type MatchLinkSkipReason = 'not_proposed' | 'no_longer_matches' | 'needs_own_request' | 'not_exact' | 'pending' | 'not_plain_import';
+
+export type SkippedMatchLink = {
+    match_link_id: number;
+    reason: MatchLinkSkipReason;
+};
+
+export type MatchLinkApprovalResult = {
+    merged: Array<MatchLink>;
+    skipped: Array<SkippedMatchLink>;
+};
+
+export type ProviderSuggestedFirstDay = {
+    first_day: string;
+    basis: ProviderFirstDayBasis;
 };
 
 export type ProviderBankAccountBalance = {
@@ -3110,7 +3394,32 @@ export type ProviderBankAccountBalance = {
     read_at: string;
 };
 
+/**
+ * `matches` when the bank's balance equals the Mina account's posted balance or its balance with pending records. `not_compared` when the bank gave no figure, when the Mina account has nothing in its currency, while the mapping waits, and from a load that skipped the connection until one that does not.
+ */
+export type ProviderBalanceComparisonState = 'matches' | 'differs' | 'not_compared';
+
+export type ProviderBalanceComparison = {
+    state: ProviderBalanceComparisonState;
+    /**
+     * The Mina account's posted balance in the bank's currency; null when not compared, and so are the other amounts.
+     */
+    posted_balance: string | null;
+    /**
+     * The Mina account's balance with its pending records.
+     */
+    balance_with_pending: string | null;
+    /**
+     * The bank's balance minus the posted balance; zero when they match.
+     */
+    difference: string | null;
+};
+
 export type ProviderBankAccount = {
+    /**
+     * Mina's stable name for the bank account.
+     */
+    handle: string;
     /**
      * The bank's name for the account.
      */
@@ -3123,9 +3432,17 @@ export type ProviderBankAccount = {
     subtype: string | null;
     mapping: ProviderBankAccountMapping;
     /**
+     * For an undecided bank account, the Mina account that the same account of another sign-in at this bank feeds; null when there is none.
+     */
+    suggested_account: ProviderSuggestedAccount | null;
+    /**
      * Null until this process has read it, and when the bank gives no figure in an official currency.
      */
     balance: ProviderBankAccountBalance | null;
+    /**
+     * The bank's balance beside the mapped Mina account's; null while the bank account is not mapped. Mina corrects nothing from it.
+     */
+    balance_comparison: ProviderBalanceComparison | null;
 };
 
 export type ProviderConnection = {
@@ -3148,10 +3465,97 @@ export type ProviderConnection = {
      */
     consent_expiring: boolean;
     /**
-     * The failure of the last refresh; null when it succeeded.
+     * The failure of the last refresh or load; null when it succeeded.
      */
     last_error: ProviderConnectionError | null;
+    /**
+     * The last load of the connection; null until this process has loaded it.
+     */
+    last_load: ProviderConnectionLastLoad | null;
+    /**
+     * The bank days the bank returned; null until a load of this process has read the connection from the start.
+     */
+    period: ProviderConnectionPeriod | null;
     bank_accounts: Array<ProviderBankAccount>;
+};
+
+export type ProviderConnectionLastLoad = {
+    finished_at: string;
+    /**
+     * Why nothing was applied; null when the connection was loaded.
+     */
+    skip_reason: ConnectionLoadSkipReason | null;
+};
+
+export type ProviderConnectionPeriod = {
+    from: string;
+    through: string;
+};
+
+/**
+ * `pending` until the person finishes on the provider's page. `looks_like_existing` waits to be accepted or declined. `connected`, `repaired`, `declined`, `exited`, and `expired` are over; only `connected` made a connection.
+ */
+export type ProviderSignInState = 'pending' | 'looks_like_existing' | 'connected' | 'repaired' | 'declined' | 'exited' | 'expired';
+
+/**
+ * A bank account of an existing connection with the same name and last digits as one in the sign-in's result.
+ */
+export type ProviderSignInMatch = {
+    connection_handle: string;
+    bank_name: string;
+    account_name: string;
+    last_digits: string | null;
+};
+
+export type ProviderSignIn = {
+    /**
+     * Mina's name for the sign-in, valid until Mina restarts.
+     */
+    handle: string;
+    state: ProviderSignInState;
+    /**
+     * When the sign-in page stops working.
+     */
+    expires_at: string;
+    /**
+     * The connection the sign-in repairs or made; null until a new one is connected.
+     */
+    connection_handle: string | null;
+    /**
+     * Why the result looks like an existing connection; empty unless it waits to be accepted or declined.
+     */
+    matches: Array<ProviderSignInMatch>;
+};
+
+export type ProviderStartedSignIn = {
+    sign_in: ProviderSignIn;
+    /**
+     * The provider's own page where the person signs in at the bank. Anyone who has it can use it until it expires, and Mina does not show it again.
+     */
+    address: string;
+};
+
+export type ProviderSignInStartRequest = {
+    /**
+     * The connection to repair, by the handle that the provider's status lists. Without it the sign-in connects a bank.
+     */
+    connection_handle?: string;
+};
+
+export type ProviderSignInCheckRequest = {
+    handle: string;
+};
+
+export type ProviderSignInDecisionRequest = {
+    handle: string;
+    /**
+     * True makes the connection; false drops the result.
+     */
+    accept: boolean;
+};
+
+export type ProviderDisconnectRequest = {
+    connection_handle: string;
 };
 
 export type ProviderResponse = {
@@ -3170,7 +3574,11 @@ export type ProviderResponse = {
      */
     settings: Array<SettingField>;
     /**
-     * Connections made for the running environment and keys. Others are kept and not listed.
+     * Sign-ins in progress, without their addresses; a restart forgets them.
+     */
+    sign_ins: Array<ProviderSignIn>;
+    /**
+     * Connections made in the running environment. Those of the other environment are kept and not listed.
      */
     connections: Array<ProviderConnection>;
 };
@@ -3276,9 +3684,60 @@ export type JournalRecord = {
     source: Source;
     external_id?: string | null;
     external_system?: string | null;
+    import_details?: ImportDetails;
     created_at: string;
     updated_at: string;
     tombstoned_at?: string | null;
+};
+
+/**
+ * What the bank last said about a bank line. Present only on a record that is a bank line, and never written by a client.
+ */
+export type ImportDetails = {
+    /**
+     * The bank's own text for the line.
+     */
+    description: string | null;
+    merchant_name: string | null;
+    /**
+     * The provider's category for the line; never a Mina category.
+     */
+    bank_category: string | null;
+    /**
+     * Whether the line is still pending at the bank.
+     */
+    status: SettlementStatus;
+    /**
+     * Day the line was authorized; null when the bank does not say.
+     */
+    authorized_date: string | null;
+    /**
+     * Exact time of authorization, when the bank gives one.
+     */
+    authorized_at: string | null;
+    /**
+     * The bank's day for the line.
+     */
+    bank_date: string;
+    /**
+     * Exact time behind `bank_date`, when the bank gives one.
+     */
+    bank_date_at: string | null;
+    /**
+     * The bank's amount in the journal's sign convention. The record's own amount can differ after an edit.
+     */
+    amount: string;
+    currency: string;
+    /**
+     * When the bank took the line back; null for every other line.
+     */
+    bank_deleted_at: string | null;
+    /**
+     * The provider's complete transaction object, including its account and transaction ids and the amount in its own sign convention. Present on GET responses when the bank line has a provider answer. Omitted from write responses.
+     */
+    raw_payload?: {
+        [key: string]: unknown;
+    };
 };
 
 export type JournalRecordSearchResponse = {
@@ -3567,6 +4026,21 @@ export type RecurringDefinitionSearchItem = {
     child_count?: number;
 };
 
+/**
+ * Where the latest reconciled bank line of the same merchant went, or of the same bank description when this line has no merchant. Nothing applies it but a person or an agent.
+ */
+export type TransactionCategorySuggestion = {
+    /**
+     * The counterparty account of that transaction.
+     */
+    account_id: number;
+    category_id: number;
+    /**
+     * The transaction that the suggestion is based on.
+     */
+    transaction_id: number;
+};
+
 export type Transaction = {
     /**
      * Durable positive identifier, or a response-local negative row identity for a future recurring projection.
@@ -3608,6 +4082,7 @@ export type Transaction = {
      */
     updated_at: string;
     tombstoned_at?: string | null;
+    category_suggestion?: TransactionCategorySuggestion;
     records: Array<JournalRecord>;
 };
 
@@ -3723,6 +4198,11 @@ export type PageWidgetGroupWritable = PageWidgetId;
 export type SqlWidgetFormatsWritable = {
     [key: string]: FigureFormat;
 };
+
+/**
+ * Numeric identifier of the match link.
+ */
+export type MatchLinkId = number;
 
 /**
  * Bank-feed provider.
@@ -4152,6 +4632,580 @@ export type RefreshProviderResponses = {
 };
 
 export type RefreshProviderResponse = RefreshProviderResponses[keyof RefreshProviderResponses];
+
+export type StartProviderSignInData = {
+    body?: ProviderSignInStartRequest;
+    path: {
+        /**
+         * Bank-feed provider.
+         */
+        provider_id: ProviderId;
+    };
+    query?: never;
+    url: '/api/providers/{provider_id}/sign-ins';
+};
+
+export type StartProviderSignInErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+    /**
+     * The server failed unexpectedly.
+     */
+    500: ErrorResponse;
+};
+
+export type StartProviderSignInError = StartProviderSignInErrors[keyof StartProviderSignInErrors];
+
+export type StartProviderSignInResponses = {
+    /**
+     * The started sign-in.
+     */
+    200: ProviderStartedSignIn;
+};
+
+export type StartProviderSignInResponse = StartProviderSignInResponses[keyof StartProviderSignInResponses];
+
+export type CheckProviderSignInData = {
+    body: ProviderSignInCheckRequest;
+    path: {
+        /**
+         * Bank-feed provider.
+         */
+        provider_id: ProviderId;
+    };
+    query?: never;
+    url: '/api/providers/{provider_id}/sign-ins/check';
+};
+
+export type CheckProviderSignInErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+    /**
+     * The server failed unexpectedly.
+     */
+    500: ErrorResponse;
+};
+
+export type CheckProviderSignInError = CheckProviderSignInErrors[keyof CheckProviderSignInErrors];
+
+export type CheckProviderSignInResponses = {
+    /**
+     * What became of the sign-in.
+     */
+    200: ProviderSignIn;
+};
+
+export type CheckProviderSignInResponse = CheckProviderSignInResponses[keyof CheckProviderSignInResponses];
+
+export type DecideProviderSignInData = {
+    body: ProviderSignInDecisionRequest;
+    path: {
+        /**
+         * Bank-feed provider.
+         */
+        provider_id: ProviderId;
+    };
+    query?: never;
+    url: '/api/providers/{provider_id}/sign-ins/decide';
+};
+
+export type DecideProviderSignInErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+    /**
+     * The server failed unexpectedly.
+     */
+    500: ErrorResponse;
+};
+
+export type DecideProviderSignInError = DecideProviderSignInErrors[keyof DecideProviderSignInErrors];
+
+export type DecideProviderSignInResponses = {
+    /**
+     * What became of the sign-in.
+     */
+    200: ProviderSignIn;
+};
+
+export type DecideProviderSignInResponse = DecideProviderSignInResponses[keyof DecideProviderSignInResponses];
+
+export type DisconnectProviderData = {
+    body: ProviderDisconnectRequest;
+    path: {
+        /**
+         * Bank-feed provider.
+         */
+        provider_id: ProviderId;
+    };
+    query?: never;
+    url: '/api/providers/{provider_id}/disconnect';
+};
+
+export type DisconnectProviderErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+    /**
+     * The server failed unexpectedly.
+     */
+    500: ErrorResponse;
+};
+
+export type DisconnectProviderError = DisconnectProviderErrors[keyof DisconnectProviderErrors];
+
+export type DisconnectProviderResponses = {
+    /**
+     * The provider's status without the connection.
+     */
+    200: ProviderResponse;
+};
+
+export type DisconnectProviderResponse = DisconnectProviderResponses[keyof DisconnectProviderResponses];
+
+export type SetProviderMappingData = {
+    body: ProviderMappingRequest;
+    path: {
+        /**
+         * Bank-feed provider.
+         */
+        provider_id: ProviderId;
+    };
+    query?: never;
+    url: '/api/providers/{provider_id}/mapping';
+};
+
+export type SetProviderMappingErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+};
+
+export type SetProviderMappingError = SetProviderMappingErrors[keyof SetProviderMappingErrors];
+
+export type SetProviderMappingResponses = {
+    /**
+     * The bank account as it is mapped now.
+     */
+    200: ProviderMappingResponse;
+};
+
+export type SetProviderMappingResponse = SetProviderMappingResponses[keyof SetProviderMappingResponses];
+
+export type GetProviderSuggestedFirstDayData = {
+    body?: never;
+    path: {
+        /**
+         * Bank-feed provider.
+         */
+        provider_id: ProviderId;
+    };
+    query: {
+        /**
+         * Mina account that a bank account would feed.
+         */
+        account_id: number;
+    };
+    url: '/api/providers/{provider_id}/suggested-first-day';
+};
+
+export type GetProviderSuggestedFirstDayErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetProviderSuggestedFirstDayError = GetProviderSuggestedFirstDayErrors[keyof GetProviderSuggestedFirstDayErrors];
+
+export type GetProviderSuggestedFirstDayResponses = {
+    /**
+     * The suggested day and what it rests on.
+     */
+    200: ProviderSuggestedFirstDay;
+};
+
+export type GetProviderSuggestedFirstDayResponse = GetProviderSuggestedFirstDayResponses[keyof GetProviderSuggestedFirstDayResponses];
+
+export type ListMatchLinksData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only links in this state.
+         */
+        state?: MatchLinkState;
+        /**
+         * Only links of this kind.
+         */
+        kind?: MatchLinkKind;
+        /**
+         * Only links with a record on this account.
+         */
+        account_id?: number;
+        /**
+         * Maximum links to return.
+         */
+        limit?: number;
+        /**
+         * Zero-based number of matching links to skip.
+         */
+        offset?: number;
+    };
+    url: '/api/match-links';
+};
+
+export type ListMatchLinksErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type ListMatchLinksError = ListMatchLinksErrors[keyof ListMatchLinksErrors];
+
+export type ListMatchLinksResponses = {
+    /**
+     * One page of match links.
+     */
+    200: MatchLinkListResponse;
+};
+
+export type ListMatchLinksResponse = ListMatchLinksResponses[keyof ListMatchLinksResponses];
+
+export type CreateMatchLinkData = {
+    body: CreateMatchLinkRequest;
+    path?: never;
+    query?: never;
+    url: '/api/match-links';
+};
+
+export type CreateMatchLinkErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type CreateMatchLinkError = CreateMatchLinkErrors[keyof CreateMatchLinkErrors];
+
+export type CreateMatchLinkResponses = {
+    /**
+     * The proposed match link.
+     */
+    201: MatchLink;
+};
+
+export type CreateMatchLinkResponse = CreateMatchLinkResponses[keyof CreateMatchLinkResponses];
+
+export type FindMatchLinksData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/match-links/find';
+};
+
+export type FindMatchLinksErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type FindMatchLinksError = FindMatchLinksErrors[keyof FindMatchLinksErrors];
+
+export type FindMatchLinksResponses = {
+    /**
+     * How many links are new.
+     */
+    200: MatchLinkFindResult;
+};
+
+export type FindMatchLinksResponse = FindMatchLinksResponses[keyof FindMatchLinksResponses];
+
+export type ApproveMatchLinksData = {
+    body: ApproveMatchLinksRequest;
+    path?: never;
+    query?: never;
+    url: '/api/match-links/approve';
+};
+
+export type ApproveMatchLinksErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+};
+
+export type ApproveMatchLinksError = ApproveMatchLinksErrors[keyof ApproveMatchLinksErrors];
+
+export type ApproveMatchLinksResponses = {
+    /**
+     * What was merged and what was skipped.
+     */
+    200: MatchLinkApprovalResult;
+};
+
+export type ApproveMatchLinksResponse = ApproveMatchLinksResponses[keyof ApproveMatchLinksResponses];
+
+export type RejectMatchLinkData = {
+    body?: never;
+    path: {
+        /**
+         * Numeric identifier of the match link.
+         */
+        match_link_id: number;
+    };
+    query?: never;
+    url: '/api/match-links/{match_link_id}/reject';
+};
+
+export type RejectMatchLinkErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+};
+
+export type RejectMatchLinkError = RejectMatchLinkErrors[keyof RejectMatchLinkErrors];
+
+export type RejectMatchLinkResponses = {
+    /**
+     * The rejected match link.
+     */
+    200: MatchLink;
+};
+
+export type RejectMatchLinkResponse = RejectMatchLinkResponses[keyof RejectMatchLinkResponses];
+
+export type SplitMatchLinkData = {
+    body?: never;
+    path: {
+        /**
+         * Numeric identifier of the match link.
+         */
+        match_link_id: number;
+    };
+    query?: never;
+    url: '/api/match-links/{match_link_id}/split';
+};
+
+export type SplitMatchLinkErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+};
+
+export type SplitMatchLinkError = SplitMatchLinkErrors[keyof SplitMatchLinkErrors];
+
+export type SplitMatchLinkResponses = {
+    /**
+     * The match link, rejected now.
+     */
+    200: MatchLink;
+};
+
+export type SplitMatchLinkResponse = SplitMatchLinkResponses[keyof SplitMatchLinkResponses];
 
 export type ListHouseholdConfigData = {
     body?: never;
@@ -5653,6 +6707,122 @@ export type GetInflationIndexLoadingRunResponses = {
 };
 
 export type GetInflationIndexLoadingRunResponse = GetInflationIndexLoadingRunResponses[keyof GetInflationIndexLoadingRunResponses];
+
+export type GetPlaidTransactionLoadingStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/background-operations/plaid-transaction-loading/status';
+};
+
+export type GetPlaidTransactionLoadingStatusErrors = {
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetPlaidTransactionLoadingStatusError = GetPlaidTransactionLoadingStatusErrors[keyof GetPlaidTransactionLoadingStatusErrors];
+
+export type GetPlaidTransactionLoadingStatusResponses = {
+    /**
+     * Bank-line loading status.
+     */
+    200: PlaidTransactionLoadingStatusResponse;
+};
+
+export type GetPlaidTransactionLoadingStatusResponse = GetPlaidTransactionLoadingStatusResponses[keyof GetPlaidTransactionLoadingStatusResponses];
+
+export type StartPlaidTransactionLoadingRunData = {
+    body?: PlaidTransactionLoadingStartRequest;
+    path?: never;
+    query?: never;
+    url: '/api/background-operations/plaid-transaction-loading/runs';
+};
+
+export type StartPlaidTransactionLoadingRunErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The request failed same-origin enforcement.
+     */
+    403: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+    /**
+     * The request conflicts with existing state.
+     */
+    409: ErrorResponse;
+};
+
+export type StartPlaidTransactionLoadingRunError = StartPlaidTransactionLoadingRunErrors[keyof StartPlaidTransactionLoadingRunErrors];
+
+export type StartPlaidTransactionLoadingRunResponses = {
+    /**
+     * A load of bank lines was invoked.
+     */
+    202: OperationRunReferenceResponse;
+};
+
+export type StartPlaidTransactionLoadingRunResponse = StartPlaidTransactionLoadingRunResponses[keyof StartPlaidTransactionLoadingRunResponses];
+
+export type GetPlaidTransactionLoadingRunData = {
+    body?: never;
+    path: {
+        /**
+         * Numeric identifier of the background-operation run.
+         */
+        operation_run_id: number;
+    };
+    query?: never;
+    url: '/api/background-operations/plaid-transaction-loading/runs/{operation_run_id}';
+};
+
+export type GetPlaidTransactionLoadingRunErrors = {
+    /**
+     * The request is invalid.
+     */
+    400: ErrorResponse;
+    /**
+     * Authentication is required or the supplied credential is invalid.
+     */
+    401: ErrorResponse;
+    /**
+     * The requested resource was not found.
+     */
+    404: ErrorResponse;
+    /**
+     * The route does not support the requested method.
+     */
+    405: ErrorResponse;
+};
+
+export type GetPlaidTransactionLoadingRunError = GetPlaidTransactionLoadingRunErrors[keyof GetPlaidTransactionLoadingRunErrors];
+
+export type GetPlaidTransactionLoadingRunResponses = {
+    /**
+     * The load and what it did for each connection.
+     */
+    200: PlaidTransactionLoadingRun;
+};
+
+export type GetPlaidTransactionLoadingRunResponse = GetPlaidTransactionLoadingRunResponses[keyof GetPlaidTransactionLoadingRunResponses];
 
 export type ListCategoriesData = {
     body?: never;
@@ -8799,7 +9969,7 @@ export type ListTransactionsData = {
          */
         anchor_date?: string;
         /**
-         * Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:"%lisbon%"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
+         * Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, `record`, and `bank_line`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:"%lisbon%"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, shape=`spend|refund|income|clawback|adjustment|exchange|transfer`, and bank_line=`unreconciled|reconciled`, which matches an imported bank line by its reconciliation status; `bank_line:unreconciled AND lifecycle:active` lists the bank lines that wait for review. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
          */
         filter?: string;
         /**
@@ -8815,9 +9985,13 @@ export type ListTransactionsData = {
          */
         transaction_class?: Array<TransactionClass>;
         /**
-         * Case-insensitive search over active journal records. Contains-match fields are record memo, counterparty account name, account FQN, category FQN, tag FQN, member name, and account external_id. Record currency matches by exact case-insensitive code equality. Account external_system is intentionally excluded to avoid broad system-label matches.
+         * Case-insensitive search over active journal records. Contains-match fields are record memo, counterparty account name, account FQN, category FQN, tag FQN, member name, account external_id, and a bank line's merchant and description. Record currency matches by exact case-insensitive code equality. Account external_system is intentionally excluded to avoid broad system-label matches.
          */
         search?: string;
+        /**
+         * Add `category_suggestion` to each plain import on the page, which is an active transaction of one bank line and one `system:suspense` record.
+         */
+        suggest_categories?: boolean;
     };
     url: '/api/transactions';
 };

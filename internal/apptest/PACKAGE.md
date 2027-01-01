@@ -19,9 +19,12 @@
 - Clients configured with `WithDuckDBTimeZone` own one DuckDB session whose timezone is set before database startup.
 - Complete-replacement helpers send the transaction ETag so scenarios exercise the public concurrency contract; `ReplaceTransactionRetainingRecords` retains identities by position, while `ReplaceTransactionWithNewRecords` intentionally omits them.
 - Every client routes BLS requests to a transport that fails the test unless `WithFakeBLS` installs a fake; `FakeBLS` answers like BLS for the requested years, records each request body, scripts per-request failures in order, and replays recorded answers from `testdata/bls`.
-- Every client routes Plaid requests to a transport that fails the test unless `WithFakePlaid` installs a scripted bank. `FakePlaid` answers each endpoint by access token, keeps an answer until it is replaced, records each request, and fails the test on a request it has no answer for.
+- Every client routes Plaid requests to a transport that fails the test unless `WithFakePlaid` installs a scripted bank or `WithPlaidSource` a recorded one. `FakePlaid` answers each endpoint by the access, link, or public token its request carries, keeps an answer until it is replaced, records each request, and fails the test on a request it has no answer for. Answers to a read of changes are also keyed by the position the request carries; several for one position are given in turn and the last one stays. `ChangeAnswers` keeps what those reads returned, so a test can compare the books with it instead of with its own script.
+- A recorded Plaid scenario is one function that runs against its recording in `ReplayPlaid` and against Sandbox in `LivePlaid`, so it may check only what holds for any bank data. A replay gives each recorded answer once, in order, and fails the test on a request that differs and on an answer left unused.
+- Record mode is compiled only under the `plaidrecord` build tag and runs in three processes: one that prints and never receives a live answer, one that talks to Sandbox and leaves a scrubbed candidate in a private directory, and one without keys that replays the candidate before it replaces the tracked file. Mina keeps its made-up keys throughout; the recorder's transport puts the real ones on the wire.
+- `PlaidAnswer.Held` keeps Plaid's answer back until the test releases it, so a test can act while a load is reading.
 - `WithBLSRegistrationKey`, `WithDatabaseEncryptionKey`, and `WithPlaidKeys` set their environment secrets only while the client is composed; every client first clears all of them.
-- A client's config directory belongs to the test. A prepared Plaid provider configuration is written there before composition; `WithConfigDirectory` lets a later client read the same files, as a restart does.
+- A client's config directory belongs to the test. A prepared Plaid provider configuration is written there before composition; `WithConfigDirectory` lets a later client read the same files, as a restart does, and `WithoutConfigFileLocation` leaves a client without such a directory.
 - Household config fixtures inject feature definitions through runtime composition; `HouseholdConfigFixture` selects the validator generation and section name a reopened database meets.
 
 ## Boundaries
@@ -31,5 +34,5 @@
 
 ## Testing Notes
 
-- Unreadable page fixtures package a rejected document in a closed, test-owned encrypted database before startup. Page writes through REST cannot produce this state.
+- Unreadable page and damaged database fixtures change a closed, test-owned encrypted database before startup or offline validation. Writes through REST cannot produce these states.
 - Produce and persist minimal immutable schema-version archives from state reachable through the source version's REST API by following the [migration-fixture workflow](testdata/migrations/README.md); omit schema-only placeholder tables without REST behavior because they cannot contain production data. Migration tests consume archives through `NewFromMigrationFixture` and assert only through REST.

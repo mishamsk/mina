@@ -101,6 +101,8 @@ type Transaction struct {
 	UpdatedAt                 time.Time
 	TombstonedAt              *time.Time
 	Records                   []JournalRecord
+	// CategorySuggestion is set only by a list that asked for it.
+	CategorySuggestion *CategorySuggestion
 }
 
 // JournalRecord is one debit or credit entry inside a transaction.
@@ -136,6 +138,8 @@ type JournalRecord struct {
 	CreatedAt                   time.Time
 	UpdatedAt                   time.Time
 	TombstonedAt                *time.Time
+	// Import is set on a bank line and only there.
+	Import *ImportDetails
 }
 
 // CreateInput contains fields for creating a transaction.
@@ -255,6 +259,8 @@ type ListOptions struct {
 	Filter             *ResolvedFilter
 	TransactionClasses []TransactionClass
 	Search             *string
+	// SuggestCategories adds a CategorySuggestion to each plain import of the page.
+	SuggestCategories bool
 }
 
 // PagePosition contains a transaction page's effective offset and matching total without its rows.
@@ -309,6 +315,15 @@ type BulkAccountReplaceResponse struct {
 type BulkAccountReplaceTarget struct {
 	TransactionID int64
 	UpdatedAt     time.Time
+	// PendingDate and PostedDate are the settlement that a replaced system:suspense record takes; nil leaves a record's own.
+	PendingDate *time.Time
+	PostedDate  *time.Time
+}
+
+// BulkAccountReplacement is what every replaced record gets. A nil CategoryID leaves each record's own.
+type BulkAccountReplacement struct {
+	AccountID  int64
+	CategoryID *int64
 }
 
 // TransactionClass is the derived user-facing transaction class.
@@ -411,10 +426,38 @@ type Repository interface {
 	BulkUpdateTags(context.Context, []int64, []int64, []int64) (int, error)
 	BulkSetMember(context.Context, []int64, *int64) (int, error)
 	BulkReassignAccount(context.Context, []int64, int64, []*time.Time, []*time.Time) (int, error)
-	BulkReplaceAccount(context.Context, []BulkAccountReplaceTarget, int64, int64) (int, error)
+	BulkReplaceAccount(context.Context, []BulkAccountReplaceTarget, int64, BulkAccountReplacement) (int, error)
 	BulkSetSettlement(context.Context, []int64, []*time.Time, []*time.Time) (int, error)
 	BulkSetReconciliation(context.Context, []int64, ReconciliationStatus) (int, error)
 	BackfillMissingAmountUSD(context.Context) error
+	// BankLines returns the bank lines that carry one of a provider's ids, whatever their state.
+	BankLines(ctx context.Context, provider string, ids []string) ([]BankLine, error)
+	// AddImportDetails makes a record a bank line, and SetImportDetails stores what the bank says about it now.
+	AddImportDetails(ctx context.Context, recordID int64, facts BankFacts) error
+	SetImportDetails(ctx context.Context, recordID int64, facts BankFacts) error
+	SetBankLineID(ctx context.Context, recordID int64, id string) error
+	// MarkBankDeleted frees the id of a deleted bank line and marks the line, together with those that the bank took back from the
+	// transaction before when it is deleted now.
+	MarkBankDeleted(ctx context.Context, transactionID int64, recordID int64) error
+	// RestoreBankDeleted reactivates a record that the bank deleted. A transaction that was deleted returns with the records deleted
+	// together with it, but for other lines that the bank deleted and records whose account, category, member or tag is gone. The
+	// record itself returns without its member and tags when one of them is gone.
+	RestoreBankDeleted(ctx context.Context, transactionID int64, recordID int64) error
+	// BankLinesByRecord reads the bank lines that records are, whatever their state, keyed by record.
+	BankLinesByRecord(ctx context.Context, recordIDs []int64) (map[int64]BankLine, error)
+	// MoveBankLines gives each bank line, id and import details, to another record, all at once. A record that gives one away and
+	// gets none is no bank line any more.
+	MoveBankLines(ctx context.Context, toByFrom map[int64]int64) error
+	SetRecordSource(ctx context.Context, recordID int64, source Source) error
+	// TombstoneRecord deletes one record of a transaction that stays.
+	TombstoneRecord(ctx context.Context, recordID int64) error
+	// ReactivateRecord brings back a deleted transaction with one of its records.
+	ReactivateRecord(ctx context.Context, transactionID int64, recordID int64) error
+	// TransactionsIncludingDeleted reads transactions in the order of the ids, a deleted one with the records deleted together with it.
+	TransactionsIncludingDeleted(ctx context.Context, transactionIDs []int64) ([]Transaction, error)
+	// LatestReconciledAlike returns, for each transaction that has one, the active transaction with the latest initiated date that
+	// holds a reconciled bank line of the same merchant, or of the same description when its own bank line has no merchant.
+	LatestReconciledAlike(ctx context.Context, transactionIDs []int64) (map[int64]int64, error)
 }
 
 // AccountReferenceValidator resolves active account references for transaction validation.
@@ -690,41 +733,8 @@ func (s *Service) Replace(ctx context.Context, id int64, input UpdateInput) (Tra
 		if current.LifecycleStatus != LifecycleStatusActive {
 			return services.InvalidRequest("only active transactions can be replaced")
 		}
-		currentByID := journalRecordsByID(current.Records)
-		desired, recordIDs, err := desiredReplacement(currentByID, input)
-		if err != nil {
-			return err
-		}
-		if err := validateTransactionInput(desired, true); err != nil {
-			return err
-		}
-		if err := s.inferReplacementMissingAmountUSD(ctx, &desired, currentByID, recordIDs); err != nil {
-			return err
-		}
-		persistInput, err := s.preparePersistInput(ctx, desired, LifecycleStatusActive, s.clock.Now().UTC())
-		if err != nil {
-			return err
-		}
-		persistInput.ExpectedUpdatedAt = &current.UpdatedAt
-		for index := range persistInput.Records {
-			persistInput.Records[index].RecordID = recordIDs[index]
-		}
-		replaced, err := s.repo.Replace(ctx, id, persistInput)
-		if errors.Is(err, services.ErrInvalidReference) {
-			return services.InvalidRequest("transaction references missing or inactive resource")
-		}
-		if errors.Is(err, services.ErrNotFound) {
-			return services.NotFound("transaction not found")
-		}
-		if errors.Is(err, services.ErrPreconditionFailed) {
-			return services.PreconditionFailed("transaction changed since it was read")
-		}
-		if errors.Is(err, ErrImportedRecordRemoval) {
-			return services.Conflict("imported journal records must be retained by complete replacement")
-		}
-		if errors.Is(err, ErrLinkedRecordRemoval) {
-			return services.Conflict("linked journal records cannot be removed by complete replacement")
-		}
+		input.Records = reconciledWithBankLine(journalRecordsByID(current.Records), input.Records)
+		replaced, err := s.replaceCurrent(ctx, current, input)
 		if err != nil {
 			return err
 		}
@@ -743,6 +753,50 @@ func (s *Service) Replace(ctx context.Context, id int64, input UpdateInput) (Tra
 	}
 
 	return transaction, nil
+}
+
+// replaceCurrent validates and persists the complete desired state of a transaction that was just read.
+func (s *Service) replaceCurrent(ctx context.Context, current Transaction, input UpdateInput) (Transaction, error) {
+	currentByID := journalRecordsByID(current.Records)
+	desired, recordIDs, err := desiredReplacement(currentByID, input)
+	if err != nil {
+		return Transaction{}, err
+	}
+	if err := validateTransactionInput(desired, true); err != nil {
+		return Transaction{}, err
+	}
+	if err := s.inferReplacementMissingAmountUSD(ctx, &desired, currentByID, recordIDs); err != nil {
+		return Transaction{}, err
+	}
+	persistInput, err := s.preparePersistInput(ctx, desired, LifecycleStatusActive, s.clock.Now().UTC())
+	if err != nil {
+		return Transaction{}, err
+	}
+	persistInput.ExpectedUpdatedAt = &current.UpdatedAt
+	for index := range persistInput.Records {
+		persistInput.Records[index].RecordID = recordIDs[index]
+	}
+	replaced, err := s.repo.Replace(ctx, current.ID, persistInput)
+	if errors.Is(err, services.ErrInvalidReference) {
+		return Transaction{}, services.InvalidRequest("transaction references missing or inactive resource")
+	}
+	if errors.Is(err, services.ErrNotFound) {
+		return Transaction{}, services.NotFound("transaction not found")
+	}
+	if errors.Is(err, services.ErrPreconditionFailed) {
+		return Transaction{}, services.PreconditionFailed("transaction changed since it was read")
+	}
+	if errors.Is(err, ErrImportedRecordRemoval) {
+		return Transaction{}, services.Conflict("imported journal records must be retained by complete replacement")
+	}
+	if errors.Is(err, ErrLinkedRecordRemoval) {
+		return Transaction{}, services.Conflict("linked journal records cannot be removed by complete replacement")
+	}
+	if err != nil {
+		return Transaction{}, err
+	}
+
+	return replaced, nil
 }
 
 func validateUpdateRecordShapes(records []UpdateJournalRecordInput) error {
@@ -958,6 +1012,15 @@ func (s *Service) Restore(ctx context.Context, id int64) (Transaction, error) {
 
 // List returns transactions with nested journal records.
 func (s *Service) List(ctx context.Context, opts ListOptions) (ListResult, error) {
+	result, err := s.listTransactions(ctx, opts)
+	if err != nil || !opts.SuggestCategories {
+		return result, err
+	}
+
+	return result, s.suggestCategories(ctx, result.Items)
+}
+
+func (s *Service) listTransactions(ctx context.Context, opts ListOptions) (ListResult, error) {
 	validatedOpts, err := validateTransactionListOptions(opts)
 	if err != nil {
 		return ListResult{}, err
@@ -1473,8 +1536,11 @@ func (s *Service) BulkReassignAccount(ctx context.Context, recordIDs []int64, ac
 	return bulkRecordOperationResponse(recordIDs, count), nil
 }
 
-// BulkReplaceAccount replaces one common non-system account across selected active transactions.
-func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64, sourceAccountID int64, replacementAccountID int64) (BulkAccountReplaceResponse, error) {
+// BulkReplaceAccount replaces one common account across selected active transactions. The only system account it replaces is
+// system:suspense. A flow account takes over such a record with replacementCategoryID, anywhere. An owned or party account takes it
+// over with the settlement of the transaction's one bank line, and only where there is exactly one. Any other record keeps its own
+// category.
+func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64, sourceAccountID int64, replacementAccountID int64, replacementCategoryID *int64) (BulkAccountReplaceResponse, error) {
 	if err := validatePositiveUniqueIDs("transaction_ids", transactionIDs); err != nil {
 		return BulkAccountReplaceResponse{}, err
 	}
@@ -1511,11 +1577,25 @@ func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64
 		if err != nil {
 			return err
 		}
-		if source.AccountType == accounts.AccountTypeSystem || replacement.AccountType == accounts.AccountTypeSystem {
-			return services.InvalidRequest("source and replacement accounts must be non-system accounts")
+		isSuspense := source.FQN == SuspenseFQN
+		if source.AccountType == accounts.AccountTypeSystem && !isSuspense || replacement.AccountType == accounts.AccountTypeSystem {
+			return services.InvalidRequest("source and replacement accounts must be non-system accounts, except system:suspense as the source")
 		}
-		if !accountReplaceTypesCompatible(source.AccountType, replacement.AccountType) {
+		if !isSuspense && !accountReplaceTypesCompatible(source.AccountType, replacement.AccountType) {
 			return services.InvalidRequest("source and replacement accounts must both be balance accounts or both be flow accounts")
+		}
+		if !isSuspense || replacement.AccountType != accounts.AccountTypeFlow {
+			replacementCategoryID = nil
+		}
+		var category categories.Reference
+		if replacementCategoryID != nil {
+			category, err = s.categories.ValidateActiveReference(ctx, *replacementCategoryID, categories.ReferenceOptions{AllowHidden: true})
+			if errors.Is(err, services.ErrInvalidReference) {
+				return services.InvalidRequest("category missing or inactive resource")
+			}
+			if err != nil {
+				return err
+			}
 		}
 
 		recordReferences := make([]accounts.RecordReference, 0)
@@ -1535,10 +1615,15 @@ func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64
 			if transaction.LifecycleStatus != LifecycleStatusActive {
 				return services.InvalidRequest("accounts can only change on active transactions")
 			}
-			targets = append(targets, BulkAccountReplaceTarget{
-				TransactionID: transaction.ID,
-				UpdatedAt:     transaction.UpdatedAt,
-			})
+			target := BulkAccountReplaceTarget{TransactionID: transaction.ID, UpdatedAt: transaction.UpdatedAt}
+			if isSuspense && replacement.AccountType != accounts.AccountTypeFlow {
+				bank := onlyBankLine(transaction)
+				if bank == nil {
+					return services.InvalidRequest("an owned or party account can only replace system:suspense on transactions that hold exactly one bank line, because it takes that line's settlement")
+				}
+				target.PendingDate, target.PostedDate = bank.PendingDate, bank.PostedDate
+			}
+			targets = append(targets, target)
 
 			matched := false
 			for recordIndex := range transaction.Records {
@@ -1557,6 +1642,9 @@ func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64
 				record.AccountID = replacementAccountID
 				record.AccountFQN = replacement.FQN
 				record.AccountType = replacement.AccountType
+				if isSuspense {
+					record.CategoryID, record.EconomicIntent = replacementCategoryID, category.EconomicIntent
+				}
 			}
 			if !matched {
 				return accountReplaceSourceNotCommonError()
@@ -1573,7 +1661,7 @@ func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64
 			return err
 		}
 
-		updatedRecords, err := s.repo.BulkReplaceAccount(ctx, targets, sourceAccountID, replacementAccountID)
+		updatedRecords, err := s.repo.BulkReplaceAccount(ctx, targets, sourceAccountID, BulkAccountReplacement{AccountID: replacementAccountID, CategoryID: replacementCategoryID})
 		switch {
 		case errors.Is(err, ErrExpectedRecurringMutation),
 			errors.Is(err, ErrInactiveTransactionMutation),
@@ -1698,10 +1786,15 @@ func (s *Service) BulkSetReconciliation(ctx context.Context, recordIDs []int64, 
 	if err := validateReconciliationStatus(0, status); err != nil {
 		return BulkRecordOperationResponse{}, services.InvalidRequest("reconciliation_status must be reconciled or unreconciled")
 	}
-	if err := s.validateSelectedActiveRecords(ctx, recordIDs); err != nil {
+	affected, err := s.selectedActiveRecords(ctx, recordIDs)
+	if err != nil {
 		return BulkRecordOperationResponse{}, err
 	}
-	updated, err := s.repo.BulkSetReconciliation(ctx, recordIDs, status)
+	changed := recordIDs
+	if status == ReconciliationStatusReconciled {
+		changed = withWholeBankLines(recordIDs, affected)
+	}
+	updated, err := s.repo.BulkSetReconciliation(ctx, changed, status)
 	if errors.Is(err, ErrExpectedRecurringMutation) {
 		return BulkRecordOperationResponse{}, expectedRecurringMutationError()
 	}
@@ -2087,19 +2180,20 @@ func (s *Service) normalizedBulkReassignmentSettlement(recordIDs []int64, affect
 	return pendingDates, postedDates, nil
 }
 
-func (s *Service) validateSelectedActiveRecords(ctx context.Context, recordIDs []int64) error {
+// selectedActiveRecords returns the transactions of the selected records, once every one of them may change.
+func (s *Service) selectedActiveRecords(ctx context.Context, recordIDs []int64) ([]Transaction, error) {
 	affected, err := s.repo.TransactionsByRecordIDs(ctx, recordIDs)
 	if errors.Is(err, services.ErrInvalidReference) {
-		return services.InvalidRequest("records missing or inactive resource")
+		return nil, services.InvalidRequest("records missing or inactive resource")
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	selected := idSet(recordIDs)
 	found := map[int64]struct{}{}
 	for _, transaction := range affected {
 		if transaction.LifecycleStatus != LifecycleStatusActive {
-			return services.InvalidRequest("records can only change on active transactions")
+			return nil, services.InvalidRequest("records can only change on active transactions")
 		}
 		for _, record := range transaction.Records {
 			if _, ok := selected[record.ID]; !ok {
@@ -2109,9 +2203,9 @@ func (s *Service) validateSelectedActiveRecords(ctx context.Context, recordIDs [
 		}
 	}
 	if len(found) != len(selected) {
-		return services.InvalidRequest("records missing or inactive resource")
+		return nil, services.InvalidRequest("records missing or inactive resource")
 	}
-	return nil
+	return affected, nil
 }
 
 func (s *Service) semanticDictionaries(ctx context.Context, records []JournalRecordInput) (semanticDictionaries, error) {

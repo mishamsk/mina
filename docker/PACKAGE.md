@@ -13,7 +13,7 @@
 - `/data/mina.duckdb` and `/cache` are separate project-scoped named volumes. Cache is rebuildable; config, database, and backups are durable user state.
 - `docker compose down` preserves named volumes. `down --volumes` or explicit volume removal destroys database and cache state.
 - Compose passes `MINA_DATABASE_ENCRYPTION_KEY` from the environment or `.env`; the image, Compose file, and config template do not contain it. Keep `.env` private and store the encryption key separately from database files and backups.
-- Compose passes `MINA_PLAID_CLIENT_ID`, `MINA_PLAID_SECRET`, and `MINA_PLAID_ENVIRONMENT` from the environment or `.env`; a name that is unset there stays unset in the container. Bank connections live in `provider-plaid.json` on the config bind.
+- Compose passes `MINA_PLAID_CLIENT_ID`, `MINA_PLAID_SECRET`, `MINA_PLAID_ENVIRONMENT`, and `MINA_PLAID_LOAD_SCHEDULE_UTC` from the environment or `.env`; a name that is unset there stays unset in the container. Bank connections live in `provider-plaid.json` on the config bind.
 - The entrypoint uses `umask 077`; newly created config, database, backup, and cache files must not grant group or other access.
 
 ## Initialization and Restore

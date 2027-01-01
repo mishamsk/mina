@@ -36,6 +36,7 @@ func (s *strictServer) ListTransactions(ctx context.Context, request openapi.Lis
 		Page:               pageRead(request.Params.PageId, request.Params.Input),
 		TransactionClasses: transactionAPIClassSlice(request.Params.TransactionClass),
 		Search:             request.Params.Search,
+		SuggestCategories:  boolParam(request.Params.SuggestCategories),
 	})
 	if err != nil {
 		return nil, err
@@ -115,7 +116,7 @@ func (s *strictServer) CreateExchangeTransaction(ctx context.Context, request op
 	if err != nil {
 		return nil, err
 	}
-	return openapi.CreateExchangeTransaction201JSONResponse(transactionAPIResponse(transaction)), nil
+	return openapi.CreateExchangeTransaction201JSONResponse(transactionAPIResponse(transaction, false)), nil
 }
 
 func (s *strictServer) GetTransactionMonthTotals(ctx context.Context, request openapi.GetTransactionMonthTotalsRequestObject) (openapi.GetTransactionMonthTotalsResponseObject, error) {
@@ -138,7 +139,7 @@ func (s *strictServer) CreateTransaction(ctx context.Context, request openapi.Cr
 		return nil, err
 	}
 
-	return openapi.CreateTransaction201JSONResponse(transactionAPIResponse(transaction)), nil
+	return openapi.CreateTransaction201JSONResponse(transactionAPIResponse(transaction, false)), nil
 }
 
 func (s *strictServer) CreateSpendTransaction(ctx context.Context, request openapi.CreateSpendTransactionRequestObject) (openapi.CreateSpendTransactionResponseObject, error) {
@@ -166,7 +167,7 @@ func (s *strictServer) CreateSpendTransaction(ctx context.Context, request opena
 		return nil, err
 	}
 
-	return openapi.CreateSpendTransaction201JSONResponse(transactionAPIResponse(transaction)), nil
+	return openapi.CreateSpendTransaction201JSONResponse(transactionAPIResponse(transaction, false)), nil
 }
 
 func (s *strictServer) CreateIncomeTransaction(ctx context.Context, request openapi.CreateIncomeTransactionRequestObject) (openapi.CreateIncomeTransactionResponseObject, error) {
@@ -194,7 +195,7 @@ func (s *strictServer) CreateIncomeTransaction(ctx context.Context, request open
 		return nil, err
 	}
 
-	return openapi.CreateIncomeTransaction201JSONResponse(transactionAPIResponse(transaction)), nil
+	return openapi.CreateIncomeTransaction201JSONResponse(transactionAPIResponse(transaction, false)), nil
 }
 
 func (s *strictServer) CreateRefundTransaction(ctx context.Context, request openapi.CreateRefundTransactionRequestObject) (openapi.CreateRefundTransactionResponseObject, error) {
@@ -222,7 +223,7 @@ func (s *strictServer) CreateRefundTransaction(ctx context.Context, request open
 		return nil, err
 	}
 
-	return openapi.CreateRefundTransaction201JSONResponse(transactionAPIResponse(transaction)), nil
+	return openapi.CreateRefundTransaction201JSONResponse(transactionAPIResponse(transaction, false)), nil
 }
 
 func (s *strictServer) CreateTransferTransaction(ctx context.Context, request openapi.CreateTransferTransactionRequestObject) (openapi.CreateTransferTransactionResponseObject, error) {
@@ -249,7 +250,7 @@ func (s *strictServer) CreateTransferTransaction(ctx context.Context, request op
 		return nil, err
 	}
 
-	return openapi.CreateTransferTransaction201JSONResponse(transactionAPIResponse(transaction)), nil
+	return openapi.CreateTransferTransaction201JSONResponse(transactionAPIResponse(transaction, false)), nil
 }
 
 func (s *strictServer) DeleteTransaction(ctx context.Context, request openapi.DeleteTransactionRequestObject) (openapi.DeleteTransactionResponseObject, error) {
@@ -266,7 +267,7 @@ func (s *strictServer) GetTransaction(ctx context.Context, request openapi.GetTr
 		return nil, err
 	}
 
-	return openapi.GetTransaction200JSONResponse(transactionAPIResponse(transaction)), nil
+	return openapi.GetTransaction200JSONResponse(transactionAPIResponse(transaction, true)), nil
 }
 
 func (s *strictServer) ConfirmExpectedTransaction(ctx context.Context, request openapi.ConfirmExpectedTransactionRequestObject) (openapi.ConfirmExpectedTransactionResponseObject, error) {
@@ -281,7 +282,7 @@ func (s *strictServer) ConfirmExpectedTransaction(ctx context.Context, request o
 	if err != nil {
 		return nil, err
 	}
-	return openapi.ConfirmExpectedTransaction200JSONResponse(transactionAPIResponse(transaction)), nil
+	return openapi.ConfirmExpectedTransaction200JSONResponse(transactionAPIResponse(transaction, false)), nil
 }
 
 func (s *strictServer) DismissExpectedTransaction(ctx context.Context, request openapi.DismissExpectedTransactionRequestObject) (openapi.DismissExpectedTransactionResponseObject, error) {
@@ -297,7 +298,7 @@ func (s *strictServer) CancelTransaction(ctx context.Context, request openapi.Ca
 		return nil, err
 	}
 
-	return openapi.CancelTransaction200JSONResponse(transactionAPIResponse(transaction)), nil
+	return openapi.CancelTransaction200JSONResponse(transactionAPIResponse(transaction, false)), nil
 }
 
 func (s *strictServer) RestoreTransaction(ctx context.Context, request openapi.RestoreTransactionRequestObject) (openapi.RestoreTransactionResponseObject, error) {
@@ -305,7 +306,7 @@ func (s *strictServer) RestoreTransaction(ctx context.Context, request openapi.R
 	if err != nil {
 		return nil, err
 	}
-	return openapi.RestoreTransaction200JSONResponse(transactionAPIResponse(transaction)), nil
+	return openapi.RestoreTransaction200JSONResponse(transactionAPIResponse(transaction, false)), nil
 }
 
 func (s *strictServer) ReplaceTransaction(ctx context.Context, request openapi.ReplaceTransactionRequestObject) (openapi.ReplaceTransactionResponseObject, error) {
@@ -324,7 +325,7 @@ func (s *strictServer) ReplaceTransaction(ctx context.Context, request openapi.R
 		return nil, err
 	}
 
-	return openapi.ReplaceTransaction200JSONResponse(transactionAPIResponse(transaction)), nil
+	return openapi.ReplaceTransaction200JSONResponse(transactionAPIResponse(transaction, false)), nil
 }
 
 func (s *strictServer) SearchJournalRecords(ctx context.Context, request openapi.SearchJournalRecordsRequestObject) (openapi.SearchJournalRecordsResponseObject, error) {
@@ -339,7 +340,7 @@ func (s *strictServer) SearchJournalRecords(ctx context.Context, request openapi
 	}
 
 	return openapi.SearchJournalRecords200JSONResponse{
-		Records:    journalRecordAPIResponses(records.Items),
+		Records:    journalRecordAPIResponses(records.Items, true),
 		TotalCount: records.TotalCount,
 	}, nil
 }
@@ -354,7 +355,7 @@ func (s *strictServer) SearchAccountJournalRecords(ctx context.Context, request 
 	if err != nil {
 		return nil, err
 	}
-	responses := journalRecordAPIResponses(records.Items)
+	responses := journalRecordAPIResponses(records.Items, true)
 
 	if boolParam(request.Params.IncludeRunningBalance) && len(records.Items) > 0 {
 		currentLimits, err := s.deps.CreditLimits.CurrentByAccounts(
@@ -427,6 +428,7 @@ func (s *strictServer) BulkReplaceTransactionAccount(ctx context.Context, reques
 		request.Body.TransactionIds,
 		request.Body.SourceAccountId,
 		request.Body.ReplacementAccountId,
+		request.Body.CategoryId,
 	)
 	if err != nil {
 		return nil, err
@@ -671,8 +673,9 @@ func updateJournalRecordAPIInputs(records []openapi.UpdateTransactionRequest_Rec
 	return inputs, nil
 }
 
-func transactionAPIResponse(transaction transactions.Transaction) openapi.Transaction {
-	return openapi.Transaction{
+// transactionAPIResponse includes a bank line's raw payload only in answers to reads, because the audit log keeps answers to writes.
+func transactionAPIResponse(transaction transactions.Transaction, includeRawPayload bool) openapi.Transaction {
+	response := openapi.Transaction{
 		TransactionId:             transaction.ID,
 		Etag:                      services.ETag(transaction.UpdatedAt),
 		InitiatedDate:             openAPIDate(transaction.InitiatedDate),
@@ -689,14 +692,22 @@ func transactionAPIResponse(transaction transactions.Transaction) openapi.Transa
 		CreatedAt:                 transaction.CreatedAt.UTC(),
 		UpdatedAt:                 transaction.UpdatedAt.UTC(),
 		TombstonedAt:              nullableTimestampTime(transaction.TombstonedAt),
-		Records:                   journalRecordAPIResponses(transaction.Records),
+		Records:                   journalRecordAPIResponses(transaction.Records, includeRawPayload),
 	}
+	if suggested := transaction.CategorySuggestion; suggested != nil {
+		response.CategorySuggestion = &openapi.TransactionCategorySuggestion{
+			AccountId: suggested.AccountID, CategoryId: suggested.CategoryID, TransactionId: suggested.TransactionID,
+		}
+	}
+
+	return response
 }
 
+// transactionAPIResponses answers reads.
 func transactionAPIResponses(transactions []transactions.Transaction) []openapi.Transaction {
 	responses := make([]openapi.Transaction, 0, len(transactions))
 	for _, transaction := range transactions {
-		responses = append(responses, transactionAPIResponse(transaction))
+		responses = append(responses, transactionAPIResponse(transaction, true))
 	}
 
 	return responses
@@ -717,7 +728,7 @@ func transactionMonthTotalAPIResponse(total transactions.MonthActivityTotal) ope
 	}
 }
 
-func journalRecordAPIResponse(record transactions.JournalRecord) openapi.JournalRecord {
+func journalRecordAPIResponse(record transactions.JournalRecord, includeRawPayload bool) openapi.JournalRecord {
 	amountUSD := nullableDecimalString(record.AmountUSD)
 
 	return openapi.JournalRecord{
@@ -744,16 +755,41 @@ func journalRecordAPIResponse(record transactions.JournalRecord) openapi.Journal
 		Source:                  openapi.Source(record.Source),
 		ExternalId:              record.ExternalID,
 		ExternalSystem:          record.ExternalSystem,
+		ImportDetails:           importDetailsAPIResponse(record.Import, includeRawPayload),
 		CreatedAt:               record.CreatedAt.UTC(),
 		UpdatedAt:               record.UpdatedAt.UTC(),
 		TombstonedAt:            nullableTimestampTime(record.TombstonedAt),
 	}
 }
 
-func journalRecordAPIResponses(records []transactions.JournalRecord) []openapi.JournalRecord {
+func importDetailsAPIResponse(details *transactions.ImportDetails, includeRawPayload bool) *openapi.ImportDetails {
+	if details == nil {
+		return nil
+	}
+	response := &openapi.ImportDetails{
+		Description:    nullableText(details.Description),
+		MerchantName:   nullableText(details.Merchant),
+		BankCategory:   nullableText(details.Category),
+		Status:         openapi.SettlementStatus(details.Status),
+		AuthorizedDate: nullableOpenAPIDate(details.AuthorizedDay),
+		AuthorizedAt:   nullableOpenAPITimestamp(details.AuthorizedAt),
+		BankDate:       openAPIDate(details.Day),
+		BankDateAt:     nullableOpenAPITimestamp(details.At),
+		Amount:         details.Amount.String(),
+		Currency:       details.Currency,
+		BankDeletedAt:  nullableOpenAPITimestamp(details.BankDeletedAt),
+	}
+	if includeRawPayload {
+		response.RawPayload = details.RawPayload
+	}
+
+	return response
+}
+
+func journalRecordAPIResponses(records []transactions.JournalRecord, includeRawPayload bool) []openapi.JournalRecord {
 	responses := make([]openapi.JournalRecord, 0, len(records))
 	for _, record := range records {
-		responses = append(responses, journalRecordAPIResponse(record))
+		responses = append(responses, journalRecordAPIResponse(record, includeRawPayload))
 	}
 
 	return responses

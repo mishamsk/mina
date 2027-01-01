@@ -1,8 +1,6 @@
 package plaid
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"time"
 
@@ -15,7 +13,6 @@ import (
 var Configuration = providerconfig.Declaration{ProviderID: "plaid", Version: 1}
 
 type document struct {
-	HouseholdID string       `json:"household_id"`
 	Connections []connection `json:"connections"`
 }
 
@@ -36,11 +33,11 @@ type connection struct {
 	InstitutionID   string        `json:"institution_id"`
 	InstitutionName string        `json:"institution_name"`
 	Environment     string        `json:"environment"`
-	ClientIDDigest  string        `json:"client_id_digest"`
 	BankAccounts    []bankAccount `json:"bank_accounts"`
 }
 
 type bankAccount struct {
+	Handle     string  `json:"handle"`
 	AccountID  string  `json:"account_id"`
 	Name       string  `json:"name"`
 	LastDigits string  `json:"last_digits,omitempty"`
@@ -75,19 +72,26 @@ func (d *civilDay) UnmarshalText(text []byte) (err error) {
 	return err
 }
 
+func mappingOf(choice bankfeeds.Mapping) mapping {
+	stored := mapping{DoNotImport: choice.State == bankfeeds.MappingDoNotImport}
+	if choice.Account != nil {
+		stored.Account = &mappedAccount{
+			ID: choice.Account.ID, CreatedAt: choice.Account.CreatedAt, Name: choice.Account.Name, FirstDay: civilDay{choice.Account.FirstDay},
+		}
+	}
+	return stored
+}
+
 func (m mapping) view() bankfeeds.Mapping {
 	switch {
 	case m.Account != nil:
-		return bankfeeds.Mapping{State: bankfeeds.MappingMapped, AccountID: &m.Account.ID, FirstDay: &m.Account.FirstDay.CivilDate}
+		return bankfeeds.Mapping{State: bankfeeds.MappingMapped, Account: &bankfeeds.MappedAccount{
+			MinaAccount: bankfeeds.MinaAccount{ID: m.Account.ID, CreatedAt: m.Account.CreatedAt, Name: m.Account.Name},
+			FirstDay:    m.Account.FirstDay.CivilDate,
+		}}
 	case m.DoNotImport:
 		return bankfeeds.Mapping{State: bankfeeds.MappingDoNotImport}
 	default:
 		return bankfeeds.Mapping{State: bankfeeds.MappingUndecided}
 	}
-}
-
-// clientIDDigest tells whether a connection was made with the running client id without storing that id.
-func clientIDDigest(clientID string) string {
-	digest := sha256.Sum256([]byte(clientID))
-	return hex.EncodeToString(digest[:])
 }

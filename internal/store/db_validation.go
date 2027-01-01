@@ -20,7 +20,7 @@ import (
 )
 
 // PinnedMigrationContentHash is the validator-reviewed sha256 of embedded migration SQL.
-const PinnedMigrationContentHash = "cc957520143af68c82bebea187be919f226c13a24d57b4683c5b97e9c3b8df6b"
+const PinnedMigrationContentHash = "5d383c62b7700278c27e21523b2194880a1e2966b0fc33169d0278540756324c"
 
 const validationTrimSpaceCharactersSQL = `' ' || ` +
 	`chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || ` +
@@ -209,6 +209,9 @@ func (s *DBValidationStore) InvariantFindings(ctx context.Context) ([]dbvalidati
 		s.memoWhitespaceFindings,
 		s.householdConfigFindings,
 		s.inflationIndexObservationFindings,
+		s.duplicateImportDetailsFindings,
+		s.duplicateBankLineIDFindings,
+		s.matchLinkAbsorbedRecordFindings,
 	}
 	for _, check := range queryChecks {
 		checkFindings, err := check(ctx)
@@ -254,6 +257,32 @@ func (s *DBValidationStore) inflationIndexObservationFindings(ctx context.Contex
 SELECT 1 FROM `+s.db.accountingName("inflation_index_observation")+`
 WHERE index_value <= 0 OR month <> date_trunc('month', month) OR source = '' OR series = ''
 )`, dbvalidation.SeverityError, "inflation_index_observation contains a non-positive value, a date that is not the first of its month, or an empty source or series")
+}
+
+func (s *DBValidationStore) duplicateImportDetailsFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
+	return s.existsFinding(ctx, `SELECT EXISTS (
+SELECT 1 FROM `+s.db.accountingName("import_details")+`
+GROUP BY record_id
+HAVING COUNT(*) > 1
+)`, dbvalidation.SeverityError, "a journal record has more than one import_details row")
+}
+
+// duplicateBankLineIDFindings counts tombstoned records too: a line that a person deleted keeps its id.
+func (s *DBValidationStore) duplicateBankLineIDFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
+	return s.existsFinding(ctx, `SELECT EXISTS (
+SELECT 1 FROM `+s.db.accountingName("import_details")+` AS details
+JOIN `+s.db.accountingName("journal_record")+` AS jr ON jr.record_id = details.record_id
+WHERE jr.external_id IS NOT NULL
+GROUP BY jr.external_system, jr.external_id
+HAVING COUNT(*) > 1
+)`, dbvalidation.SeverityError, "two bank lines share a provider id")
+}
+
+func (s *DBValidationStore) matchLinkAbsorbedRecordFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
+	return s.existsFinding(ctx, `SELECT EXISTS (
+SELECT 1 FROM `+s.db.accountingName("match_link")+`
+WHERE (state = CAST('APPROVED' AS `+s.db.accountingName("match_link_state")+`)) <> (absorbed_record_id IS NOT NULL)
+)`, dbvalidation.SeverityError, "match_link names an absorbed record without being approved, or is approved without naming one")
 }
 
 func (s *DBValidationStore) fixedSystemAccountFindings(ctx context.Context) ([]dbvalidation.Finding, error) {
@@ -1033,12 +1062,6 @@ func activeUniquenessChecks() []activeUniquenessCheck {
 			},
 		},
 		{
-			message: "duplicate active imported_record_metadata.record_id",
-			query: func(s *DBValidationStore) string {
-				return duplicateActiveQuery(s, "imported_record_metadata", "record_id")
-			},
-		},
-		{
 			message: "duplicate active member.name",
 			query: func(s *DBValidationStore) string {
 				return duplicateActiveQuery(s, "member", "name")
@@ -1131,6 +1154,8 @@ type validationReference struct {
 	kind                  validationReferenceKind
 	severity              dbvalidation.Severity
 	allowTombstonedParent bool
+	// childNeverTombstoned marks a child table without a tombstoned_at column.
+	childNeverTombstoned bool
 }
 
 func validationReferences() []validationReference {
@@ -1140,7 +1165,10 @@ func validationReferences() []validationReference {
 		{childTable: "journal_record", childColumn: "category_id", parentTable: "category", parentColumn: "category_id", severity: dbvalidation.SeverityError},
 		{childTable: "journal_record", childColumn: "member_id", parentTable: "member", parentColumn: "member_id", severity: dbvalidation.SeverityWarning},
 		{childTable: "journal_record", childColumn: "tag_ids", parentTable: "tag", parentColumn: "tag_id", kind: validationReferenceArray, severity: dbvalidation.SeverityWarning},
-		{childTable: "imported_record_metadata", childColumn: "record_id", parentTable: "journal_record", parentColumn: "record_id", severity: dbvalidation.SeverityError, allowTombstonedParent: true},
+		{childTable: "import_details", childColumn: "record_id", parentTable: "journal_record", parentColumn: "record_id", severity: dbvalidation.SeverityError, allowTombstonedParent: true, childNeverTombstoned: true},
+		{childTable: "match_link", childColumn: "record_id", parentTable: "journal_record", parentColumn: "record_id", severity: dbvalidation.SeverityError, allowTombstonedParent: true, childNeverTombstoned: true},
+		{childTable: "match_link", childColumn: "other_record_id", parentTable: "journal_record", parentColumn: "record_id", severity: dbvalidation.SeverityError, allowTombstonedParent: true, childNeverTombstoned: true},
+		{childTable: "match_link", childColumn: "absorbed_record_id", parentTable: "journal_record", parentColumn: "record_id", severity: dbvalidation.SeverityError, allowTombstonedParent: true, childNeverTombstoned: true},
 		{childTable: "record_link", childColumn: "origin_record_id", parentTable: "journal_record", parentColumn: "record_id", severity: dbvalidation.SeverityError},
 		{childTable: "record_link", childColumn: "settlement_record_id", parentTable: "journal_record", parentColumn: "record_id", severity: dbvalidation.SeverityError},
 		{childTable: "transaction", childColumn: "recurring_definition_id", parentTable: "recurring_definition", parentColumn: "recurring_definition_id", severity: dbvalidation.SeverityError, allowTombstonedParent: true},
@@ -1223,7 +1251,10 @@ func (s *DBValidationStore) scalarReferenceCounts(ctx context.Context, reference
 	if reference.parentColumn == "fqn" {
 		return s.fqnReferenceCounts(ctx, reference)
 	}
-	childPredicates := []string{"c.tombstoned_at IS NULL", "c." + QuoteIdentifier(reference.childColumn) + " IS NOT NULL"}
+	childPredicates := []string{"c." + QuoteIdentifier(reference.childColumn) + " IS NOT NULL"}
+	if !reference.childNeverTombstoned {
+		childPredicates = append(childPredicates, "c.tombstoned_at IS NULL")
+	}
 	childWhere := strings.Join(childPredicates, "\n  AND ")
 	query := `SELECT
 	COALESCE(SUM(CASE WHEN p.` + QuoteIdentifier(reference.parentColumn) + ` IS NULL THEN 1 ELSE 0 END), 0) AS missing_count,
@@ -1298,7 +1329,11 @@ WHERE c.tombstoned_at IS NULL
 }
 
 func (r validationReference) childMessage(parentState string) string {
-	return "active " + r.childTable + "." + r.childColumn + " references " + parentState + " " + r.parentTable
+	child := r.childTable + "." + r.childColumn
+	if !r.childNeverTombstoned {
+		child = "active " + child
+	}
+	return child + " references " + parentState + " " + r.parentTable
 }
 
 func migrationContentHash() (string, error) {

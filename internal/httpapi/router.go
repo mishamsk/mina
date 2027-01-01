@@ -23,6 +23,7 @@ import (
 	"github.com/mishamsk/mina/internal/services/health"
 	"github.com/mishamsk/mina/internal/services/householdconfig"
 	"github.com/mishamsk/mina/internal/services/inflation"
+	"github.com/mishamsk/mina/internal/services/matchlinks"
 	"github.com/mishamsk/mina/internal/services/members"
 	"github.com/mishamsk/mina/internal/services/operationruns"
 	"github.com/mishamsk/mina/internal/services/pages"
@@ -44,6 +45,7 @@ type Dependencies struct {
 	Inflation         *inflation.Service
 	Settings          *settingservice.Service
 	BankFeeds         *bankfeeds.Service
+	MatchLinks        *matchlinks.Service
 	Health            *health.Service
 	Operations        *operationruns.Service
 	Categories        *categories.Service

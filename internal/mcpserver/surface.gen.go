@@ -21,6 +21,38 @@ import (
 func Operations() []Operation {
 	return []Operation{
 		{
+			ID:          "approveMatchLinks",
+			Method:      "POST",
+			Path:        "/api/match-links/approve",
+			Summary:     "Approve one or several proposed match links.",
+			Description: "Merge the two records of proposed match links by their exact IDs, as the records are now. The bank line's own transaction is deleted and what discards lists is lost, so read both transactions and ask the person first. Name one link to approve any kind; with several, only exact expected bills and typed entries with a posted plain import that carries no work are merged. The answer lists what was merged and what was skipped with the reason.",
+			MCP: MCPOperation{
+				Group: "match_links", Name: "approve",
+				ReadOnly: false, Destructive: true, Idempotent: false, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"match_link_ids\":{\"items\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"maxItems\":500,\"minItems\":1,\"type\":\"array\"}},\"required\":[\"match_link_ids\"],\"type\":\"object\"}},\"required\":[\"body\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "match_link_ids",
+							Type:        "array",
+							Description: "",
+							Required:    true,
+							Array:       true,
+							ItemType:    "integer",
+						},
+					},
+					RequiredProperties: []string{"match_link_ids"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeApproveMatchLinks,
+		},
+		{
 			ID:          "bulkCategorizeJournalRecords",
 			Method:      "POST",
 			Path:        "/api/records/bulk/category",
@@ -107,11 +139,11 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/transactions/bulk/account-replace",
 			Summary:     "Replace one common account across selected transactions.",
-			Description: "Replace one non-system account on every matching active record across selected active transactions. Inspect all selected transactions first and require explicit user confirmation; the source must be common to all selections, balance/flow compatibility is enforced, and a single-currency replacement must match every affected source-record currency.",
+			Description: "Replace one non-system account on every matching active record across selected active transactions. To categorize imported bank lines, replace system:suspense by an expense or income counterparty with category_id, or by the owned or party account on the other side of a transfer, and then reconcile the records. Inspect all selected transactions first and require explicit user confirmation; the source must be common to all selections, balance/flow compatibility is enforced, and a single-currency replacement must match every affected source-record currency.",
 			MCP: MCPOperation{
 				Group: "transactions", Name: "account_replace",
 				ReadOnly: false, Destructive: true, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"replacement_account_id\":{\"description\":\"Distinct non-system account compatible with the source account.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"source_account_id\":{\"description\":\"Non-system account that must occur in at least one active journal record on every selected transaction.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"transaction_ids\":{\"description\":\"Active transaction identifiers whose matching source-account records will change.\",\"items\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true}},\"required\":[\"replacement_account_id\",\"source_account_id\",\"transaction_ids\"],\"type\":\"object\"}},\"required\":[\"body\"],\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"category_id\":{\"description\":\"Category of the records that a flow account takes over from `system:suspense`; ignored in any other replacement.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"replacement_account_id\":{\"description\":\"Distinct non-system account compatible with the source account.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"source_account_id\":{\"description\":\"Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense`.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"transaction_ids\":{\"description\":\"Active transaction identifiers whose matching source-account records will change.\",\"items\":{\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"minItems\":1,\"type\":\"array\",\"uniqueItems\":true}},\"required\":[\"replacement_account_id\",\"source_account_id\",\"transaction_ids\"],\"type\":\"object\"}},\"required\":[\"body\"],\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -119,6 +151,12 @@ func Operations() []Operation {
 					Required: true,
 					Type:     "object",
 					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "category_id",
+							Type:        "integer",
+							Description: "Category of the records that a flow account takes over from `system:suspense`; ignored in any other replacement.",
+							Required:    false,
+						},
 						{
 							Name:        "replacement_account_id",
 							Type:        "integer",
@@ -128,7 +166,7 @@ func Operations() []Operation {
 						{
 							Name:        "source_account_id",
 							Type:        "integer",
-							Description: "Non-system account that must occur in at least one active journal record on every selected transaction.",
+							Description: "Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense`.",
 							Required:    true,
 						},
 						{
@@ -344,6 +382,45 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeCancelTransaction,
+		},
+		{
+			ID:          "checkProviderSignIn",
+			Method:      "POST",
+			Path:        "/api/providers/{provider_id}/sign-ins/check",
+			Summary:     "Check a sign-in once.",
+			Description: "Ask the provider once whether a person has finished a sign-in, and save the connection when they have. Its state is pending, looks_like_existing with what matched, connected with the new connection's handle, repaired, exited, or expired. Mina never checks by itself. The bank accounts of a new connection, and those newly shared in a repair, start undecided and nothing is imported from them.",
+			MCP: MCPOperation{
+				Group: "providers", Name: "check_sign_in",
+				ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: true,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"handle\":{\"type\":\"string\"}},\"required\":[\"handle\"],\"type\":\"object\"},\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"body\",\"provider_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "handle",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"handle"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeCheckProviderSignIn,
 		},
 		{
 			ID:          "classifyTransaction",
@@ -898,6 +975,42 @@ func Operations() []Operation {
 			Invoke: invokeCreateIncomeTransaction,
 		},
 		{
+			ID:          "createMatchLink",
+			Method:      "POST",
+			Path:        "/api/match-links",
+			Summary:     "Propose a match link between two chosen records.",
+			Description: "Propose a match link between two journal records by their exact IDs when the finder missed it, for example because the days lie too far apart. At least one record must be a bank line, and the records decide the kind. It changes nothing in the books until the link is approved.",
+			MCP: MCPOperation{
+				Group: "match_links", Name: "link",
+				ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"other_record_id\":{\"description\":\"The other journal record.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"record_id\":{\"description\":\"One of the two journal records; at least one of them is a bank line.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"other_record_id\",\"record_id\"],\"type\":\"object\"}},\"required\":[\"body\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "other_record_id",
+							Type:        "integer",
+							Description: "The other journal record.",
+							Required:    true,
+						},
+						{
+							Name:        "record_id",
+							Type:        "integer",
+							Description: "One of the two journal records; at least one of them is a bank line.",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"other_record_id", "record_id"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeCreateMatchLink,
+		},
+		{
 			ID:          "createMember",
 			Method:      "POST",
 			Path:        "/api/members",
@@ -1381,6 +1494,51 @@ func Operations() []Operation {
 			Invoke: invokeCreateTransferTransaction,
 		},
 		{
+			ID:          "decideProviderSignIn",
+			Method:      "POST",
+			Path:        "/api/providers/{provider_id}/sign-ins/decide",
+			Summary:     "Accept or decline a sign-in that looks like an existing connection.",
+			Description: "Accept or decline a sign-in whose state is looks_like_existing. Accept only when the person wants a second connection at that bank, because it uses one more connection of the provider's plan. Any other sign-in is returned as it is.",
+			MCP: MCPOperation{
+				Group: "providers", Name: "decide_sign_in",
+				ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: true,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"accept\":{\"description\":\"True makes the connection; false drops the result.\",\"type\":\"boolean\"},\"handle\":{\"type\":\"string\"}},\"required\":[\"accept\",\"handle\"],\"type\":\"object\"},\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"body\",\"provider_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "accept",
+							Type:        "boolean",
+							Description: "True makes the connection; false drops the result.",
+							Required:    true,
+						},
+						{
+							Name:        "handle",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"accept", "handle"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeDecideProviderSignIn,
+		},
+		{
 			ID:          "deferRecurringDefinition",
 			Method:      "POST",
 			Path:        "/api/recurring-definitions/{recurring_definition_id}/defer",
@@ -1724,6 +1882,45 @@ func Operations() []Operation {
 			Invoke: invokeDeleteTransactionTemplate,
 		},
 		{
+			ID:          "disconnectProvider",
+			Method:      "POST",
+			Path:        "/api/providers/{provider_id}/disconnect",
+			Summary:     "Disconnect a bank.",
+			Description: "End one bank connection at the provider and remove it with its mappings from Mina. Imported transactions stay. It does not return a connection to the provider's plan, and connecting the bank again uses another one, so ask the person first.",
+			MCP: MCPOperation{
+				Group: "providers", Name: "disconnect",
+				ReadOnly: false, Destructive: true, Idempotent: false, OpenWorld: true,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"connection_handle\":{\"type\":\"string\"}},\"required\":[\"connection_handle\"],\"type\":\"object\"},\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"body\",\"provider_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "connection_handle",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"connection_handle"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeDisconnectProvider,
+		},
+		{
 			ID:          "dismissExpectedTransaction",
 			Method:      "POST",
 			Path:        "/api/transactions/{transaction_id}/dismiss-expected",
@@ -1745,6 +1942,20 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeDismissExpectedTransaction,
+		},
+		{
+			ID:          "findMatchLinks",
+			Method:      "POST",
+			Path:        "/api/match-links/find",
+			Summary:     "Propose match links for the books as they are now.",
+			Description: "Bring recurring transactions up to today and propose match links between imported bank lines and expected bills, typed entries, the other half of a transfer, or an earlier line that the bank replaced. Every load does the same at its end. It changes no amounts and approves nothing.",
+			MCP: MCPOperation{
+				Group: "match_links", Name: "find",
+				ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
+			},
+			Input:  InputDescriptor{},
+			Invoke: invokeFindMatchLinks,
 		},
 		{
 			ID:          "getAccount",
@@ -2481,11 +2692,48 @@ func Operations() []Operation {
 			Invoke: invokeGetPage,
 		},
 		{
+			ID:          "getPlaidTransactionLoadingRun",
+			Method:      "GET",
+			Path:        "/api/background-operations/plaid-transaction-loading/runs/{operation_run_id}",
+			Summary:     "Get one load of bank lines through Plaid.",
+			Description: "Use with an exact bank-line loading run ID, normally returned by the start tool. For each connection it says what was added, changed, deleted, and left out with the reason, or why the connection was skipped. Use operations_list_runs to discover historical IDs.",
+			MCP: MCPOperation{
+				Group: "operations", Name: "get_plaid_transaction_loading_run",
+				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"operation_run_id\":{\"description\":\"Numeric identifier of the background-operation run.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"operation_run_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "operation_run_id",
+						Type:        "integer",
+						Description: "Numeric identifier of the background-operation run.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeGetPlaidTransactionLoadingRun,
+		},
+		{
+			ID:          "getPlaidTransactionLoadingStatus",
+			Method:      "GET",
+			Path:        "/api/background-operations/plaid-transaction-loading/status",
+			Summary:     "Get the status of loading bank lines through Plaid.",
+			Description: "Read the status of loading bank lines through Plaid, including its UTC schedule, which is empty when loads run only when asked, and the latest completed run. It is not found while Plaid is not configured.",
+			MCP: MCPOperation{
+				Group: "operations", Name: "plaid_transaction_loading_status",
+				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
+			},
+			Input:  InputDescriptor{},
+			Invoke: invokeGetPlaidTransactionLoadingStatus,
+		},
+		{
 			ID:          "getProvider",
 			Method:      "GET",
 			Path:        "/api/providers/{provider_id}",
 			Summary:     "Read a bank-feed provider's status, host settings, and connections.",
-			Description: "Read whether a bank-feed provider such as plaid is configured and why not, its host settings, and its bank connections with health, consent expiry, last error, bank accounts, their mapping to Mina accounts, and the bank's balance. It never contacts the provider, so health and balances show what this process last read.",
+			Description: "Read whether a bank-feed provider such as plaid is configured and why not, its host settings, and its bank connections with health, consent expiry, last error, last load, the period the bank returned, bank accounts, their mapping to Mina accounts, and the bank's balance. It never contacts the provider, so health and balances show what this process last read.",
 			MCP: MCPOperation{
 				Group: "providers", Name: "get",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
@@ -2503,6 +2751,38 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeGetProvider,
+		},
+		{
+			ID:          "getProviderSuggestedFirstDay",
+			Method:      "GET",
+			Path:        "/api/providers/{provider_id}/suggested-first-day",
+			Summary:     "Suggest the first bank day to import for a Mina account.",
+			Description: "Read the first bank day to suggest when a bank account is mapped to a Mina account, and what it rests on. It is the day after the newest posted bank line or record there, so lines already in the books are not imported twice.",
+			MCP: MCPOperation{
+				Group: "providers", Name: "suggest_first_day",
+				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"account_id\":{\"description\":\"Mina account that a bank account would feed.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"account_id\",\"provider_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Query: []ParameterDescriptor{
+					{
+						Name:        "account_id",
+						Type:        "integer",
+						Description: "Mina account that a bank account would feed.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeGetProviderSuggestedFirstDay,
 		},
 		{
 			ID:          "getRecurringCatchUpRun",
@@ -3133,7 +3413,7 @@ func Operations() []Operation {
 			MCP: MCPOperation{
 				Group: "operations", Name: "list_runs",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"limit\":{\"description\":\"Maximum number of matching results to return, from 1 through 500; supply this to keep responses bounded.\",\"maximum\":500,\"minimum\":1,\"type\":\"integer\"},\"offset\":{\"description\":\"Zero-based number of matching results to skip.\",\"minimum\":0,\"type\":\"integer\"},\"operation_id\":{\"description\":\"Filter run history to one registered background-operation type.\",\"enum\":[\"exchange-rate-loading\",\"database-backup\",\"audit-log-compaction\",\"recurring-catch-up\",\"inflation-index-loading\"],\"type\":\"string\"}},\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"limit\":{\"description\":\"Maximum number of matching results to return, from 1 through 500; supply this to keep responses bounded.\",\"maximum\":500,\"minimum\":1,\"type\":\"integer\"},\"offset\":{\"description\":\"Zero-based number of matching results to skip.\",\"minimum\":0,\"type\":\"integer\"},\"operation_id\":{\"description\":\"Filter run history to one registered background-operation type.\",\"enum\":[\"exchange-rate-loading\",\"database-backup\",\"audit-log-compaction\",\"recurring-catch-up\",\"inflation-index-loading\",\"plaid-transaction-loading\"],\"type\":\"string\"}},\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Query: []ParameterDescriptor{
@@ -3142,7 +3422,7 @@ func Operations() []Operation {
 						Type:        "string",
 						Description: "Filter run history to one registered background-operation type.",
 						Required:    false,
-						Enum:        []string{"exchange-rate-loading", "database-backup", "audit-log-compaction", "recurring-catch-up", "inflation-index-loading"},
+						Enum:        []string{"exchange-rate-loading", "database-backup", "audit-log-compaction", "recurring-catch-up", "inflation-index-loading", "plaid-transaction-loading"},
 					},
 					{
 						Name:        "limit",
@@ -3473,6 +3753,55 @@ func Operations() []Operation {
 			Invoke: invokeListInflationAreas,
 		},
 		{
+			ID:          "listMatchLinks",
+			Method:      "GET",
+			Path:        "/api/match-links",
+			Summary:     "List match links, newest first.",
+			Description: "List match links, which join two journal records that may be one event, newest first. Use state proposed to see what waits for a decision, and narrow by kind or account_id. Each link holds both transactions and what approving would discard. Keep results bounded with limit (1-500) and offset.",
+			MCP: MCPOperation{
+				Group: "match_links", Name: "list",
+				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"account_id\":{\"description\":\"Only links with a record on this account.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"kind\":{\"description\":\"Only links of this kind.\",\"enum\":[\"expected_bill\",\"typed_entry\",\"transfer\",\"possible_duplicate\"],\"type\":\"string\"},\"limit\":{\"description\":\"Maximum links to return.\",\"maximum\":500,\"minimum\":1,\"type\":\"integer\"},\"offset\":{\"description\":\"Zero-based number of matching links to skip.\",\"minimum\":0,\"type\":\"integer\"},\"state\":{\"description\":\"Only links in this state.\",\"enum\":[\"proposed\",\"approved\",\"rejected\"],\"type\":\"string\"}},\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Query: []ParameterDescriptor{
+					{
+						Name:        "state",
+						Type:        "string",
+						Description: "Only links in this state.",
+						Required:    false,
+						Enum:        []string{"proposed", "approved", "rejected"},
+					},
+					{
+						Name:        "kind",
+						Type:        "string",
+						Description: "Only links of this kind.",
+						Required:    false,
+						Enum:        []string{"expected_bill", "typed_entry", "transfer", "possible_duplicate"},
+					},
+					{
+						Name:        "account_id",
+						Type:        "integer",
+						Description: "Only links with a record on this account.",
+						Required:    false,
+					},
+					{
+						Name:        "limit",
+						Type:        "integer",
+						Description: "Maximum links to return.",
+						Required:    false,
+					},
+					{
+						Name:        "offset",
+						Type:        "integer",
+						Description: "Zero-based number of matching links to skip.",
+						Required:    false,
+					},
+				},
+			},
+			Invoke: invokeListMatchLinks,
+		},
+		{
 			ID:          "listMembers",
 			Method:      "GET",
 			Path:        "/api/members",
@@ -3740,11 +4069,11 @@ func Operations() []Operation {
 			Method:      "GET",
 			Path:        "/api/transactions",
 			Summary:     "List transactions with journal records.",
-			Description: "Use for transaction-level results with nested balanced journal records, including free-text, currency, class, entity, status, and date filters. Listing never mutates recurring state. Future expected projections remain read-only and identify the next non-materialized occurrence for each definition. Supply limit (1-500); defaults sort by initiated date descending. Use records_search for individual record matches or register queries.",
+			Description: "Use for transaction-level results with nested balanced journal records, including free-text, currency, class, entity, status, and date filters. Listing never mutates recurring state. Future expected projections remain read-only and identify the next non-materialized occurrence for each definition. Supply limit (1-500); defaults sort by initiated date descending. Use records_search for individual record matches or register queries. The filter bank_line:unreconciled and lifecycle:active lists the imported bank lines that wait for review; suggest_categories adds where earlier lines of the same merchant went.",
 			MCP: MCPOperation{
 				Group: "transactions", Name: "list",
 				ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false,
-				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date-only anchor that returns the page containing the first transaction at or before this initiated date. If the anchor is older than every transaction, the page clamps to the oldest transaction page. Valid only with initiated_date descending ordering. For a future anchor, omit offset to land at the anchor after recurring projections are merged; an explicit offset then addresses the absolute merged sequence. For a non-future anchor, the anchor determines the persisted page regardless of offset.\",\"format\":\"date\",\"pattern\":\"^[0-9]{4}-[0-9]{2}-[0-9]{2}$\",\"type\":\"string\"},\"filter\":{\"description\":\"Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#\\u003cid\\u003e`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:\\\"%lisbon%\\\"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#\\u003centity-id\\u003e` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:\\\"Food:*\\\"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `\\u003e`, `\\u003e=`, `\\u003c`, or `\\u003c=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:\\\"Food:*\\\" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd\\u003e=100 AND initiated\\u003e=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.\",\"type\":\"string\"},\"input\":{\"description\":\"One session input as `\\u003cid\\u003e=\\u003cvalue\\u003e`, such as `as_of=2026-06-30`. It replaces the page's `value` or `period` variable with that ID for this read only; repeat it for more variables. A period is written `\\u003cgrain\\u003e:\\u003cperiod_count\\u003e` or `\\u003cgrain\\u003e:\\u003cperiod_count\\u003e:\\u003canchor_date\\u003e`, such as `review=month:6:2026-05-31`.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"minItems\":1,\"type\":\"array\"},\"limit\":{\"description\":\"Maximum number of matching results to return, from 1 through 500; supply this to keep responses bounded.\",\"maximum\":500,\"minimum\":1,\"type\":\"integer\"},\"offset\":{\"description\":\"Zero-based number of matching results to skip.\",\"minimum\":0,\"type\":\"integer\"},\"page_id\":{\"description\":\"The page whose names `filter` may read, each written `$(name)` as the whole value of a term: a `value` or `list` variable, one figure of a `query` variable or of a period, or `today`. Without it a filter reads no names.\",\"minLength\":1,\"type\":\"string\"},\"search\":{\"description\":\"Case-insensitive search over active journal records. Contains-match fields are record memo, counterparty account name, account FQN, category FQN, tag FQN, member name, and account external_id. Record currency matches by exact case-insensitive code equality. Account external_system is intentionally excluded to avoid broad system-label matches.\",\"type\":\"string\"},\"sort\":{\"default\":\"initiated_date\",\"description\":\"Field used to sort matching results; defaults to `initiated_date`. `updated_at` includes transaction and nested journal-record changes.\",\"enum\":[\"initiated_date\",\"created_at\",\"updated_at\"],\"type\":\"string\"},\"sort_dir\":{\"default\":\"desc\",\"description\":\"Sort direction for matching results; defaults to `desc`.\",\"enum\":[\"asc\",\"desc\"],\"type\":\"string\"},\"transaction_class\":{\"description\":\"Filter by one or more server-derived transaction classes.\",\"items\":{\"enum\":[\"spend\",\"income\",\"refund\",\"clawback\",\"transfer\",\"currency_exchange\",\"adjustment\",\"mixed\"],\"type\":\"string\"},\"type\":\"array\"}},\"type\":\"object\"}"),
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"anchor_date\":{\"description\":\"Date-only anchor that returns the page containing the first transaction at or before this initiated date. If the anchor is older than every transaction, the page clamps to the oldest transaction page. Valid only with initiated_date descending ordering. For a future anchor, omit offset to land at the anchor after recurring projections are merged; an explicit offset then addresses the absolute merged sequence. For a non-future anchor, the anchor determines the persisted page regardless of offset.\",\"format\":\"date\",\"pattern\":\"^[0-9]{4}-[0-9]{2}-[0-9]{2}$\",\"type\":\"string\"},\"filter\":{\"description\":\"Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, `record`, and `bank_line`. `transaction` and `record` take only `#\\u003cid\\u003e`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:\\\"%lisbon%\\\"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#\\u003centity-id\\u003e` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:\\\"Food:*\\\"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, shape=`spend|refund|income|clawback|adjustment|exchange|transfer`, and bank_line=`unreconciled|reconciled`, which matches an imported bank line by its reconciliation status; `bank_line:unreconciled AND lifecycle:active` lists the bank lines that wait for review. Comparison fields using `=`, `\\u003e`, `\\u003e=`, `\\u003c`, or `\\u003c=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:\\\"Food:*\\\" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd\\u003e=100 AND initiated\\u003e=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.\",\"type\":\"string\"},\"input\":{\"description\":\"One session input as `\\u003cid\\u003e=\\u003cvalue\\u003e`, such as `as_of=2026-06-30`. It replaces the page's `value` or `period` variable with that ID for this read only; repeat it for more variables. A period is written `\\u003cgrain\\u003e:\\u003cperiod_count\\u003e` or `\\u003cgrain\\u003e:\\u003cperiod_count\\u003e:\\u003canchor_date\\u003e`, such as `review=month:6:2026-05-31`.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"minItems\":1,\"type\":\"array\"},\"limit\":{\"description\":\"Maximum number of matching results to return, from 1 through 500; supply this to keep responses bounded.\",\"maximum\":500,\"minimum\":1,\"type\":\"integer\"},\"offset\":{\"description\":\"Zero-based number of matching results to skip.\",\"minimum\":0,\"type\":\"integer\"},\"page_id\":{\"description\":\"The page whose names `filter` may read, each written `$(name)` as the whole value of a term: a `value` or `list` variable, one figure of a `query` variable or of a period, or `today`. Without it a filter reads no names.\",\"minLength\":1,\"type\":\"string\"},\"search\":{\"description\":\"Case-insensitive search over active journal records. Contains-match fields are record memo, counterparty account name, account FQN, category FQN, tag FQN, member name, account external_id, and a bank line's merchant and description. Record currency matches by exact case-insensitive code equality. Account external_system is intentionally excluded to avoid broad system-label matches.\",\"type\":\"string\"},\"sort\":{\"default\":\"initiated_date\",\"description\":\"Field used to sort matching results; defaults to `initiated_date`. `updated_at` includes transaction and nested journal-record changes.\",\"enum\":[\"initiated_date\",\"created_at\",\"updated_at\"],\"type\":\"string\"},\"sort_dir\":{\"default\":\"desc\",\"description\":\"Sort direction for matching results; defaults to `desc`.\",\"enum\":[\"asc\",\"desc\"],\"type\":\"string\"},\"suggest_categories\":{\"default\":false,\"description\":\"Add `category_suggestion` to each plain import on the page, which is an active transaction of one bank line and one `system:suspense` record.\",\"type\":\"boolean\"},\"transaction_class\":{\"description\":\"Filter by one or more server-derived transaction classes.\",\"items\":{\"enum\":[\"spend\",\"income\",\"refund\",\"clawback\",\"transfer\",\"currency_exchange\",\"adjustment\",\"mixed\"],\"type\":\"string\"},\"type\":\"array\"}},\"type\":\"object\"}"),
 			},
 			Input: InputDescriptor{
 				Query: []ParameterDescriptor{
@@ -3783,7 +4112,7 @@ func Operations() []Operation {
 					{
 						Name:        "filter",
 						Type:        "string",
-						Description: "Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:\"%lisbon%\"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:\"Food:*\"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:\"Food:*\" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.",
+						Description: "Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, `record`, and `bank_line`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:\"%lisbon%\"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:\"Food:*\"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, shape=`spend|refund|income|clawback|adjustment|exchange|transfer`, and bank_line=`unreconciled|reconciled`, which matches an imported bank line by its reconciliation status; `bank_line:unreconciled AND lifecycle:active` lists the bank lines that wait for review. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:\"Food:*\" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.",
 						Required:    false,
 					},
 					{
@@ -3812,7 +4141,13 @@ func Operations() []Operation {
 					{
 						Name:        "search",
 						Type:        "string",
-						Description: "Case-insensitive search over active journal records. Contains-match fields are record memo, counterparty account name, account FQN, category FQN, tag FQN, member name, and account external_id. Record currency matches by exact case-insensitive code equality. Account external_system is intentionally excluded to avoid broad system-label matches.",
+						Description: "Case-insensitive search over active journal records. Contains-match fields are record memo, counterparty account name, account FQN, category FQN, tag FQN, member name, account external_id, and a bank line's merchant and description. Record currency matches by exact case-insensitive code equality. Account external_system is intentionally excluded to avoid broad system-label matches.",
+						Required:    false,
+					},
+					{
+						Name:        "suggest_categories",
+						Type:        "boolean",
+						Description: "Add `category_suggestion` to each plain import on the page, which is an active transaction of one bank line and one `system:suspense` record.",
 						Required:    false,
 					},
 				},
@@ -4008,6 +4343,29 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeRefreshProvider,
+		},
+		{
+			ID:          "rejectMatchLink",
+			Method:      "POST",
+			Path:        "/api/match-links/{match_link_id}/reject",
+			Summary:     "Reject a proposed match link.",
+			Description: "Reject one proposed match link by its exact ID. The pair is not proposed again unless someone links it by hand. An approved link has to be split apart instead.",
+			MCP: MCPOperation{
+				Group: "match_links", Name: "reject",
+				ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"match_link_id\":{\"description\":\"Numeric identifier of the match link.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"match_link_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "match_link_id",
+						Type:        "integer",
+						Description: "Numeric identifier of the match link.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeRejectMatchLink,
 		},
 		{
 			ID:          "replaceDefaultPage",
@@ -5270,6 +5628,70 @@ func Operations() []Operation {
 			Invoke: invokeSetCategoryHiddenByPath,
 		},
 		{
+			ID:          "setProviderMapping",
+			Method:      "PUT",
+			Path:        "/api/providers/{provider_id}/mapping",
+			Summary:     "Choose what a bank account feeds.",
+			Description: "Choose what a bank account feeds, named by the handles that the provider status lists. State mapped needs account_id, an active owned or party Mina account, and takes first_day, the first bank day to import, or the suggested one without it. Another bank account that fed the same Mina account becomes undecided and is returned as unlinked. Earlier imported lines stay. Set a waiting mapping again to confirm it. Read the suggested first day before mapping, and let the person choose.",
+			MCP: MCPOperation{
+				Group: "providers", Name: "set_mapping",
+				ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"account_id\":{\"description\":\"Active owned or party Mina account; required for `mapped` and ignored otherwise.\",\"format\":\"int64\",\"type\":\"integer\"},\"bank_account_handle\":{\"type\":\"string\"},\"connection_handle\":{\"type\":\"string\"},\"first_day\":{\"description\":\"First bank day to import; the suggested first day when `mapped` comes without one, and ignored otherwise.\",\"format\":\"date\",\"type\":\"string\"},\"state\":{\"enum\":[\"undecided\",\"do_not_import\",\"mapped\"],\"type\":\"string\"}},\"required\":[\"bank_account_handle\",\"connection_handle\",\"state\"],\"type\":\"object\"},\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"body\",\"provider_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "account_id",
+							Type:        "integer",
+							Description: "Active owned or party Mina account; required for `mapped` and ignored otherwise.",
+							Required:    false,
+						},
+						{
+							Name:        "bank_account_handle",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+						},
+						{
+							Name:        "connection_handle",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+						},
+						{
+							Name:        "first_day",
+							Type:        "string",
+							Description: "First bank day to import; the suggested first day when `mapped` comes without one, and ignored otherwise.",
+							Required:    false,
+						},
+						{
+							Name:        "state",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+							Enum:        []string{"undecided", "do_not_import", "mapped"},
+						},
+					},
+					RequiredProperties: []string{"bank_account_handle", "connection_handle", "state"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeSetProviderMapping,
+		},
+		{
 			ID:          "setTagHiddenByPath",
 			Method:      "POST",
 			Path:        "/api/tags/set-hidden",
@@ -5304,6 +5726,29 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeSetTagHiddenByPath,
+		},
+		{
+			ID:          "splitMatchLink",
+			Method:      "POST",
+			Path:        "/api/match-links/{match_link_id}/split",
+			Summary:     "Split an approved match link apart.",
+			Description: "Undo one approved match link by its exact ID. The bank line returns as its own unreconciled import and the other entry keeps its current amount, so both count afterwards. It is refused when a later change leaves no clean cut. A link that is not approved is returned as it is.",
+			MCP: MCPOperation{
+				Group: "match_links", Name: "split",
+				ReadOnly: false, Destructive: true, Idempotent: false, OpenWorld: false,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"match_link_id\":{\"description\":\"Numeric identifier of the match link.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"match_link_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "match_link_id",
+						Type:        "integer",
+						Description: "Numeric identifier of the match link.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeSplitMatchLink,
 		},
 		{
 			ID:          "startAuditLogCompactionRun",
@@ -5360,6 +5805,73 @@ func Operations() []Operation {
 			},
 			Input:  InputDescriptor{},
 			Invoke: invokeStartInflationIndexLoadingRun,
+		},
+		{
+			ID:          "startPlaidTransactionLoadingRun",
+			Method:      "POST",
+			Path:        "/api/background-operations/plaid-transaction-loading/runs",
+			Summary:     "Start a load of bank lines through Plaid.",
+			Description: "Bring recurring transactions up to today and load what every connected bank changed since the last load, and return the observable run ID. Use the typed get-run tool to poll that run, whose detail says what happened to each connection. Ask to read from the start only when lines are missing.",
+			MCP: MCPOperation{
+				Group: "operations", Name: "start_plaid_transaction_loading",
+				ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: true,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"read_from_start\":{\"default\":false,\"description\":\"Read the whole history the bank gives instead of what changed since the last load. Lines already in the books do not come twice.\",\"type\":\"boolean\"}},\"type\":\"object\"}},\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: false,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "read_from_start",
+							Type:        "boolean",
+							Description: "Read the whole history the bank gives instead of what changed since the last load. Lines already in the books do not come twice.",
+							Required:    false,
+						},
+					},
+					Simple: true,
+				},
+			},
+			Invoke: invokeStartPlaidTransactionLoadingRun,
+		},
+		{
+			ID:          "startProviderSignIn",
+			Method:      "POST",
+			Path:        "/api/providers/{provider_id}/sign-ins",
+			Summary:     "Start a sign-in to connect a bank or to repair a connection.",
+			Description: "Start connecting a bank through a provider such as plaid, or name connection_handle to repair a connection that needs repair or whose consent expires soon. The answer holds a temporary address; give it to the person, who signs in there in a browser, and then check the sign-in by its handle. The address is a secret and is returned only once. Every finished sign-in that connects a bank uses one connection of the provider's plan, and disconnecting does not return it, so check the existing connections first and repair instead of connecting again; a repair uses none. It needs the running Mina server.",
+			MCP: MCPOperation{
+				Group: "providers", Name: "start_sign_in",
+				ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: true,
+				InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"body\":{\"additionalProperties\":false,\"properties\":{\"connection_handle\":{\"description\":\"The connection to repair, by the handle that the provider's status lists. Without it the sign-in connects a bank.\",\"minLength\":1,\"type\":\"string\"}},\"type\":\"object\"},\"provider_id\":{\"description\":\"Bank-feed provider.\",\"enum\":[\"plaid\"],\"type\":\"string\"}},\"required\":[\"provider_id\"],\"type\":\"object\"}"),
+			},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: false,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "connection_handle",
+							Type:        "string",
+							Description: "The connection to repair, by the handle that the provider's status lists. Without it the sign-in connects a bank.",
+							Required:    false,
+						},
+					},
+					Simple: true,
+				},
+			},
+			Invoke: invokeStartProviderSignIn,
 		},
 		{
 			ID:          "startRecurringCatchUpRun",
@@ -5745,6 +6257,20 @@ func normalizeInvocationResult(body []byte, response *http.Response) (Invocation
 	}, nil
 }
 
+func invokeApproveMatchLinks(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.ApproveMatchLinksWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeBulkCategorizeJournalRecords(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
 		return InvocationResult{}, err
@@ -5857,6 +6383,29 @@ func invokeCancelTransaction(ctx context.Context, client httpclient.ClientWithRe
 		}
 	}
 	response, err := client.CancelTransactionWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeCheckProviderSignIn(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.CheckProviderSignInWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -6019,6 +6568,20 @@ func invokeCreateIncomeTransaction(ctx context.Context, client httpclient.Client
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeCreateMatchLink(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.CreateMatchLinkWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeCreateMember(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
 		return InvocationResult{}, err
@@ -6131,6 +6694,29 @@ func invokeCreateTransferTransaction(ctx context.Context, client httpclient.Clie
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeDecideProviderSignIn(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.DecideProviderSignInWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeDeferRecurringDefinition(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, []string{"recurring_definition_id"}, nil, nil, true, false); err != nil {
 		return InvocationResult{}, err
@@ -6143,6 +6729,9 @@ func invokeDeferRecurringDefinition(ctx context.Context, client httpclient.Clien
 			Value:    input.Path[0],
 			Err:      err,
 		}
+	}
+	if input.Body == nil {
+		input.Body = []byte(`{}`)
 	}
 	response, err := client.DeferRecurringDefinitionWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
@@ -6510,6 +7099,29 @@ func invokeDeleteTransactionTemplate(ctx context.Context, client httpclient.Clie
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeDisconnectProvider(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.DisconnectProviderWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeDismissExpectedTransaction(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, []string{"transaction_id"}, nil, nil, false, false); err != nil {
 		return InvocationResult{}, err
@@ -6524,6 +7136,20 @@ func invokeDismissExpectedTransaction(ctx context.Context, client httpclient.Cli
 		}
 	}
 	response, err := client.DismissExpectedTransactionWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeFindMatchLinks(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.FindMatchLinksWithResponse(ctx)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -7906,6 +8532,43 @@ func invokeGetPage(ctx context.Context, client httpclient.ClientWithResponsesInt
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeGetPlaidTransactionLoadingRun(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"operation_run_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 int64
+	if err := parseInvocationValue(input.Path[0], false, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "operation_run_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.GetPlaidTransactionLoadingRunWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetPlaidTransactionLoadingStatus(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.GetPlaidTransactionLoadingStatusWithResponse(ctx)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeGetProvider(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, false, false); err != nil {
 		return InvocationResult{}, err
@@ -7920,6 +8583,57 @@ func invokeGetProvider(ctx context.Context, client httpclient.ClientWithResponse
 		}
 	}
 	response, err := client.GetProviderWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetProviderSuggestedFirstDay(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, []string{"account_id"}, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	params := &httpclient.GetProviderSuggestedFirstDayParams{}
+	queryValues0, querySupplied0 := input.Query["account_id"]
+	if !querySupplied0 {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "query",
+			Name:     "account_id",
+			Err:      errors.New("value is required"),
+		}
+	}
+	if querySupplied0 {
+		if len(queryValues0) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "account_id",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues0)),
+			}
+		}
+		var queryValue0 int64
+		if err := parseInvocationValue(queryValues0[0], false, &queryValue0); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "account_id",
+				Value:    queryValues0[0],
+				Err:      err,
+			}
+		}
+		params.AccountId = queryValue0
+	}
+	response, err := client.GetProviderSuggestedFirstDayWithResponse(ctx, pathValue0, params)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -9877,6 +10591,121 @@ func invokeListInflationAreas(ctx context.Context, client httpclient.ClientWithR
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeListMatchLinks(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, []string{"account_id", "kind", "limit", "offset", "state"}, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	params := &httpclient.ListMatchLinksParams{}
+	queryValues0, querySupplied0 := input.Query["state"]
+	if querySupplied0 {
+		if len(queryValues0) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "state",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues0)),
+			}
+		}
+		var queryValue0 httpclient.MatchLinkState
+		if err := parseInvocationValue(queryValues0[0], true, &queryValue0); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "state",
+				Value:    queryValues0[0],
+				Err:      err,
+			}
+		}
+		params.State = &queryValue0
+	}
+	queryValues1, querySupplied1 := input.Query["kind"]
+	if querySupplied1 {
+		if len(queryValues1) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "kind",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues1)),
+			}
+		}
+		var queryValue1 httpclient.MatchLinkKind
+		if err := parseInvocationValue(queryValues1[0], true, &queryValue1); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "kind",
+				Value:    queryValues1[0],
+				Err:      err,
+			}
+		}
+		params.Kind = &queryValue1
+	}
+	queryValues2, querySupplied2 := input.Query["account_id"]
+	if querySupplied2 {
+		if len(queryValues2) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "account_id",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues2)),
+			}
+		}
+		var queryValue2 int64
+		if err := parseInvocationValue(queryValues2[0], false, &queryValue2); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "account_id",
+				Value:    queryValues2[0],
+				Err:      err,
+			}
+		}
+		params.AccountId = &queryValue2
+	}
+	queryValues3, querySupplied3 := input.Query["limit"]
+	if querySupplied3 {
+		if len(queryValues3) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "limit",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues3)),
+			}
+		}
+		var queryValue3 int
+		if err := parseInvocationValue(queryValues3[0], false, &queryValue3); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "limit",
+				Value:    queryValues3[0],
+				Err:      err,
+			}
+		}
+		params.Limit = &queryValue3
+	}
+	queryValues4, querySupplied4 := input.Query["offset"]
+	if querySupplied4 {
+		if len(queryValues4) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "offset",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues4)),
+			}
+		}
+		var queryValue4 int
+		if err := parseInvocationValue(queryValues4[0], false, &queryValue4); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "offset",
+				Value:    queryValues4[0],
+				Err:      err,
+			}
+		}
+		params.Offset = &queryValue4
+	}
+	response, err := client.ListMatchLinksWithResponse(ctx, params)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeListMembers(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, []string{"include_hidden", "include_tombstoned", "limit", "offset", "q", "sort", "sort_dir"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
@@ -10487,7 +11316,7 @@ func invokeListTransactionTemplates(ctx context.Context, client httpclient.Clien
 }
 
 func invokeListTransactions(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, nil, []string{"anchor_date", "filter", "input", "limit", "offset", "page_id", "search", "sort", "sort_dir", "transaction_class"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, nil, []string{"anchor_date", "filter", "input", "limit", "offset", "page_id", "search", "sort", "sort_dir", "suggest_categories", "transaction_class"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	params := &httpclient.ListTransactionsParams{}
@@ -10695,6 +11524,26 @@ func invokeListTransactions(ctx context.Context, client httpclient.ClientWithRes
 		}
 		params.Search = &queryValue9
 	}
+	queryValues10, querySupplied10 := input.Query["suggest_categories"]
+	if querySupplied10 {
+		if len(queryValues10) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "suggest_categories",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues10)),
+			}
+		}
+		var queryValue10 bool
+		if err := parseInvocationValue(queryValues10[0], false, &queryValue10); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "suggest_categories",
+				Value:    queryValues10[0],
+				Err:      err,
+			}
+		}
+		params.SuggestCategories = &queryValue10
+	}
 	response, err := client.ListTransactionsWithResponse(ctx, params)
 	if err != nil {
 		return InvocationResult{}, err
@@ -10779,6 +11628,29 @@ func invokeRefreshProvider(ctx context.Context, client httpclient.ClientWithResp
 		}
 	}
 	response, err := client.RefreshProviderWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeRejectMatchLink(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"match_link_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.MatchLinkID
+	if err := parseInvocationValue(input.Path[0], false, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "match_link_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.RejectMatchLinkWithResponse(ctx, pathValue0)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -12973,11 +13845,57 @@ func invokeSetCategoryHiddenByPath(ctx context.Context, client httpclient.Client
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeSetProviderMapping(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.SetProviderMappingWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeSetTagHiddenByPath(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
 		return InvocationResult{}, err
 	}
 	response, err := client.SetTagHiddenByPathWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeSplitMatchLink(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"match_link_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.MatchLinkID
+	if err := parseInvocationValue(input.Path[0], false, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "match_link_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.SplitMatchLinkWithResponse(ctx, pathValue0)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -13034,6 +13952,49 @@ func invokeStartInflationIndexLoadingRun(ctx context.Context, client httpclient.
 		return InvocationResult{}, err
 	}
 	response, err := client.StartInflationIndexLoadingRunWithResponse(ctx)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeStartPlaidTransactionLoadingRun(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, true, false); err != nil {
+		return InvocationResult{}, err
+	}
+	if input.Body == nil {
+		input.Body = []byte(`{}`)
+	}
+	response, err := client.StartPlaidTransactionLoadingRunWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeStartProviderSignIn(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, true, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	if input.Body == nil {
+		input.Body = []byte(`{}`)
+	}
+	response, err := client.StartProviderSignInWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}

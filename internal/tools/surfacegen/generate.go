@@ -627,6 +627,12 @@ func writeInvoker(output *bytes.Buffer, operation generatedOperation) {
 		}
 	}
 
+	if definition.HasBody() && !definition.BodyRequired {
+		// The server takes an empty body of a declared media type for malformed JSON.
+		fmt.Fprintln(output, "\tif input.Body == nil {")
+		fmt.Fprintln(output, "\t\tinput.Body = []byte(`{}`)")
+		fmt.Fprintln(output, "\t}")
+	}
 	fmt.Fprint(output, "\tresponse, err := client.")
 	fmt.Fprint(output, definition.OperationId)
 	if definition.HasBody() {

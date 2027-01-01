@@ -10,6 +10,7 @@
 - Generated tools preserve their operations' declared REST inputs and invoke Mina only through their supplied generated `httpclient` REST client; MCP does not bypass REST validation or behavior.
 - Hierarchical entity and Member list tools provide exhaustive canonical filtering, while entity search tools provide bounded ranked discovery; Web-UI-only creation availability is excluded.
 - Generated transaction and recurring-definition replacement inputs require caller ETag preconditions; transaction replacement exposes retained-record identity separately from creation-time provenance and does not infer record matches.
+- An optional request body that a call leaves out is sent as an empty object, because the server validates an empty body of a declared media type as malformed JSON.
 - `pages_put` advertises widget configurations open to unknown keys, so REST rejects them with the indexed field; other generated inputs keep their schemas as generated.
 - Tool results expose the REST status and decoded JSON body as structured content. Non-2xx responses remain MCP tool errors and expose the raw REST error body.
 - Streamable HTTP dispatches through an in-process REST client backed by exactly the handler supplied by its caller; authentication and outer HTTP composition remain the caller's responsibility.

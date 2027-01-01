@@ -1,0 +1,274 @@
+{
+  "connection": {
+    "access_token": "access-token-1",
+    "bank_accounts": [
+      {
+        "account_id": "account-1",
+        "handle": "bank-account-1",
+        "last_digits": "0000",
+        "mapping": {},
+        "name": "Plaid Checking",
+        "subtype": "checking",
+        "type": "depository"
+      },
+      {
+        "account_id": "account-2",
+        "handle": "bank-account-2",
+        "last_digits": "3333",
+        "mapping": {},
+        "name": "Plaid Credit Card",
+        "subtype": "credit card",
+        "type": "credit"
+      },
+      {
+        "account_id": "account-3",
+        "handle": "bank-account-3",
+        "last_digits": "9999",
+        "mapping": {},
+        "name": "Plaid Business Credit Card",
+        "subtype": "credit card",
+        "type": "credit"
+      },
+      {
+        "account_id": "account-4",
+        "handle": "bank-account-4",
+        "last_digits": "1111",
+        "mapping": {},
+        "name": "Plaid Saving",
+        "subtype": "savings",
+        "type": "depository"
+      },
+      {
+        "account_id": "account-5",
+        "handle": "bank-account-5",
+        "last_digits": "2222",
+        "mapping": {},
+        "name": "Plaid CD",
+        "subtype": "cd",
+        "type": "depository"
+      },
+      {
+        "account_id": "account-6",
+        "handle": "bank-account-6",
+        "last_digits": "4444",
+        "mapping": {},
+        "name": "Plaid Money Market",
+        "subtype": "money market",
+        "type": "depository"
+      },
+      {
+        "account_id": "account-7",
+        "handle": "bank-account-7",
+        "last_digits": "5555",
+        "mapping": {},
+        "name": "Plaid IRA",
+        "subtype": "ira",
+        "type": "investment"
+      },
+      {
+        "account_id": "account-8",
+        "handle": "bank-account-8",
+        "last_digits": "6666",
+        "mapping": {},
+        "name": "Plaid 401k",
+        "subtype": "401k",
+        "type": "investment"
+      },
+      {
+        "account_id": "account-9",
+        "handle": "bank-account-9",
+        "last_digits": "7777",
+        "mapping": {},
+        "name": "Plaid Student Loan",
+        "subtype": "student",
+        "type": "loan"
+      },
+      {
+        "account_id": "account-10",
+        "handle": "bank-account-10",
+        "last_digits": "8888",
+        "mapping": {},
+        "name": "Plaid Mortgage",
+        "subtype": "mortgage",
+        "type": "loan"
+      },
+      {
+        "account_id": "account-11",
+        "handle": "bank-account-11",
+        "last_digits": "9001",
+        "mapping": {},
+        "name": "Plaid HSA",
+        "subtype": "hsa",
+        "type": "depository"
+      },
+      {
+        "account_id": "account-12",
+        "handle": "bank-account-12",
+        "last_digits": "9002",
+        "mapping": {},
+        "name": "Plaid Cash Management",
+        "subtype": "cash management",
+        "type": "depository"
+      },
+      {
+        "account_id": "account-13",
+        "handle": "bank-account-13",
+        "last_digits": "9003",
+        "mapping": {},
+        "name": "Plaid Auto Loan",
+        "subtype": "auto",
+        "type": "loan"
+      },
+      {
+        "account_id": "account-14",
+        "handle": "bank-account-14",
+        "last_digits": "9004",
+        "mapping": {},
+        "name": "Plaid Home Equity Line of Credit",
+        "subtype": "home equity",
+        "type": "loan"
+      }
+    ],
+    "environment": "sandbox",
+    "handle": "bank",
+    "institution_id": "ins_109508",
+    "institution_name": "First Platypus Bank",
+    "item_id": "item-1"
+  },
+  "exchanges": [
+    {
+      "answer": {
+        "item": {
+          "available_products": [
+            "assets",
+            "auth",
+            "balance",
+            "cashflow_report",
+            "cra_base_report",
+            "cra_home_lending_voa",
+            "cra_income_complete",
+            "cra_income_insights",
+            "cra_monitoring",
+            "identity",
+            "identity_match",
+            "income_verification",
+            "investments",
+            "investments_auth",
+            "liabilities",
+            "liabilities_report",
+            "protect_linked_bank",
+            "protect_transactions",
+            "recurring_transactions",
+            "signal",
+            "statements",
+            "transactions_refresh",
+            "transfer"
+          ],
+          "billed_products": [
+            "transactions"
+          ],
+          "consent_expiration_time": null,
+          "created_at": "2026-12-31T03:17:54Z",
+          "error": {
+            "display_message": null,
+            "documentation_url": "https://plaid.com/docs/errors/item/#item_login_required",
+            "error_code": "ITEM_LOGIN_REQUIRED",
+            "error_message": "the login details of this item have changed (credentials, MFA, or required user action) and a user login is required to update this information. use Link's update mode to restore the item to a good state",
+            "error_type": "ITEM_ERROR"
+          },
+          "institution_id": "ins_109508",
+          "institution_name": "First Platypus Bank",
+          "item_id": "item-1",
+          "products": [
+            "transactions"
+          ],
+          "update_type": "background",
+          "webhook": ""
+        },
+        "request_id": "request-1",
+        "status": {
+          "last_webhook": null,
+          "transactions": {
+            "last_failed_update": "2026-12-31T03:18:00.101Z",
+            "last_successful_update": "2026-12-31T03:17:57.994Z"
+          }
+        }
+      },
+      "path": "/item/get",
+      "request": {
+        "access_token": "access-token-1"
+      },
+      "status": 200
+    },
+    {
+      "answer": {
+        "item": {
+          "available_products": [
+            "assets",
+            "auth",
+            "balance",
+            "cashflow_report",
+            "cra_base_report",
+            "cra_home_lending_voa",
+            "cra_income_complete",
+            "cra_income_insights",
+            "cra_monitoring",
+            "identity",
+            "identity_match",
+            "income_verification",
+            "investments",
+            "investments_auth",
+            "liabilities",
+            "liabilities_report",
+            "protect_linked_bank",
+            "protect_transactions",
+            "recurring_transactions",
+            "signal",
+            "statements",
+            "transactions_refresh",
+            "transfer"
+          ],
+          "billed_products": [
+            "transactions"
+          ],
+          "consent_expiration_time": null,
+          "created_at": "2026-12-31T03:17:54Z",
+          "error": {
+            "display_message": null,
+            "documentation_url": "https://plaid.com/docs/errors/item/#item_login_required",
+            "error_code": "ITEM_LOGIN_REQUIRED",
+            "error_message": "the login details of this item have changed (credentials, MFA, or required user action) and a user login is required to update this information. use Link's update mode to restore the item to a good state",
+            "error_type": "ITEM_ERROR"
+          },
+          "institution_id": "ins_109508",
+          "institution_name": "First Platypus Bank",
+          "item_id": "item-1",
+          "products": [
+            "transactions"
+          ],
+          "update_type": "background",
+          "webhook": ""
+        },
+        "request_id": "request-2",
+        "status": {
+          "last_webhook": null,
+          "transactions": {
+            "last_failed_update": "2026-12-31T03:18:00.101Z",
+            "last_successful_update": "2026-12-31T03:17:57.994Z"
+          }
+        }
+      },
+      "path": "/item/get",
+      "request": {
+        "access_token": "access-token-1"
+      },
+      "status": 200
+    }
+  ],
+  "note": {
+    "bank": "First Platypus Bank, ins_109508",
+    "recorded_at": "2026-12-31T03:17:53Z",
+    "sdk": "Plaid Go v52.0.0",
+    "test_user": "user_good"
+  }
+}

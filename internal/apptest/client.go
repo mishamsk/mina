@@ -197,6 +197,7 @@ type SettingsSourceValues struct {
 	AuthenticationPassword                string
 	EnvironmentBackupDirectory            string
 	EnvironmentPlaidEnvironment           string
+	EnvironmentPlaidLoadScheduleUTC       string
 	CLIOverrideAccountingSchema           *string
 	CLIOverrideServePort                  *int
 	CLIOverrideAuditRetentionMonths       *int
@@ -273,6 +274,9 @@ func WithSettingsSources(
 	}
 	if values.EnvironmentPlaidEnvironment != "" {
 		environment["MINA_PLAID_ENVIRONMENT"] = values.EnvironmentPlaidEnvironment
+	}
+	if values.EnvironmentPlaidLoadScheduleUTC != "" {
+		environment["MINA_PLAID_LOAD_SCHEDULE_UTC"] = values.EnvironmentPlaidLoadScheduleUTC
 	}
 	restoreEnvironment := isolateSettingsEnvironment(t, environment)
 	defer restoreEnvironment()
@@ -436,6 +440,13 @@ func WithCacheDir(path string) Option {
 func WithConfigDirectory(path string) Option {
 	return func(opts *clientOptions) {
 		opts.config.ConfigFilePath = filepath.Join(path, "config.toml")
+	}
+}
+
+// WithoutConfigFileLocation leaves the app without a config-file location, as on a host where none can be resolved.
+func WithoutConfigFileLocation() Option {
+	return func(opts *clientOptions) {
+		opts.config.ConfigFilePath = ""
 	}
 }
 
@@ -643,7 +654,10 @@ func NewResult(t *testing.T, options ...Option) (*Client, error) {
 	if opts.plaidKeys != nil {
 		opts.plaidKeys.setEnvironment(t)
 	}
-	configDirectory := filepath.Dir(opts.config.ConfigFilePath)
+	var configDirectory string
+	if opts.config.ConfigFilePath != "" {
+		configDirectory = filepath.Dir(opts.config.ConfigFilePath)
+	}
 	if opts.plaidConfiguration != nil {
 		writePlaidConfiguration(t, configDirectory, opts.plaidConfiguration)
 	}

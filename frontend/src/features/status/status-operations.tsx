@@ -20,6 +20,7 @@ import { MobileTableControls } from "@/components/mobile-table-controls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -28,6 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { followedRunEndedEvent } from "@/features/report-loads";
 import {
   type ConcreteOperationRun,
   operationLabel,
@@ -178,8 +180,19 @@ export const StatusOperations = ({
     };
   }, []);
   const [startingOperation, setStartingOperation] = useState(false);
+  const [startChoice, setStartChoice] = useState(false);
   const [actionErrorMessage, setActionErrorMessage] = useState<string>();
   const [resourceRevision, setResourceRevision] = useState(0);
+
+  useEffect(() => {
+    const onRunEnded = () => {
+      setResourceRevision((revision) => revision + 1);
+    };
+    window.addEventListener(followedRunEndedEvent, onRunEnded);
+    return () => {
+      window.removeEventListener(followedRunEndedEvent, onRunEnded);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -336,11 +349,16 @@ export const StatusOperations = ({
     }
     let active = true;
     const loadRunDetail = async () => {
-      setRunDetail({
-        loading: true,
-        operationId: selectedOperationId,
-        runId: selectedRunID,
-      });
+      setRunDetail((current) =>
+        current.operationId === selectedOperationId &&
+        current.runId === selectedRunID
+          ? current
+          : {
+              loading: true,
+              operationId: selectedOperationId,
+              runId: selectedRunID,
+            },
+      );
       const result = await selectedModule.loadRun(selectedRunID);
       if (!active) {
         return;
@@ -368,7 +386,7 @@ export const StatusOperations = ({
     return () => {
       active = false;
     };
-  }, [selectedModule, selectedOperationId, selectedRunID]);
+  }, [resourceRevision, selectedModule, selectedOperationId, selectedRunID]);
   const selectedRunDetailState =
     runDetail.operationId === selectedOperationId &&
     runDetail.runId === selectedRunID
@@ -384,6 +402,7 @@ export const StatusOperations = ({
 
   const setOperation = (operationId: BackgroundOperationId) => {
     setActionErrorMessage(undefined);
+    setStartChoice(false);
     setRunDetail(initialRunDetailState);
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
@@ -431,7 +450,7 @@ export const StatusOperations = ({
     }
     setActionErrorMessage(undefined);
     setStartingOperation(true);
-    const result = await selectedModule.start();
+    const result = await selectedModule.start(startChoice);
     if (!mountedRef.current) {
       return;
     }
@@ -442,6 +461,7 @@ export const StatusOperations = ({
       );
       return;
     }
+    setStartChoice(false);
     setResourceRevision((revision) => revision + 1);
     if (result.runId) {
       setSearchParams((current) => {
@@ -465,16 +485,30 @@ export const StatusOperations = ({
             <CardTitle>Background operations</CardTitle>
           </div>
           {selectedModule ? (
-            <Button
-              type="button"
-              onClick={() => {
-                void startSelectedOperation();
-              }}
-              disabled={startingOperation}
-            >
-              <Zap aria-hidden="true" />
-              {startingOperation ? "Starting" : "Run now"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+              {selectedModule.startChoice ? (
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={startChoice}
+                    disabled={startingOperation}
+                    onCheckedChange={(checked) => {
+                      setStartChoice(checked === true);
+                    }}
+                  />
+                  {selectedModule.startChoice}
+                </label>
+              ) : null}
+              <Button
+                type="button"
+                onClick={() => {
+                  void startSelectedOperation();
+                }}
+                disabled={startingOperation}
+              >
+                <Zap aria-hidden="true" />
+                {startingOperation ? "Starting" : "Run now"}
+              </Button>
+            </div>
           ) : null}
         </div>
         <MobileTableControls>

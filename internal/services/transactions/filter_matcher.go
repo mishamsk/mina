@@ -139,6 +139,10 @@ func filterEnumMatchesTransaction(transaction Transaction, term *FilterEnumTerm)
 		return slices.ContainsFunc(transaction.Shapes, func(shape TransactionShape) bool {
 			return shape.Shape == TransactionShapeType(term.Value)
 		})
+	case FilterFieldBankLine:
+		return slices.ContainsFunc(transaction.Records, func(record JournalRecord) bool {
+			return record.Import != nil && record.ReconciliationStatus == ReconciliationStatus(term.Value)
+		})
 	default:
 		return slices.ContainsFunc(transaction.Records, func(record JournalRecord) bool {
 			return record.Role == RecordRole(term.Value)

@@ -17,6 +17,10 @@ type Declaration struct {
 type Store interface {
 	// Read returns the stored bytes; stored is false when there are none.
 	Read() (data []byte, stored bool, err error)
+	// Write replaces everything stored with data, or leaves it as it was.
+	Write(data []byte) error
+	// CheckWritable says why a write could not work now, and changes nothing stored.
+	CheckWritable() error
 }
 
 // envelope is what a store holds: a provider's document and the version it was written in.
@@ -53,4 +57,14 @@ func Load[T any](store Store, declaration Declaration) (document T, found bool, 
 	}
 
 	return *content.Document, true, nil
+}
+
+// Save replaces the provider's whole stored document. An error's text says why and quotes nothing of the document.
+func Save[T any](store Store, declaration Declaration, document T) error {
+	data, err := json.MarshalIndent(envelope[T]{Version: declaration.Version, Document: &document}, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode the %s document: %w", declaration.ProviderID, err)
+	}
+
+	return store.Write(append(data, '\n'))
 }

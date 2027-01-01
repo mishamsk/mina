@@ -21,6 +21,34 @@ import (
 func Operations() []Operation {
 	return []Operation{
 		{
+			ID:          "approveMatchLinks",
+			Method:      "POST",
+			Path:        "/api/match-links/approve",
+			Summary:     "Approve one or several proposed match links.",
+			Description: "Merges the records of each link as they are now, in one database transaction. A transfer whose amounts differ keeps the difference on `system:suspense`. A request with one link approves any kind. A request with several approves only exact links of kind `expected_bill` and `typed_entry` whose bank line is posted and a plain import that carries no work. Every other link is skipped, and the answer names the reason.",
+			CLI:         CLIOperation{Area: "match-links", Name: "approve"},
+			Input: InputDescriptor{
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "match_link_ids",
+							Type:        "array",
+							Description: "",
+							Required:    true,
+							Array:       true,
+							ItemType:    "integer",
+						},
+					},
+					RequiredProperties: []string{"match_link_ids"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeApproveMatchLinks,
+		},
+		{
 			ID:          "bulkCategorizeJournalRecords",
 			Method:      "POST",
 			Path:        "/api/records/bulk/category",
@@ -99,7 +127,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/transactions/bulk/account-replace",
 			Summary:     "Replace one common account across selected transactions.",
-			Description: "Replaces every active journal record using the source account across all selected active transactions. Source and replacement accounts must be non-system and compatible: owned and party accounts are mutually compatible, while flow accounts replace only flow accounts. A single-currency replacement account must match every affected source record's currency.",
+			Description: "Replaces every active journal record using the source account across all selected active transactions. Source and replacement accounts must be non-system and compatible: owned and party accounts are mutually compatible, while flow accounts replace only flow accounts. The one system source is `system:suspense`: a flow replacement of it needs `category_id`, and an owned or party replacement takes the bank line's settlement, so every selected transaction must then hold exactly one bank line. A single-currency replacement account must match every affected source record's currency.",
 			CLI:         CLIOperation{Area: "transactions", Name: "account-replace"},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -107,6 +135,12 @@ func Operations() []Operation {
 					Required: true,
 					Type:     "object",
 					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "category_id",
+							Type:        "integer",
+							Description: "Category of the records that a flow account takes over from `system:suspense`; ignored in any other replacement.",
+							Required:    false,
+						},
 						{
 							Name:        "replacement_account_id",
 							Type:        "integer",
@@ -116,7 +150,7 @@ func Operations() []Operation {
 						{
 							Name:        "source_account_id",
 							Type:        "integer",
-							Description: "Non-system account that must occur in at least one active journal record on every selected transaction.",
+							Description: "Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense`.",
 							Required:    true,
 						},
 						{
@@ -173,7 +207,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/records/bulk/reconciliation",
 			Summary:     "Set reconciliation on selected active journal records.",
-			Description: "",
+			Description: "Reconciling a bank line, which is a record with `import_details`, reconciles every record of its transaction. The updated count includes them.",
 			CLI:         CLIOperation{Area: "records", Name: "bulk-set-reconciliation"},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -312,6 +346,41 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeCancelTransaction,
+		},
+		{
+			ID:          "checkProviderSignIn",
+			Method:      "POST",
+			Path:        "/api/providers/{provider_id}/sign-ins/check",
+			Summary:     "Check a sign-in once.",
+			Description: "Asks the provider's source once and saves the connection of a finished sign-in, whose bank accounts start undecided. A finished repair makes no connection; it is repaired once its bank accounts are read again and saved. A result that looks like an existing connection is not saved until it is accepted. A sign-in that is over answers the same again, and a restart of Mina forgets it.",
+			CLI:         CLIOperation{Area: "providers", Name: "check-sign-in"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "handle",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"handle"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeCheckProviderSignIn,
 		},
 		{
 			ID:          "classifyTransaction",
@@ -830,6 +899,38 @@ func Operations() []Operation {
 			Invoke: invokeCreateIncomeTransaction,
 		},
 		{
+			ID:          "createMatchLink",
+			Method:      "POST",
+			Path:        "/api/match-links",
+			Summary:     "Propose a match link between two chosen records.",
+			Description: "The records may be given either way round, and what they are decides the kind. The rules of the kind hold, but the days may lie apart and the amounts may differ. The link is only proposed. A rejected pair is proposed again, and a proposed one is returned as it is.",
+			CLI:         CLIOperation{Area: "match-links", Name: "link"},
+			Input: InputDescriptor{
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "other_record_id",
+							Type:        "integer",
+							Description: "The other journal record.",
+							Required:    true,
+						},
+						{
+							Name:        "record_id",
+							Type:        "integer",
+							Description: "One of the two journal records; at least one of them is a bank line.",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"other_record_id", "record_id"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeCreateMatchLink,
+		},
+		{
 			ID:          "createMember",
 			Method:      "POST",
 			Path:        "/api/members",
@@ -1281,6 +1382,47 @@ func Operations() []Operation {
 			Invoke: invokeCreateTransferTransaction,
 		},
 		{
+			ID:          "decideProviderSignIn",
+			Method:      "POST",
+			Path:        "/api/providers/{provider_id}/sign-ins/decide",
+			Summary:     "Accept or decline a sign-in that looks like an existing connection.",
+			Description: "Accepting makes a second connection at the bank, which uses one more connection of the provider's plan. Declining makes none. A sign-in that waits for no answer is returned as it is.",
+			CLI:         CLIOperation{Area: "providers", Name: "decide-sign-in"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "accept",
+							Type:        "boolean",
+							Description: "True makes the connection; false drops the result.",
+							Required:    true,
+						},
+						{
+							Name:        "handle",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"accept", "handle"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeDecideProviderSignIn,
+		},
+		{
 			ID:          "deferRecurringDefinition",
 			Method:      "POST",
 			Path:        "/api/recurring-definitions/{recurring_definition_id}/defer",
@@ -1568,6 +1710,41 @@ func Operations() []Operation {
 			Invoke: invokeDeleteTransactionTemplate,
 		},
 		{
+			ID:          "disconnectProvider",
+			Method:      "POST",
+			Path:        "/api/providers/{provider_id}/disconnect",
+			Summary:     "Disconnect a bank.",
+			Description: "Removes the connection at the provider's source and then in Mina, with its mappings. Imported transactions stay. It does not return a connection to the provider's plan. When the source does not confirm, the connection stays.",
+			CLI:         CLIOperation{Area: "providers", Name: "disconnect"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "connection_handle",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+						},
+					},
+					RequiredProperties: []string{"connection_handle"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeDisconnectProvider,
+		},
+		{
 			ID:          "dismissExpectedTransaction",
 			Method:      "POST",
 			Path:        "/api/transactions/{transaction_id}/dismiss-expected",
@@ -1585,6 +1762,16 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeDismissExpectedTransaction,
+		},
+		{
+			ID:          "findMatchLinks",
+			Method:      "POST",
+			Path:        "/api/match-links/find",
+			Summary:     "Propose match links for the books as they are now.",
+			Description: "Brings recurring transactions up to today first, so that every due bill can be proposed. Every load ends with the same step. Proposals whose records no longer qualify are withdrawn. No provider is asked.",
+			CLI:         CLIOperation{Area: "match-links", Name: "find"},
+			Input:       InputDescriptor{},
+			Invoke:      invokeFindMatchLinks,
 		},
 		{
 			ID:          "getAccount",
@@ -2254,6 +2441,35 @@ func Operations() []Operation {
 			Invoke: invokeGetPage,
 		},
 		{
+			ID:          "getPlaidTransactionLoadingRun",
+			Method:      "GET",
+			Path:        "/api/background-operations/plaid-transaction-loading/runs/{operation_run_id}",
+			Summary:     "Get one load of bank lines through Plaid.",
+			Description: "",
+			CLI:         CLIOperation{Area: "operations", Name: "get-plaid-transaction-loading-run"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "operation_run_id",
+						Type:        "integer",
+						Description: "Numeric identifier of the background-operation run.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeGetPlaidTransactionLoadingRun,
+		},
+		{
+			ID:          "getPlaidTransactionLoadingStatus",
+			Method:      "GET",
+			Path:        "/api/background-operations/plaid-transaction-loading/status",
+			Summary:     "Get the status of loading bank lines through Plaid.",
+			Description: "Not found while Plaid has no keys or no readable provider configuration, because the operation does not exist then.",
+			CLI:         CLIOperation{Area: "operations", Name: "plaid-transaction-loading-status"},
+			Input:       InputDescriptor{},
+			Invoke:      invokeGetPlaidTransactionLoadingStatus,
+		},
+		{
 			ID:          "getProvider",
 			Method:      "GET",
 			Path:        "/api/providers/{provider_id}",
@@ -2272,6 +2488,34 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeGetProvider,
+		},
+		{
+			ID:          "getProviderSuggestedFirstDay",
+			Method:      "GET",
+			Path:        "/api/providers/{provider_id}/suggested-first-day",
+			Summary:     "Suggest the first bank day to import for a Mina account.",
+			Description: "The day after the account's newest posted bank line; without one, the day after its newest posted record; without posted records, two years before today. A mapping without a first day takes it.",
+			CLI:         CLIOperation{Area: "providers", Name: "suggest-first-day"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Query: []ParameterDescriptor{
+					{
+						Name:        "account_id",
+						Type:        "integer",
+						Description: "Mina account that a bank account would feed.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeGetProviderSuggestedFirstDay,
 		},
 		{
 			ID:          "getRecurringCatchUpRun",
@@ -2839,7 +3083,7 @@ func Operations() []Operation {
 						Type:        "string",
 						Description: "Filter run history to one registered background-operation type.",
 						Required:    false,
-						Enum:        []string{"exchange-rate-loading", "database-backup", "audit-log-compaction", "recurring-catch-up", "inflation-index-loading"},
+						Enum:        []string{"exchange-rate-loading", "database-backup", "audit-log-compaction", "recurring-catch-up", "inflation-index-loading", "plaid-transaction-loading"},
 					},
 					{
 						Name:        "limit",
@@ -3138,6 +3382,51 @@ func Operations() []Operation {
 			Invoke:      invokeListInflationAreas,
 		},
 		{
+			ID:          "listMatchLinks",
+			Method:      "GET",
+			Path:        "/api/match-links",
+			Summary:     "List match links, newest first.",
+			Description: "A match link joins two journal records that may be one event. Each comes with both transactions, and a proposed one with what approving it would discard. Only an approval changes the books.",
+			CLI:         CLIOperation{Area: "match-links", Name: "list"},
+			Input: InputDescriptor{
+				Query: []ParameterDescriptor{
+					{
+						Name:        "state",
+						Type:        "string",
+						Description: "Only links in this state.",
+						Required:    false,
+						Enum:        []string{"proposed", "approved", "rejected"},
+					},
+					{
+						Name:        "kind",
+						Type:        "string",
+						Description: "Only links of this kind.",
+						Required:    false,
+						Enum:        []string{"expected_bill", "typed_entry", "transfer", "possible_duplicate"},
+					},
+					{
+						Name:        "account_id",
+						Type:        "integer",
+						Description: "Only links with a record on this account.",
+						Required:    false,
+					},
+					{
+						Name:        "limit",
+						Type:        "integer",
+						Description: "Maximum links to return.",
+						Required:    false,
+					},
+					{
+						Name:        "offset",
+						Type:        "integer",
+						Description: "Zero-based number of matching links to skip.",
+						Required:    false,
+					},
+				},
+			},
+			Invoke: invokeListMatchLinks,
+		},
+		{
 			ID:          "listMembers",
 			Method:      "GET",
 			Path:        "/api/members",
@@ -3420,7 +3709,7 @@ func Operations() []Operation {
 					{
 						Name:        "filter",
 						Type:        "string",
-						Description: "Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:\"%lisbon%\"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:\"Food:*\"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:\"Food:*\" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.",
+						Description: "Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, `record`, and `bank_line`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:\"%lisbon%\"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:\"Food:*\"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, shape=`spend|refund|income|clawback|adjustment|exchange|transfer`, and bank_line=`unreconciled|reconciled`, which matches an imported bank line by its reconciliation status; `bank_line:unreconciled AND lifecycle:active` lists the bank lines that wait for review. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:\"Food:*\" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.",
 						Required:    false,
 					},
 					{
@@ -3449,7 +3738,13 @@ func Operations() []Operation {
 					{
 						Name:        "search",
 						Type:        "string",
-						Description: "Case-insensitive search over active journal records. Contains-match fields are record memo, counterparty account name, account FQN, category FQN, tag FQN, member name, and account external_id. Record currency matches by exact case-insensitive code equality. Account external_system is intentionally excluded to avoid broad system-label matches.",
+						Description: "Case-insensitive search over active journal records. Contains-match fields are record memo, counterparty account name, account FQN, category FQN, tag FQN, member name, account external_id, and a bank line's merchant and description. Record currency matches by exact case-insensitive code equality. Account external_system is intentionally excluded to avoid broad system-label matches.",
+						Required:    false,
+					},
+					{
+						Name:        "suggest_categories",
+						Type:        "boolean",
+						Description: "Add `category_suggestion` to each plain import on the page, which is an active transaction of one bank line and one `system:suspense` record.",
 						Required:    false,
 					},
 				},
@@ -3629,6 +3924,25 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeRefreshProvider,
+		},
+		{
+			ID:          "rejectMatchLink",
+			Method:      "POST",
+			Path:        "/api/match-links/{match_link_id}/reject",
+			Summary:     "Reject a proposed match link.",
+			Description: "The pair is remembered and never proposed again by itself. Rejecting a rejected link changes nothing. It is a conflict for an approved one, which is split apart instead.",
+			CLI:         CLIOperation{Area: "match-links", Name: "reject"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "match_link_id",
+						Type:        "integer",
+						Description: "Numeric identifier of the match link.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeRejectMatchLink,
 		},
 		{
 			ID:          "replaceDefaultPage",
@@ -3839,7 +4153,7 @@ func Operations() []Operation {
 			Method:      "PUT",
 			Path:        "/api/transactions/{transaction_id}",
 			Summary:     "Replace a transaction and its journal records.",
-			Description: "Replaces initiated_date and the complete desired journal record set atomically. Records with record_id retain identity and creation provenance, and records without record_id are created. An omitted record is tombstoned only when it is not imported, has no active raw-import metadata, and has no active record link; otherwise omission returns a conflict. The transaction_id is preserved and records must balance to zero amount within each currency.",
+			Description: "Replaces initiated_date and the complete desired journal record set atomically. Records with record_id retain identity and creation provenance, and records without record_id are created. An omitted record is tombstoned only when it is not imported, has no active raw-import metadata, and has no active record link; otherwise omission returns a conflict. The transaction_id is preserved and records must balance to zero amount within each currency. Reconciling a bank line, which is a record with `import_details`, reconciles every record of the transaction.",
 			CLI:         CLIOperation{Area: "transactions", Name: "replace"},
 			Input: InputDescriptor{
 				Path: []ParameterDescriptor{
@@ -4824,6 +5138,66 @@ func Operations() []Operation {
 			Invoke: invokeSetCategoryHiddenByPath,
 		},
 		{
+			ID:          "setProviderMapping",
+			Method:      "PUT",
+			Path:        "/api/providers/{provider_id}/mapping",
+			Summary:     "Choose what a bank account feeds.",
+			Description: "Maps a bank account to an active owned or party Mina account from a first bank day on, leaves it out, or makes it undecided again. A Mina account is fed by one bank account, so another one that fed it becomes undecided and is named in the answer. Lines imported earlier stay where they are and are still followed. Without a first day the mapping takes the suggested one, and the answer shows it. Setting a mapping again confirms one that waits. The next load reads the connection from the start.",
+			CLI:         CLIOperation{Area: "providers", Name: "set-mapping"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: true,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "account_id",
+							Type:        "integer",
+							Description: "Active owned or party Mina account; required for `mapped` and ignored otherwise.",
+							Required:    false,
+						},
+						{
+							Name:        "bank_account_handle",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+						},
+						{
+							Name:        "connection_handle",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+						},
+						{
+							Name:        "first_day",
+							Type:        "string",
+							Description: "First bank day to import; the suggested first day when `mapped` comes without one, and ignored otherwise.",
+							Required:    false,
+						},
+						{
+							Name:        "state",
+							Type:        "string",
+							Description: "",
+							Required:    true,
+							Enum:        []string{"undecided", "do_not_import", "mapped"},
+						},
+					},
+					RequiredProperties: []string{"bank_account_handle", "connection_handle", "state"},
+					Simple:             true,
+				},
+			},
+			Invoke: invokeSetProviderMapping,
+		},
+		{
 			ID:          "setTagHiddenByPath",
 			Method:      "POST",
 			Path:        "/api/tags/set-hidden",
@@ -4854,6 +5228,25 @@ func Operations() []Operation {
 				},
 			},
 			Invoke: invokeSetTagHiddenByPath,
+		},
+		{
+			ID:          "splitMatchLink",
+			Method:      "POST",
+			Path:        "/api/match-links/{match_link_id}/split",
+			Summary:     "Split an approved match link apart.",
+			Description: "The bank line that the approval absorbed returns as a plain import with the bank's current facts, open for review. The other record keeps everything it has now, a confirmed bill stays confirmed, and both then count. The pair is marked rejected. A link that is not approved is returned as it is. It is a conflict when the merged entry was deleted or cancelled, when a transfer holds more than its two bank lines and suspense, or when a record took part in a later approval.",
+			CLI:         CLIOperation{Area: "match-links", Name: "split"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "match_link_id",
+						Type:        "integer",
+						Description: "Numeric identifier of the match link.",
+						Required:    true,
+					},
+				},
+			},
+			Invoke: invokeSplitMatchLink,
 		},
 		{
 			ID:          "startAuditLogCompactionRun",
@@ -4934,6 +5327,75 @@ func Operations() []Operation {
 			},
 			Input:  InputDescriptor{},
 			Invoke: invokeStartInflationIndexLoadingRun,
+		},
+		{
+			ID:          "startPlaidTransactionLoadingRun",
+			Method:      "POST",
+			Path:        "/api/background-operations/plaid-transaction-loading/runs",
+			Summary:     "Start a load of bank lines through Plaid.",
+			Description: "Brings recurring transactions up to today and then reads what each connected bank changed since the last load. A connection that cannot be read is skipped and the others go on. A start during a load is recorded as skipped. Refused while Plaid is not configured and in demo.",
+			CLI: CLIOperation{
+				Area: "operations", Name: "start-plaid-transaction-loading",
+				RunWait: &RunWait{
+					StatusOperationID:   "getPlaidTransactionLoadingRun",
+					RunIDResponseField:  "operation_run_id",
+					StatusPathParameter: "operation_run_id",
+					TerminalField:       "outcome",
+					TerminalValues:      []string{"succeeded", "failed", "skipped", "canceled"},
+					FailureValues:       []string{"failed", "canceled"},
+				},
+			},
+			Input: InputDescriptor{
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: false,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "read_from_start",
+							Type:        "boolean",
+							Description: "Read the whole history the bank gives instead of what changed since the last load. Lines already in the books do not come twice.",
+							Required:    false,
+						},
+					},
+					Simple: true,
+				},
+			},
+			Invoke: invokeStartPlaidTransactionLoadingRun,
+		},
+		{
+			ID:          "startProviderSignIn",
+			Method:      "POST",
+			Path:        "/api/providers/{provider_id}/sign-ins",
+			Summary:     "Start a sign-in to connect a bank or to repair a connection.",
+			Description: "Answers with the address of the provider's sign-in page, which only this answer holds, and with the handle to check the sign-in by. Each finished sign-in that connects a bank uses one connection of the provider's plan; a repair uses none. It needs the long-running server and is a conflict in a one-shot local session, in demo, while the provider is not ready, and when provider configuration cannot be written.",
+			CLI:         CLIOperation{Area: "providers", Name: "start-sign-in"},
+			Input: InputDescriptor{
+				Path: []ParameterDescriptor{
+					{
+						Name:        "provider_id",
+						Type:        "string",
+						Description: "Bank-feed provider.",
+						Required:    true,
+						Enum:        []string{"plaid"},
+					},
+				},
+				Body: BodyDescriptor{
+					Present:  true,
+					Required: false,
+					Type:     "object",
+					Properties: []BodyPropertyDescriptor{
+						{
+							Name:        "connection_handle",
+							Type:        "string",
+							Description: "The connection to repair, by the handle that the provider's status lists. Without it the sign-in connects a bank.",
+							Required:    false,
+						},
+					},
+					Simple: true,
+				},
+			},
+			Invoke: invokeStartProviderSignIn,
 		},
 		{
 			ID:          "startRecurringCatchUpRun",
@@ -5301,6 +5763,20 @@ func normalizeInvocationResult(body []byte, response *http.Response) (Invocation
 	}, nil
 }
 
+func invokeApproveMatchLinks(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.ApproveMatchLinksWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeBulkCategorizeJournalRecords(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
 		return InvocationResult{}, err
@@ -5413,6 +5889,29 @@ func invokeCancelTransaction(ctx context.Context, client httpclient.ClientWithRe
 		}
 	}
 	response, err := client.CancelTransactionWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeCheckProviderSignIn(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.CheckProviderSignInWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -5575,6 +6074,20 @@ func invokeCreateIncomeTransaction(ctx context.Context, client httpclient.Client
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeCreateMatchLink(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.CreateMatchLinkWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeCreateMember(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
 		return InvocationResult{}, err
@@ -5687,6 +6200,29 @@ func invokeCreateTransferTransaction(ctx context.Context, client httpclient.Clie
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeDecideProviderSignIn(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.DecideProviderSignInWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeDeferRecurringDefinition(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, []string{"recurring_definition_id"}, nil, nil, true, false); err != nil {
 		return InvocationResult{}, err
@@ -5699,6 +6235,9 @@ func invokeDeferRecurringDefinition(ctx context.Context, client httpclient.Clien
 			Value:    input.Path[0],
 			Err:      err,
 		}
+	}
+	if input.Body == nil {
+		input.Body = []byte(`{}`)
 	}
 	response, err := client.DeferRecurringDefinitionWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
@@ -6066,6 +6605,29 @@ func invokeDeleteTransactionTemplate(ctx context.Context, client httpclient.Clie
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeDisconnectProvider(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.DisconnectProviderWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeDismissExpectedTransaction(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, []string{"transaction_id"}, nil, nil, false, false); err != nil {
 		return InvocationResult{}, err
@@ -6080,6 +6642,20 @@ func invokeDismissExpectedTransaction(ctx context.Context, client httpclient.Cli
 		}
 	}
 	response, err := client.DismissExpectedTransactionWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeFindMatchLinks(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.FindMatchLinksWithResponse(ctx)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -7492,6 +8068,43 @@ func invokeGetPage(ctx context.Context, client httpclient.ClientWithResponsesInt
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeGetPlaidTransactionLoadingRun(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"operation_run_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 int64
+	if err := parseInvocationValue(input.Path[0], false, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "operation_run_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.GetPlaidTransactionLoadingRunWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetPlaidTransactionLoadingStatus(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	response, err := client.GetPlaidTransactionLoadingStatusWithResponse(ctx)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeGetProvider(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, false, false); err != nil {
 		return InvocationResult{}, err
@@ -7506,6 +8119,57 @@ func invokeGetProvider(ctx context.Context, client httpclient.ClientWithResponse
 		}
 	}
 	response, err := client.GetProviderWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeGetProviderSuggestedFirstDay(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, []string{"account_id"}, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	params := &httpclient.GetProviderSuggestedFirstDayParams{}
+	queryValues0, querySupplied0 := input.Query["account_id"]
+	if !querySupplied0 {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "query",
+			Name:     "account_id",
+			Err:      errors.New("value is required"),
+		}
+	}
+	if querySupplied0 {
+		if len(queryValues0) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "account_id",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues0)),
+			}
+		}
+		var queryValue0 int64
+		if err := parseInvocationValue(queryValues0[0], false, &queryValue0); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "account_id",
+				Value:    queryValues0[0],
+				Err:      err,
+			}
+		}
+		params.AccountId = queryValue0
+	}
+	response, err := client.GetProviderSuggestedFirstDayWithResponse(ctx, pathValue0, params)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -9463,6 +10127,121 @@ func invokeListInflationAreas(ctx context.Context, client httpclient.ClientWithR
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeListMatchLinks(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, []string{"account_id", "kind", "limit", "offset", "state"}, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	params := &httpclient.ListMatchLinksParams{}
+	queryValues0, querySupplied0 := input.Query["state"]
+	if querySupplied0 {
+		if len(queryValues0) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "state",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues0)),
+			}
+		}
+		var queryValue0 httpclient.MatchLinkState
+		if err := parseInvocationValue(queryValues0[0], true, &queryValue0); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "state",
+				Value:    queryValues0[0],
+				Err:      err,
+			}
+		}
+		params.State = &queryValue0
+	}
+	queryValues1, querySupplied1 := input.Query["kind"]
+	if querySupplied1 {
+		if len(queryValues1) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "kind",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues1)),
+			}
+		}
+		var queryValue1 httpclient.MatchLinkKind
+		if err := parseInvocationValue(queryValues1[0], true, &queryValue1); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "kind",
+				Value:    queryValues1[0],
+				Err:      err,
+			}
+		}
+		params.Kind = &queryValue1
+	}
+	queryValues2, querySupplied2 := input.Query["account_id"]
+	if querySupplied2 {
+		if len(queryValues2) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "account_id",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues2)),
+			}
+		}
+		var queryValue2 int64
+		if err := parseInvocationValue(queryValues2[0], false, &queryValue2); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "account_id",
+				Value:    queryValues2[0],
+				Err:      err,
+			}
+		}
+		params.AccountId = &queryValue2
+	}
+	queryValues3, querySupplied3 := input.Query["limit"]
+	if querySupplied3 {
+		if len(queryValues3) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "limit",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues3)),
+			}
+		}
+		var queryValue3 int
+		if err := parseInvocationValue(queryValues3[0], false, &queryValue3); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "limit",
+				Value:    queryValues3[0],
+				Err:      err,
+			}
+		}
+		params.Limit = &queryValue3
+	}
+	queryValues4, querySupplied4 := input.Query["offset"]
+	if querySupplied4 {
+		if len(queryValues4) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "offset",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues4)),
+			}
+		}
+		var queryValue4 int
+		if err := parseInvocationValue(queryValues4[0], false, &queryValue4); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "offset",
+				Value:    queryValues4[0],
+				Err:      err,
+			}
+		}
+		params.Offset = &queryValue4
+	}
+	response, err := client.ListMatchLinksWithResponse(ctx, params)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeListMembers(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, []string{"include_hidden", "include_tombstoned", "limit", "offset", "q", "sort", "sort_dir"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
@@ -10073,7 +10852,7 @@ func invokeListTransactionTemplates(ctx context.Context, client httpclient.Clien
 }
 
 func invokeListTransactions(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, nil, []string{"anchor_date", "filter", "input", "limit", "offset", "page_id", "search", "sort", "sort_dir", "transaction_class"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, nil, []string{"anchor_date", "filter", "input", "limit", "offset", "page_id", "search", "sort", "sort_dir", "suggest_categories", "transaction_class"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	params := &httpclient.ListTransactionsParams{}
@@ -10281,6 +11060,26 @@ func invokeListTransactions(ctx context.Context, client httpclient.ClientWithRes
 		}
 		params.Search = &queryValue9
 	}
+	queryValues10, querySupplied10 := input.Query["suggest_categories"]
+	if querySupplied10 {
+		if len(queryValues10) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "suggest_categories",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues10)),
+			}
+		}
+		var queryValue10 bool
+		if err := parseInvocationValue(queryValues10[0], false, &queryValue10); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "suggest_categories",
+				Value:    queryValues10[0],
+				Err:      err,
+			}
+		}
+		params.SuggestCategories = &queryValue10
+	}
 	response, err := client.ListTransactionsWithResponse(ctx, params)
 	if err != nil {
 		return InvocationResult{}, err
@@ -10365,6 +11164,29 @@ func invokeRefreshProvider(ctx context.Context, client httpclient.ClientWithResp
 		}
 	}
 	response, err := client.RefreshProviderWithResponse(ctx, pathValue0)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeRejectMatchLink(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"match_link_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.MatchLinkID
+	if err := parseInvocationValue(input.Path[0], false, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "match_link_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.RejectMatchLinkWithResponse(ctx, pathValue0)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -12614,11 +13436,57 @@ func invokeSetCategoryHiddenByPath(ctx context.Context, client httpclient.Client
 	return normalizeInvocationResult(response.Body, response.HTTPResponse)
 }
 
+func invokeSetProviderMapping(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, true, true); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.SetProviderMappingWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
 func invokeSetTagHiddenByPath(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
 	if err := validateInvocationInput(input, nil, nil, nil, true, true); err != nil {
 		return InvocationResult{}, err
 	}
 	response, err := client.SetTagHiddenByPathWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeSplitMatchLink(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"match_link_id"}, nil, nil, false, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.MatchLinkID
+	if err := parseInvocationValue(input.Path[0], false, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "match_link_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	response, err := client.SplitMatchLinkWithResponse(ctx, pathValue0)
 	if err != nil {
 		return InvocationResult{}, err
 	}
@@ -12675,6 +13543,49 @@ func invokeStartInflationIndexLoadingRun(ctx context.Context, client httpclient.
 		return InvocationResult{}, err
 	}
 	response, err := client.StartInflationIndexLoadingRunWithResponse(ctx)
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeStartPlaidTransactionLoadingRun(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, nil, nil, nil, true, false); err != nil {
+		return InvocationResult{}, err
+	}
+	if input.Body == nil {
+		input.Body = []byte(`{}`)
+	}
+	response, err := client.StartPlaidTransactionLoadingRunWithBodyWithResponse(ctx, "application/json", bytes.NewReader(input.Body))
+	if err != nil {
+		return InvocationResult{}, err
+	}
+	if response == nil {
+		return InvocationResult{}, errors.New("generated client returned no operation response")
+	}
+	return normalizeInvocationResult(response.Body, response.HTTPResponse)
+}
+
+func invokeStartProviderSignIn(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
+	if err := validateInvocationInput(input, []string{"provider_id"}, nil, nil, true, false); err != nil {
+		return InvocationResult{}, err
+	}
+	var pathValue0 httpclient.ProviderID
+	if err := parseInvocationValue(input.Path[0], true, &pathValue0); err != nil {
+		return InvocationResult{}, &InvocationInputError{
+			Location: "path",
+			Name:     "provider_id",
+			Value:    input.Path[0],
+			Err:      err,
+		}
+	}
+	if input.Body == nil {
+		input.Body = []byte(`{}`)
+	}
+	response, err := client.StartProviderSignInWithBodyWithResponse(ctx, pathValue0, "application/json", bytes.NewReader(input.Body))
 	if err != nil {
 		return InvocationResult{}, err
 	}

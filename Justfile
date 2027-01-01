@@ -478,6 +478,21 @@ test-list-frontend root:
 test-race-concurrency:
     go test -race ./internal/apptest/runtime -run '^TestConcurrent' -count=1
 
+# Record Plaid Sandbox answers for the app tests, all scenarios or the named ones: just --dotenv-path <keys file> plaid-record.
+[group('dev-tooling')]
+[positional-arguments]
+plaid-record *scenarios:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    names="$(IFS='|'; echo "$*")"
+    exec go test -tags=plaidrecord ./internal/apptest/runtime -run "^TestPlaidRecord\$/^(${names:-.*})\$" -count=1 -v -timeout=4h
+
+# Complete the Plaid Sandbox sign-in page whose address is in a private file, while plaid-record waits.
+[group('dev-tooling')]
+[working-directory: 'frontend']
+plaid-sign-in address_file:
+    mise exec -- node scripts/plaid-sign-in.ts {{ quote(address_file) }}
+
 # Run REST integration tests.
 [group('dev-tooling')]
 test-integration: frontend-build

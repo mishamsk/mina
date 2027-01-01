@@ -354,6 +354,11 @@ func (s *TransactionStore) TransactionsByIDs(ctx context.Context, transactionIDs
 	return activeTransactionsByIDs(ctx, s.db.query(), s.db, transactionIDs)
 }
 
+// TransactionsIncludingDeleted returns transactions in ID input order, a tombstoned one with its deletion-time records.
+func (s *TransactionStore) TransactionsIncludingDeleted(ctx context.Context, transactionIDs []int64) ([]transactions.Transaction, error) {
+	return transactionsByIDs(ctx, s.db.query(), s.db, transactionIDs, true)
+}
+
 // List returns transactions with nested journal records in deterministic date order.
 func (s *TransactionStore) List(ctx context.Context, opts transactions.ListOptions) (transactions.ListResult, error) {
 	predicate := s.transactionListPredicate(opts)
@@ -473,10 +478,13 @@ WHERE tx.tombstoned_at IS NULL`
 	LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.category_id
 	JOIN ` + s.db.accountingName("account") + ` a ON a.account_id = jr.account_id
 	LEFT JOIN ` + s.db.accountingName("member") + ` m ON m.member_id = jr.member_id
+	LEFT JOIN ` + s.db.accountingName("import_details") + ` details ON details.record_id = jr.record_id
 	WHERE jr.transaction_id = tx.transaction_id
 	  AND jr.tombstoned_at IS NULL
 	  AND (
 		  lower(COALESCE(jr.memo, '')) LIKE ? ESCAPE '\'
+		  OR lower(COALESCE(details.merchant_name, '')) LIKE ? ESCAPE '\'
+		  OR lower(COALESCE(details.description, '')) LIKE ? ESCAPE '\'
 		  OR lower(a.fqn) LIKE ? ESCAPE '\'
 		  OR lower(c.fqn) LIKE ? ESCAPE '\'
 		  OR lower(COALESCE(m.name, '')) LIKE ? ESCAPE '\'
@@ -491,6 +499,8 @@ WHERE tx.tombstoned_at IS NULL`
 	  )
 )`
 		args.values = append(args.values,
+			searchPattern,
+			searchPattern,
 			searchPattern,
 			searchPattern,
 			searchPattern,
@@ -795,7 +805,8 @@ func (s *TransactionStore) SearchRecords(ctx context.Context, opts transactions.
 	fromQuery := `FROM ` + s.db.accountingName("journal_record") + ` jr
 JOIN ` + s.db.accountingName("transaction") + ` tx ON tx.transaction_id = jr.transaction_id
 JOIN ` + s.db.accountingName("account") + ` a ON a.account_id = jr.account_id
-LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.category_id`
+LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.category_id
+LEFT JOIN ` + s.db.accountingName("import_details") + ` details ON details.record_id = jr.record_id`
 	whereQuery := `WHERE jr.tombstoned_at IS NULL AND tx.tombstoned_at IS NULL`
 	args := []any{}
 	if opts.LifecycleStatus == nil {
@@ -893,7 +904,8 @@ LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.catego
 
 	query := `SELECT jr.record_id, jr.transaction_id, jr.account_id, jr.member_id, jr.currency, jr.amount, jr.amount_usd, jr.category_id,
 	` + runningBalanceSelect + `, jr.tag_ids, jr.memo, jr.pending_date, jr.posted_date, CAST(tx.lifecycle_status AS VARCHAR), jr.reconciliation_status, jr.source, jr.external_id, jr.external_system,
-	tx.initiated_date, jr.created_at, jr.updated_at, jr.tombstoned_at, a.account_type, a.display_label, a.fqn, c.economic_intent
+	tx.initiated_date, jr.created_at, jr.updated_at, jr.tombstoned_at, a.account_type, a.display_label, a.fqn, c.economic_intent,
+	` + importDetailsColumns + `
 ` + fromQuery + "\n" + runningBalanceJoin + "\n" + whereQuery
 	sortColumns, ok := recordSortColumns[opts.SortKey]
 	if !ok {
@@ -1027,7 +1039,7 @@ FROM (`+valuesSQL+`) AS changes(record_id, pending_date, posted_date)
 }
 
 // BulkReplaceAccount substitutes one common account across selected active transactions atomically.
-func (s *TransactionStore) BulkReplaceAccount(ctx context.Context, targets []transactions.BulkAccountReplaceTarget, sourceAccountID int64, replacementAccountID int64) (int, error) {
+func (s *TransactionStore) BulkReplaceAccount(ctx context.Context, targets []transactions.BulkAccountReplaceTarget, sourceAccountID int64, replacement transactions.BulkAccountReplacement) (int, error) {
 	updatedRecordCount := 0
 	err := s.db.withTx(ctx, nil, func(tx *sql.Tx) error {
 		if err := validateBulkAccountReplaceRevisions(ctx, tx, s.db, targets); err != nil {
@@ -1035,16 +1047,21 @@ func (s *TransactionStore) BulkReplaceAccount(ctx context.Context, targets []tra
 		}
 
 		transactionIDs := make([]int64, 0, len(targets))
+		pendingDates, postedDates := make([]*time.Time, 0, len(targets)), make([]*time.Time, 0, len(targets))
 		for _, target := range targets {
 			transactionIDs = append(transactionIDs, target.TransactionID)
+			pendingDates, postedDates = append(pendingDates, target.PendingDate), append(postedDates, target.PostedDate)
 		}
-		inputSQL, args := int64InputValues(transactionIDs)
-		args = append(args, replacementAccountID, sourceAccountID)
+		inputSQL, args := explicitRecordDateValues(transactionIDs, pendingDates, postedDates)
+		args = append(args, replacement.AccountID, replacement.CategoryID, sourceAccountID)
 		changedRecordIDs, err := queryChangedRecordIDs(ctx, tx,
 			`UPDATE `+s.db.accountingName("journal_record")+` AS jr
 SET account_id = ?,
+    category_id = COALESCE(?, jr.category_id),
+    pending_date = COALESCE(input.pending_date, jr.pending_date),
+    posted_date = COALESCE(input.posted_date, jr.posted_date),
     updated_at = CURRENT_TIMESTAMP
-FROM (`+inputSQL+`) AS input(transaction_id)
+FROM (`+inputSQL+`) AS input(transaction_id, pending_date, posted_date)
 WHERE jr.transaction_id = input.transaction_id
   AND jr.account_id = ?
   AND jr.tombstoned_at IS NULL
@@ -1507,8 +1524,8 @@ func guardJournalRecordRemovals(ctx context.Context, tx *sql.Tx, db *AppDB, reco
 FROM (
 	SELECT CASE
 		WHEN jr.source = CAST('IMPORTED' AS `+db.accountingName("source")+`) OR EXISTS (
-			SELECT 1 FROM `+db.accountingName("imported_record_metadata")+` AS metadata
-			WHERE metadata.record_id = jr.record_id AND metadata.tombstoned_at IS NULL
+			SELECT 1 FROM `+db.accountingName("import_details")+` AS details
+			WHERE details.record_id = jr.record_id
 		) THEN 'imported'
 		WHEN EXISTS (
 			SELECT 1 FROM `+db.accountingName("record_link")+` AS link
@@ -1608,7 +1625,8 @@ func scanJournalRecord(scanner journalRecordScanner) (transactions.JournalRecord
 	var accountDisplayLabelOverride sql.NullString
 	var accountFQN sql.NullString
 	var economicIntent sql.NullString
-	if err := scanner.Scan(
+	var details scannedImportDetails
+	if err := scanner.Scan(append([]any{
 		&record.ID,
 		&record.TransactionID,
 		&record.AccountID,
@@ -1635,7 +1653,7 @@ func scanJournalRecord(scanner journalRecordScanner) (transactions.JournalRecord
 		&accountDisplayLabelOverride,
 		&accountFQN,
 		&economicIntent,
-	); err != nil {
+	}, details.destinations()...)...); err != nil {
 		return transactions.JournalRecord{}, err
 	}
 	parsedAmount, err := decimalFromDuckDB(amount)
@@ -1696,6 +1714,13 @@ func scanJournalRecord(scanner journalRecordScanner) (transactions.JournalRecord
 	if economicIntent.Valid {
 		record.EconomicIntent = categories.CategoryEconomicIntent(strings.ToLower(economicIntent.String))
 	}
+	if details.recordID.Valid {
+		imported, err := details.importDetails()
+		if err != nil {
+			return transactions.JournalRecord{}, err
+		}
+		record.Import = &imported
+	}
 
 	return record, nil
 }
@@ -1711,18 +1736,20 @@ func recordsByTransactionIDs(ctx context.Context, queryer rowsQuerier, db *AppDB
 
 	tombstonePredicate := " AND jr.tombstoned_at IS NULL"
 	if includeTombstoned {
-		tombstonePredicate = " AND jr.tombstoned_at = tx.tombstoned_at"
+		tombstonePredicate = " AND jr.tombstoned_at IS NOT DISTINCT FROM tx.tombstoned_at"
 	}
 	rows, err := queryer.QueryContext(
 		ctx,
 		`SELECT jr.record_id, jr.transaction_id, jr.account_id, jr.member_id, jr.currency, jr.amount, jr.amount_usd, jr.category_id,
 	CAST(NULL AS DECIMAL(18,8)) AS running_balance,
 	jr.tag_ids, jr.memo, jr.pending_date, jr.posted_date, CAST(tx.lifecycle_status AS VARCHAR), jr.reconciliation_status, jr.source, jr.external_id, jr.external_system,
-	tx.initiated_date, jr.created_at, jr.updated_at, jr.tombstoned_at, a.account_type, a.display_label, a.fqn, c.economic_intent
+	tx.initiated_date, jr.created_at, jr.updated_at, jr.tombstoned_at, a.account_type, a.display_label, a.fqn, c.economic_intent,
+	`+importDetailsColumns+`
 FROM `+db.accountingName("journal_record")+` jr
 JOIN `+db.accountingName("transaction")+` tx ON tx.transaction_id = jr.transaction_id
 JOIN `+db.accountingName("account")+` a ON a.account_id = jr.account_id
 LEFT JOIN `+db.accountingName("category")+` c ON c.category_id = jr.category_id
+LEFT JOIN `+db.accountingName("import_details")+` details ON details.record_id = jr.record_id
 WHERE jr.transaction_id IN (`+placeholders(len(transactionIDs))+`)`+tombstonePredicate+`
 ORDER BY jr.transaction_id ASC, jr.record_id ASC`,
 		int64Args(transactionIDs)...,
@@ -1792,7 +1819,7 @@ WHERE tx.transaction_id = ?`+tombstonePredicate,
 		return transactions.Transaction{}, fmt.Errorf("get transaction: %w", err)
 	}
 
-	records, err := recordsByTransactionIDs(ctx, queryer, db, []int64{id}, includeTombstoned && transaction.TombstonedAt != nil)
+	records, err := recordsByTransactionIDs(ctx, queryer, db, []int64{id}, includeTombstoned)
 	if err != nil {
 		return transactions.Transaction{}, err
 	}
@@ -1801,13 +1828,21 @@ WHERE tx.transaction_id = ?`+tombstonePredicate,
 }
 
 func activeTransactionsByIDs(ctx context.Context, queryer transactionQueryer, db *AppDB, transactionIDs []int64) ([]transactions.Transaction, error) {
+	return transactionsByIDs(ctx, queryer, db, transactionIDs, false)
+}
+
+func transactionsByIDs(ctx context.Context, queryer transactionQueryer, db *AppDB, transactionIDs []int64, includeTombstoned bool) ([]transactions.Transaction, error) {
 	if len(transactionIDs) == 0 {
 		return []transactions.Transaction{}, nil
+	}
+	tombstonePredicate := " AND tx.tombstoned_at IS NULL"
+	if includeTombstoned {
+		tombstonePredicate = ""
 	}
 	rows, err := queryer.QueryContext(ctx,
 		`SELECT `+transactionSelectColumns("tx")+`
 FROM `+db.accountingName("transaction")+` tx`+transactionDefinitionJoin(db, "tx")+`
-WHERE tx.transaction_id IN (`+placeholders(len(transactionIDs))+`) AND tx.tombstoned_at IS NULL`,
+WHERE tx.transaction_id IN (`+placeholders(len(transactionIDs))+`)`+tombstonePredicate,
 		int64Args(transactionIDs)...,
 	)
 	if err != nil {
@@ -1830,7 +1865,7 @@ WHERE tx.transaction_id IN (`+placeholders(len(transactionIDs))+`) AND tx.tombst
 		return nil, fmt.Errorf("close transactions by IDs: %w", err)
 	}
 
-	records, err := recordsByTransactionIDs(ctx, queryer, db, transactionIDs, false)
+	records, err := recordsByTransactionIDs(ctx, queryer, db, transactionIDs, includeTombstoned)
 	if err != nil {
 		return nil, err
 	}

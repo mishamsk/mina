@@ -246,11 +246,12 @@ func (e AuditLogCompactionStatusResponseState) Valid() bool {
 
 // Defines values for BackgroundOperationId.
 const (
-	BackgroundOperationIdAuditLogCompaction    BackgroundOperationId = "audit-log-compaction"
-	BackgroundOperationIdDatabaseBackup        BackgroundOperationId = "database-backup"
-	BackgroundOperationIdExchangeRateLoading   BackgroundOperationId = "exchange-rate-loading"
-	BackgroundOperationIdInflationIndexLoading BackgroundOperationId = "inflation-index-loading"
-	BackgroundOperationIdRecurringCatchUp      BackgroundOperationId = "recurring-catch-up"
+	BackgroundOperationIdAuditLogCompaction      BackgroundOperationId = "audit-log-compaction"
+	BackgroundOperationIdDatabaseBackup          BackgroundOperationId = "database-backup"
+	BackgroundOperationIdExchangeRateLoading     BackgroundOperationId = "exchange-rate-loading"
+	BackgroundOperationIdInflationIndexLoading   BackgroundOperationId = "inflation-index-loading"
+	BackgroundOperationIdPlaidTransactionLoading BackgroundOperationId = "plaid-transaction-loading"
+	BackgroundOperationIdRecurringCatchUp        BackgroundOperationId = "recurring-catch-up"
 )
 
 // Valid indicates whether the value is a known member of the BackgroundOperationId enum.
@@ -263,6 +264,8 @@ func (e BackgroundOperationId) Valid() bool {
 	case BackgroundOperationIdExchangeRateLoading:
 		return true
 	case BackgroundOperationIdInflationIndexLoading:
+		return true
+	case BackgroundOperationIdPlaidTransactionLoading:
 		return true
 	case BackgroundOperationIdRecurringCatchUp:
 		return true
@@ -379,6 +382,75 @@ func (e CategorySearchItemKind) Valid() bool {
 	case CategorySearchItemKindGroup:
 		return true
 	case CategorySearchItemKindLeaf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectionLoadFromStartReason.
+const (
+	ConnectionLoadFromStartReasonAsked               ConnectionLoadFromStartReason = "asked"
+	ConnectionLoadFromStartReasonMappingChanged      ConnectionLoadFromStartReason = "mapping_changed"
+	ConnectionLoadFromStartReasonNoPosition          ConnectionLoadFromStartReason = "no_position"
+	ConnectionLoadFromStartReasonPositionNotAccepted ConnectionLoadFromStartReason = "position_not_accepted"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionLoadFromStartReason enum.
+func (e ConnectionLoadFromStartReason) Valid() bool {
+	switch e {
+	case ConnectionLoadFromStartReasonAsked:
+		return true
+	case ConnectionLoadFromStartReasonMappingChanged:
+		return true
+	case ConnectionLoadFromStartReasonNoPosition:
+		return true
+	case ConnectionLoadFromStartReasonPositionNotAccepted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectionLoadLeftOutLineReason.
+const (
+	ConnectionLoadLeftOutLineReasonAccountCurrency ConnectionLoadLeftOutLineReason = "account_currency"
+	ConnectionLoadLeftOutLineReasonNoCurrency      ConnectionLoadLeftOutLineReason = "no_currency"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionLoadLeftOutLineReason enum.
+func (e ConnectionLoadLeftOutLineReason) Valid() bool {
+	switch e {
+	case ConnectionLoadLeftOutLineReasonAccountCurrency:
+		return true
+	case ConnectionLoadLeftOutLineReasonNoCurrency:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectionLoadSkipReason.
+const (
+	ConnectionLoadSkipReasonBankUnavailable ConnectionLoadSkipReason = "bank_unavailable"
+	ConnectionLoadSkipReasonHistoryNotReady ConnectionLoadSkipReason = "history_not_ready"
+	ConnectionLoadSkipReasonNeedsRepair     ConnectionLoadSkipReason = "needs_repair"
+	ConnectionLoadSkipReasonNotConfigured   ConnectionLoadSkipReason = "not_configured"
+	ConnectionLoadSkipReasonTryLater        ConnectionLoadSkipReason = "try_later"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionLoadSkipReason enum.
+func (e ConnectionLoadSkipReason) Valid() bool {
+	switch e {
+	case ConnectionLoadSkipReasonBankUnavailable:
+		return true
+	case ConnectionLoadSkipReasonHistoryNotReady:
+		return true
+	case ConnectionLoadSkipReasonNeedsRepair:
+		return true
+	case ConnectionLoadSkipReasonNotConfigured:
+		return true
+	case ConnectionLoadSkipReasonTryLater:
 		return true
 	default:
 		return false
@@ -991,6 +1063,108 @@ func (e MarkdownPageWidgetKind) Valid() bool {
 	}
 }
 
+// Defines values for MatchLinkBasis.
+const (
+	MatchLinkBasisBankDeleted MatchLinkBasis = "bank_deleted"
+	MatchLinkBasisByHand      MatchLinkBasis = "by_hand"
+	MatchLinkBasisCloseAmount MatchLinkBasis = "close_amount"
+	MatchLinkBasisEqualAmount MatchLinkBasis = "equal_amount"
+	MatchLinkBasisLeftOut     MatchLinkBasis = "left_out"
+)
+
+// Valid indicates whether the value is a known member of the MatchLinkBasis enum.
+func (e MatchLinkBasis) Valid() bool {
+	switch e {
+	case MatchLinkBasisBankDeleted:
+		return true
+	case MatchLinkBasisByHand:
+		return true
+	case MatchLinkBasisCloseAmount:
+		return true
+	case MatchLinkBasisEqualAmount:
+		return true
+	case MatchLinkBasisLeftOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MatchLinkKind.
+const (
+	MatchLinkKindExpectedBill      MatchLinkKind = "expected_bill"
+	MatchLinkKindPossibleDuplicate MatchLinkKind = "possible_duplicate"
+	MatchLinkKindTransfer          MatchLinkKind = "transfer"
+	MatchLinkKindTypedEntry        MatchLinkKind = "typed_entry"
+)
+
+// Valid indicates whether the value is a known member of the MatchLinkKind enum.
+func (e MatchLinkKind) Valid() bool {
+	switch e {
+	case MatchLinkKindExpectedBill:
+		return true
+	case MatchLinkKindPossibleDuplicate:
+		return true
+	case MatchLinkKindTransfer:
+		return true
+	case MatchLinkKindTypedEntry:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MatchLinkSkipReason.
+const (
+	MatchLinkSkippedNeedsOwnRequest MatchLinkSkipReason = "needs_own_request"
+	MatchLinkSkippedNoLongerMatches MatchLinkSkipReason = "no_longer_matches"
+	MatchLinkSkippedNotExact        MatchLinkSkipReason = "not_exact"
+	MatchLinkSkippedNotPlainImport  MatchLinkSkipReason = "not_plain_import"
+	MatchLinkSkippedNotProposed     MatchLinkSkipReason = "not_proposed"
+	MatchLinkSkippedPending         MatchLinkSkipReason = "pending"
+)
+
+// Valid indicates whether the value is a known member of the MatchLinkSkipReason enum.
+func (e MatchLinkSkipReason) Valid() bool {
+	switch e {
+	case MatchLinkSkippedNeedsOwnRequest:
+		return true
+	case MatchLinkSkippedNoLongerMatches:
+		return true
+	case MatchLinkSkippedNotExact:
+		return true
+	case MatchLinkSkippedNotPlainImport:
+		return true
+	case MatchLinkSkippedNotProposed:
+		return true
+	case MatchLinkSkippedPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MatchLinkState.
+const (
+	MatchLinkStateApproved MatchLinkState = "approved"
+	MatchLinkStateProposed MatchLinkState = "proposed"
+	MatchLinkStateRejected MatchLinkState = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the MatchLinkState enum.
+func (e MatchLinkState) Valid() bool {
+	switch e {
+	case MatchLinkStateApproved:
+		return true
+	case MatchLinkStateProposed:
+		return true
+	case MatchLinkStateRejected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MemberListPageWidgetKind.
 const (
 	MemberListPageWidgetKindMemberList MemberListPageWidgetKind = "member_list"
@@ -1044,11 +1218,12 @@ func (e NavigationItemKind) Valid() bool {
 
 // Defines values for OperationRunReferenceResponseOperationId.
 const (
-	OperationRunReferenceResponseOperationIdAuditLogCompaction    OperationRunReferenceResponseOperationId = "audit-log-compaction"
-	OperationRunReferenceResponseOperationIdDatabaseBackup        OperationRunReferenceResponseOperationId = "database-backup"
-	OperationRunReferenceResponseOperationIdExchangeRateLoading   OperationRunReferenceResponseOperationId = "exchange-rate-loading"
-	OperationRunReferenceResponseOperationIdInflationIndexLoading OperationRunReferenceResponseOperationId = "inflation-index-loading"
-	OperationRunReferenceResponseOperationIdRecurringCatchUp      OperationRunReferenceResponseOperationId = "recurring-catch-up"
+	OperationRunReferenceResponseOperationIdAuditLogCompaction      OperationRunReferenceResponseOperationId = "audit-log-compaction"
+	OperationRunReferenceResponseOperationIdDatabaseBackup          OperationRunReferenceResponseOperationId = "database-backup"
+	OperationRunReferenceResponseOperationIdExchangeRateLoading     OperationRunReferenceResponseOperationId = "exchange-rate-loading"
+	OperationRunReferenceResponseOperationIdInflationIndexLoading   OperationRunReferenceResponseOperationId = "inflation-index-loading"
+	OperationRunReferenceResponseOperationIdPlaidTransactionLoading OperationRunReferenceResponseOperationId = "plaid-transaction-loading"
+	OperationRunReferenceResponseOperationIdRecurringCatchUp        OperationRunReferenceResponseOperationId = "recurring-catch-up"
 )
 
 // Valid indicates whether the value is a known member of the OperationRunReferenceResponseOperationId enum.
@@ -1061,6 +1236,8 @@ func (e OperationRunReferenceResponseOperationId) Valid() bool {
 	case OperationRunReferenceResponseOperationIdExchangeRateLoading:
 		return true
 	case OperationRunReferenceResponseOperationIdInflationIndexLoading:
+		return true
+	case OperationRunReferenceResponseOperationIdPlaidTransactionLoading:
 		return true
 	case OperationRunReferenceResponseOperationIdRecurringCatchUp:
 		return true
@@ -1531,6 +1708,75 @@ func (e PeriodControlPageWidgetKind) Valid() bool {
 	}
 }
 
+// Defines values for PlaidTransactionLoadingRunOperationId.
+const (
+	PlaidTransactionLoadingRunOperationIdPlaidTransactionLoading PlaidTransactionLoadingRunOperationId = "plaid-transaction-loading"
+)
+
+// Valid indicates whether the value is a known member of the PlaidTransactionLoadingRunOperationId enum.
+func (e PlaidTransactionLoadingRunOperationId) Valid() bool {
+	switch e {
+	case PlaidTransactionLoadingRunOperationIdPlaidTransactionLoading:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlaidTransactionLoadingStatusResponseOperationId.
+const (
+	PlaidTransactionLoading PlaidTransactionLoadingStatusResponseOperationId = "plaid-transaction-loading"
+)
+
+// Valid indicates whether the value is a known member of the PlaidTransactionLoadingStatusResponseOperationId enum.
+func (e PlaidTransactionLoadingStatusResponseOperationId) Valid() bool {
+	switch e {
+	case PlaidTransactionLoading:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlaidTransactionLoadingStatusResponseState.
+const (
+	PlaidTransactionLoadingStatusResponseStateIdle    PlaidTransactionLoadingStatusResponseState = "idle"
+	PlaidTransactionLoadingStatusResponseStateRunning PlaidTransactionLoadingStatusResponseState = "running"
+)
+
+// Valid indicates whether the value is a known member of the PlaidTransactionLoadingStatusResponseState enum.
+func (e PlaidTransactionLoadingStatusResponseState) Valid() bool {
+	switch e {
+	case PlaidTransactionLoadingStatusResponseStateIdle:
+		return true
+	case PlaidTransactionLoadingStatusResponseStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderBalanceComparisonState.
+const (
+	ProviderBalanceComparisonStateDiffers     ProviderBalanceComparisonState = "differs"
+	ProviderBalanceComparisonStateMatches     ProviderBalanceComparisonState = "matches"
+	ProviderBalanceComparisonStateNotCompared ProviderBalanceComparisonState = "not_compared"
+)
+
+// Valid indicates whether the value is a known member of the ProviderBalanceComparisonState enum.
+func (e ProviderBalanceComparisonState) Valid() bool {
+	switch e {
+	case ProviderBalanceComparisonStateDiffers:
+		return true
+	case ProviderBalanceComparisonStateMatches:
+		return true
+	case ProviderBalanceComparisonStateNotCompared:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProviderBankAccountMappingState.
 const (
 	ProviderBankAccountMappingStateDoNotImport ProviderBankAccountMappingState = "do_not_import"
@@ -1612,6 +1858,27 @@ func (e ProviderConnectionRepairReason) Valid() bool {
 	}
 }
 
+// Defines values for ProviderFirstDayBasis.
+const (
+	ProviderFirstDayBasisNewestBankLine     ProviderFirstDayBasis = "newest_bank_line"
+	ProviderFirstDayBasisNewestPostedRecord ProviderFirstDayBasis = "newest_posted_record"
+	ProviderFirstDayBasisNoPostedRecords    ProviderFirstDayBasis = "no_posted_records"
+)
+
+// Valid indicates whether the value is a known member of the ProviderFirstDayBasis enum.
+func (e ProviderFirstDayBasis) Valid() bool {
+	switch e {
+	case ProviderFirstDayBasisNewestBankLine:
+		return true
+	case ProviderFirstDayBasisNewestPostedRecord:
+		return true
+	case ProviderFirstDayBasisNoPostedRecords:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProviderId.
 const (
 	ProviderIdPlaid ProviderId = "plaid"
@@ -1621,6 +1888,57 @@ const (
 func (e ProviderId) Valid() bool {
 	switch e {
 	case ProviderIdPlaid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderMappingWaitingReason.
+const (
+	ProviderMappingWaitingReasonAccountGone  ProviderMappingWaitingReason = "account_gone"
+	ProviderMappingWaitingReasonOtherAccount ProviderMappingWaitingReason = "other_account"
+)
+
+// Valid indicates whether the value is a known member of the ProviderMappingWaitingReason enum.
+func (e ProviderMappingWaitingReason) Valid() bool {
+	switch e {
+	case ProviderMappingWaitingReasonAccountGone:
+		return true
+	case ProviderMappingWaitingReasonOtherAccount:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProviderSignInState.
+const (
+	ProviderSignInStateConnected         ProviderSignInState = "connected"
+	ProviderSignInStateDeclined          ProviderSignInState = "declined"
+	ProviderSignInStateExited            ProviderSignInState = "exited"
+	ProviderSignInStateExpired           ProviderSignInState = "expired"
+	ProviderSignInStateLooksLikeExisting ProviderSignInState = "looks_like_existing"
+	ProviderSignInStatePending           ProviderSignInState = "pending"
+	ProviderSignInStateRepaired          ProviderSignInState = "repaired"
+)
+
+// Valid indicates whether the value is a known member of the ProviderSignInState enum.
+func (e ProviderSignInState) Valid() bool {
+	switch e {
+	case ProviderSignInStateConnected:
+		return true
+	case ProviderSignInStateDeclined:
+		return true
+	case ProviderSignInStateExited:
+		return true
+	case ProviderSignInStateExpired:
+		return true
+	case ProviderSignInStateLooksLikeExisting:
+		return true
+	case ProviderSignInStatePending:
+		return true
+	case ProviderSignInStateRepaired:
 		return true
 	default:
 		return false
@@ -1719,13 +2037,13 @@ func (e RecurringCatchUpRunOperationId) Valid() bool {
 
 // Defines values for RecurringCatchUpStatusResponseOperationId.
 const (
-	RecurringCatchUp RecurringCatchUpStatusResponseOperationId = "recurring-catch-up"
+	RecurringCatchUpStatusResponseOperationIdRecurringCatchUp RecurringCatchUpStatusResponseOperationId = "recurring-catch-up"
 )
 
 // Valid indicates whether the value is a known member of the RecurringCatchUpStatusResponseOperationId enum.
 func (e RecurringCatchUpStatusResponseOperationId) Valid() bool {
 	switch e {
-	case RecurringCatchUp:
+	case RecurringCatchUpStatusResponseOperationIdRecurringCatchUp:
 		return true
 	default:
 		return false
@@ -3399,6 +3717,11 @@ type AddressInput struct {
 	ScopeKind  HouseholdFlowScopeKind `json:"scope_kind"`
 }
 
+// ApproveMatchLinksRequest defines model for ApproveMatchLinksRequest.
+type ApproveMatchLinksRequest struct {
+	MatchLinkIds []int64 `json:"match_link_ids"`
+}
+
 // AuditLogCompactionRun defines model for AuditLogCompactionRun.
 type AuditLogCompactionRun struct {
 	CompletedAt    *time.Time                       `json:"completed_at,omitempty"`
@@ -3548,10 +3871,13 @@ type BulkRecordOperationResponse struct {
 
 // BulkReplaceTransactionAccountRequest defines model for BulkReplaceTransactionAccountRequest.
 type BulkReplaceTransactionAccountRequest struct {
+	// CategoryId Category of the records that a flow account takes over from `system:suspense`; ignored in any other replacement.
+	CategoryId *int64 `json:"category_id,omitempty"`
+
 	// ReplacementAccountId Distinct non-system account compatible with the source account.
 	ReplacementAccountId int64 `json:"replacement_account_id"`
 
-	// SourceAccountId Non-system account that must occur in at least one active journal record on every selected transaction.
+	// SourceAccountId Account that must occur in at least one active journal record on every selected transaction; non-system, or `system:suspense`.
 	SourceAccountId int64 `json:"source_account_id"`
 
 	// TransactionIds Active transaction identifiers whose matching source-account records will change.
@@ -3758,6 +4084,56 @@ type ClassifyTransactionRequest struct {
 	// Records Unsaved journal-record draft; records need not balance.
 	Records []ClassifyJournalRecordRequest `json:"records"`
 }
+
+// ConnectionLoad defines model for ConnectionLoad.
+type ConnectionLoad struct {
+	// Added Bank lines that became new transactions.
+	Added    int    `json:"added"`
+	BankName string `json:"bank_name"`
+
+	// Changed Known bank lines that took new facts from the bank, among them a posted line that replaced its pending one.
+	Changed int `json:"changed"`
+
+	// ConnectionHandle Mina's stable name for the connection.
+	ConnectionHandle string `json:"connection_handle"`
+
+	// Deleted Bank lines in the books that the bank took back or changed to zero.
+	Deleted int `json:"deleted"`
+
+	// FromStartReason Why the connection was read from the start; null when it was read since the last load, or not at all.
+	FromStartReason *ConnectionLoadFromStartReason `json:"from_start_reason"`
+
+	// LeftOut Bank lines that could not be booked. A later read from the start brings one once its cause is gone. A new line that moves no money is not named.
+	LeftOut []ConnectionLoadLeftOutLine `json:"left_out"`
+
+	// SkipReason Why nothing of this connection was applied; null when it was loaded.
+	SkipReason *ConnectionLoadSkipReason `json:"skip_reason"`
+}
+
+// ConnectionLoadFromStartReason `asked`: the start of the load asked for it. `no_position`: no earlier load read the bank's whole history. `mapping_changed`: a mapping or a first day changed since the last load. `position_not_accepted`: the provider could not continue from where the last load ended.
+type ConnectionLoadFromStartReason string
+
+// ConnectionLoadLeftOutLine defines model for ConnectionLoadLeftOutLine.
+type ConnectionLoadLeftOutLine struct {
+	// Amount The amount in the journal's sign convention.
+	Amount string `json:"amount"`
+
+	// Currency Null when the bank gives no official currency code.
+	Currency *string `json:"currency"`
+
+	// Day The bank's day for the line.
+	Day         openapi_types.Date `json:"day"`
+	Description string             `json:"description"`
+
+	// Reason `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency.
+	Reason ConnectionLoadLeftOutLineReason `json:"reason"`
+}
+
+// ConnectionLoadLeftOutLineReason `no_currency`: the bank gives no official currency code. `account_currency`: the Mina account does not take this currency.
+type ConnectionLoadLeftOutLineReason string
+
+// ConnectionLoadSkipReason `needs_repair`: the bank asks for a new sign-in, or the provider no longer knows the connection. `bank_unavailable`, `try_later`, and `not_configured` are the provider's errors. `history_not_ready`: the provider has not read the bank yet. The next load tries every one of them again.
+type ConnectionLoadSkipReason string
 
 // ControlsPageWidget Where the one table that names it in `controls` draws its search and filter row; it holds no state. With `area` `header` it sits in the header band's toolbar row, otherwise in the page at its natural height.
 type ControlsPageWidget struct {
@@ -3966,6 +4342,15 @@ type CreateJournalRecordRequest struct {
 
 	// TagIds Tag identifiers to assign to the journal records.
 	TagIds *[]int64 `json:"tag_ids,omitempty"`
+}
+
+// CreateMatchLinkRequest defines model for CreateMatchLinkRequest.
+type CreateMatchLinkRequest struct {
+	// OtherRecordId The other journal record.
+	OtherRecordId int64 `json:"other_record_id"`
+
+	// RecordId One of the two journal records; at least one of them is a bank line.
+	RecordId int64 `json:"record_id"`
 }
 
 // CreateMemberRequest defines model for CreateMemberRequest.
@@ -4733,6 +5118,41 @@ type HouseholdFlowTopLine struct {
 // HouseholdFlowTrend defines model for HouseholdFlowTrend.
 type HouseholdFlowTrend string
 
+// ImportDetails What the bank last said about a bank line. Present only on a record that is a bank line, and never written by a client.
+type ImportDetails struct {
+	// Amount The bank's amount in the journal's sign convention. The record's own amount can differ after an edit.
+	Amount string `json:"amount"`
+
+	// AuthorizedAt Exact time of authorization, when the bank gives one.
+	AuthorizedAt *time.Time `json:"authorized_at"`
+
+	// AuthorizedDate Day the line was authorized; null when the bank does not say.
+	AuthorizedDate *openapi_types.Date `json:"authorized_date"`
+
+	// BankCategory The provider's category for the line; never a Mina category.
+	BankCategory *string `json:"bank_category"`
+
+	// BankDate The bank's day for the line.
+	BankDate openapi_types.Date `json:"bank_date"`
+
+	// BankDateAt Exact time behind `bank_date`, when the bank gives one.
+	BankDateAt *time.Time `json:"bank_date_at"`
+
+	// BankDeletedAt When the bank took the line back; null for every other line.
+	BankDeletedAt *time.Time `json:"bank_deleted_at"`
+	Currency      string     `json:"currency"`
+
+	// Description The bank's own text for the line.
+	Description  *string `json:"description"`
+	MerchantName *string `json:"merchant_name"`
+
+	// RawPayload The provider's complete transaction object, including its account and transaction ids and the amount in its own sign convention. Present on GET responses when the bank line has a provider answer. Omitted from write responses.
+	RawPayload json.RawMessage `json:"raw_payload,omitempty"`
+
+	// Status Whether the line is still pending at the bank.
+	Status SettlementStatus `json:"status"`
+}
+
 // InflationArea defines model for InflationArea.
 type InflationArea struct {
 	// Code BLS area code used as the `area` of an `InflationIndexChoice`.
@@ -4904,6 +5324,9 @@ type JournalRecord struct {
 	ExternalId     *string `json:"external_id,omitempty"`
 	ExternalSystem *string `json:"external_system,omitempty"`
 
+	// ImportDetails What the bank last said about a bank line. Present only on a record that is a bank line, and never written by a client.
+	ImportDetails *ImportDetails `json:"import_details,omitempty"`
+
 	// InitiatedDate Human-facing transaction date in YYYY-MM-DD format.
 	InitiatedDate openapi_types.Date `json:"initiated_date"`
 
@@ -4995,6 +5418,92 @@ type MarkdownWidgetConfig struct {
 	// Text Nonblank CommonMark with GFM tables, strikethrough and task lists, stored as written. Headings rank below the widget heading. Raw HTML shows as written text, images show only their alt text, and links open in-app paths in place and other URLs natively.
 	Text string `json:"text"`
 }
+
+// MatchLink defines model for MatchLink.
+type MatchLink struct {
+	// AbsorbedRecordId The record that the approval deleted in favor of another; null unless approved.
+	AbsorbedRecordId *int64 `json:"absorbed_record_id"`
+
+	// Basis What the pair rests on. `bank_deleted` means that the bank deleted the earlier line, `left_out` that the bank's complete history came without it, and `by_hand` that a person or an agent chose the pair.
+	Basis     MatchLinkBasis `json:"basis"`
+	CreatedAt time.Time      `json:"created_at"`
+
+	// Discards What approving would lose, which is everything on the deleted import beyond a plain import. All lists are empty when nothing is lost, and on a link that is not proposed.
+	Discards MatchLinkDiscards `json:"discards"`
+
+	// IsExact The amounts are equal and neither record has another candidate of the kind, as of the last find.
+	IsExact bool `json:"is_exact"`
+
+	// Kind `expected_bill` is a bank line and a record of an expected transaction; `typed_entry` a bank line and a record of an active transaction that is no bank line; `transfer` the outgoing and the incoming bank line of one transfer; `possible_duplicate` a bank line and an earlier one that the bank no longer lists.
+	Kind        MatchLinkKind `json:"kind"`
+	MatchLinkId int64         `json:"match_link_id"`
+
+	// OtherRecordId The entry, the incoming line of a transfer, or the earlier line of a possible duplicate.
+	OtherRecordId int64 `json:"other_record_id"`
+
+	// OtherTransaction The transaction of `other_record_id`, also when it is deleted. It is `transaction` again for an approved transfer.
+	OtherTransaction Transaction `json:"other_transaction"`
+
+	// RecordId The bank line, which is the outgoing one of a transfer and the later one of a possible duplicate.
+	RecordId int64          `json:"record_id"`
+	State    MatchLinkState `json:"state"`
+
+	// Transaction The transaction of `record_id`, also when it is deleted.
+	Transaction Transaction `json:"transaction"`
+
+	// UpdatedAt When the link was last proposed or decided.
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// MatchLinkApprovalResult defines model for MatchLinkApprovalResult.
+type MatchLinkApprovalResult struct {
+	Merged  []MatchLink        `json:"merged"`
+	Skipped []SkippedMatchLink `json:"skipped"`
+}
+
+// MatchLinkBasis What the pair rests on. `bank_deleted` means that the bank deleted the earlier line, `left_out` that the bank's complete history came without it, and `by_hand` that a person or an agent chose the pair.
+type MatchLinkBasis string
+
+// MatchLinkDiscards What approving would lose, which is everything on the deleted import beyond a plain import. All lists are empty when nothing is lost, and on a link that is not proposed.
+type MatchLinkDiscards struct {
+	// AccountIds Accounts other than the bank line's and `system:suspense`.
+	AccountIds []int64 `json:"account_ids"`
+
+	// CategoryIds Categories.
+	CategoryIds []int64 `json:"category_ids"`
+
+	// MemberIds Members.
+	MemberIds []int64 `json:"member_ids"`
+
+	// Memos Memos.
+	Memos []string `json:"memos"`
+
+	// TagIds Tags.
+	TagIds []int64 `json:"tag_ids"`
+}
+
+// MatchLinkFindResult defines model for MatchLinkFindResult.
+type MatchLinkFindResult struct {
+	// Proposed How many links are new.
+	Proposed int `json:"proposed"`
+}
+
+// MatchLinkKind `expected_bill` is a bank line and a record of an expected transaction; `typed_entry` a bank line and a record of an active transaction that is no bank line; `transfer` the outgoing and the incoming bank line of one transfer; `possible_duplicate` a bank line and an earlier one that the bank no longer lists.
+type MatchLinkKind string
+
+// MatchLinkListResponse defines model for MatchLinkListResponse.
+type MatchLinkListResponse struct {
+	MatchLinks []MatchLink `json:"match_links"`
+
+	// TotalCount Count of matching links before limit and offset are applied.
+	TotalCount int64 `json:"total_count"`
+}
+
+// MatchLinkSkipReason `not_proposed` when the link is decided already or its proposal was withdrawn, and `no_longer_matches` when the records no longer qualify. The other reasons hold only for a request with several links: `needs_own_request` for the kinds that are approved one at a time, `not_exact`, `pending` when the bank line is not posted yet, and `not_plain_import` when the bank line carries work that would be discarded.
+type MatchLinkSkipReason string
+
+// MatchLinkState defines model for MatchLinkState.
+type MatchLinkState string
 
 // Member defines model for Member.
 type Member struct {
@@ -5573,16 +6082,93 @@ type PeriodControlWidgetConfig struct {
 	Variable string `json:"variable"`
 }
 
+// PlaidTransactionLoadingRun defines model for PlaidTransactionLoadingRun.
+type PlaidTransactionLoadingRun struct {
+	CompletedAt *time.Time `json:"completed_at,omitempty"`
+
+	// Connections What the load did for each connection it has come to, in order.
+	Connections    []ConnectionLoad                      `json:"connections"`
+	Error          *string                               `json:"error,omitempty"`
+	OperationId    PlaidTransactionLoadingRunOperationId `json:"operation_id"`
+	OperationRunId int64                                 `json:"operation_run_id"`
+	Outcome        BackgroundOperationRunOutcome         `json:"outcome"`
+
+	// ProposedLinks How many match links the load proposed.
+	ProposedLinks int                           `json:"proposed_links"`
+	StartedAt     time.Time                     `json:"started_at"`
+	Trigger       BackgroundOperationRunTrigger `json:"trigger"`
+}
+
+// PlaidTransactionLoadingRunOperationId defines model for PlaidTransactionLoadingRun.OperationId.
+type PlaidTransactionLoadingRunOperationId string
+
+// PlaidTransactionLoadingStartRequest defines model for PlaidTransactionLoadingStartRequest.
+type PlaidTransactionLoadingStartRequest struct {
+	// ReadFromStart Read the whole history the bank gives instead of what changed since the last load. Lines already in the books do not come twice.
+	ReadFromStart *bool `json:"read_from_start,omitempty"`
+}
+
+// PlaidTransactionLoadingStatusResponse defines model for PlaidTransactionLoadingStatusResponse.
+type PlaidTransactionLoadingStatusResponse struct {
+	CompletedRunRevision int64 `json:"completed_run_revision"`
+
+	// Enabled Whether a load can run; false in demo.
+	Enabled         bool                                             `json:"enabled"`
+	LastCompletedAt *time.Time                                       `json:"last_completed_at,omitempty"`
+	LastError       *string                                          `json:"last_error,omitempty"`
+	LastStartedAt   *time.Time                                       `json:"last_started_at,omitempty"`
+	LastSuccess     *bool                                            `json:"last_success,omitempty"`
+	OperationId     PlaidTransactionLoadingStatusResponseOperationId `json:"operation_id"`
+	RunCount        int64                                            `json:"run_count"`
+
+	// ScheduleUtc Five-field cron-style schedule interpreted in UTC; empty when loads run only when asked.
+	ScheduleUtc string                                     `json:"schedule_utc"`
+	State       PlaidTransactionLoadingStatusResponseState `json:"state"`
+}
+
+// PlaidTransactionLoadingStatusResponseOperationId defines model for PlaidTransactionLoadingStatusResponse.OperationId.
+type PlaidTransactionLoadingStatusResponseOperationId string
+
+// PlaidTransactionLoadingStatusResponseState defines model for PlaidTransactionLoadingStatusResponse.State.
+type PlaidTransactionLoadingStatusResponseState string
+
+// ProviderBalanceComparison defines model for ProviderBalanceComparison.
+type ProviderBalanceComparison struct {
+	// BalanceWithPending The Mina account's balance with its pending records.
+	BalanceWithPending *string `json:"balance_with_pending"`
+
+	// Difference The bank's balance minus the posted balance; zero when they match.
+	Difference *string `json:"difference"`
+
+	// PostedBalance The Mina account's posted balance in the bank's currency; null when not compared, and so are the other amounts.
+	PostedBalance *string `json:"posted_balance"`
+
+	// State `matches` when the bank's balance equals the Mina account's posted balance or its balance with pending records. `not_compared` when the bank gave no figure, when the Mina account has nothing in its currency, while the mapping waits, and from a load that skipped the connection until one that does not.
+	State ProviderBalanceComparisonState `json:"state"`
+}
+
+// ProviderBalanceComparisonState `matches` when the bank's balance equals the Mina account's posted balance or its balance with pending records. `not_compared` when the bank gave no figure, when the Mina account has nothing in its currency, while the mapping waits, and from a load that skipped the connection until one that does not.
+type ProviderBalanceComparisonState string
+
 // ProviderBankAccount defines model for ProviderBankAccount.
 type ProviderBankAccount struct {
 	// Balance Null until this process has read it, and when the bank gives no figure in an official currency.
-	Balance    *ProviderBankAccountBalance `json:"balance"`
-	LastDigits *string                     `json:"last_digits"`
-	Mapping    ProviderBankAccountMapping  `json:"mapping"`
+	Balance *ProviderBankAccountBalance `json:"balance"`
+
+	// BalanceComparison The bank's balance beside the mapped Mina account's; null while the bank account is not mapped. Mina corrects nothing from it.
+	BalanceComparison *ProviderBalanceComparison `json:"balance_comparison"`
+
+	// Handle Mina's stable name for the bank account.
+	Handle     string                     `json:"handle"`
+	LastDigits *string                    `json:"last_digits"`
+	Mapping    ProviderBankAccountMapping `json:"mapping"`
 
 	// Name The bank's name for the account.
 	Name    string  `json:"name"`
 	Subtype *string `json:"subtype"`
+
+	// SuggestedAccount For an undecided bank account, the Mina account that the same account of another sign-in at this bank feeds; null when there is none.
+	SuggestedAccount *ProviderSuggestedAccount `json:"suggested_account"`
 
 	// Type Account type as the provider reports it, such as `depository` or `credit`.
 	Type string `json:"type"`
@@ -5603,9 +6189,15 @@ type ProviderBankAccountMapping struct {
 	// AccountId Mina account the bank account feeds; null unless it is mapped.
 	AccountId *int64 `json:"account_id"`
 
+	// AccountName The Mina account's FQN, or the one it had when it was mapped if the mapping waits; null unless the bank account is mapped.
+	AccountName *string `json:"account_name"`
+
 	// FirstDay First bank day to import; null unless the bank account is mapped.
 	FirstDay *openapi_types.Date             `json:"first_day"`
 	State    ProviderBankAccountMappingState `json:"state"`
+
+	// WaitingReason Why nothing loads until a person sets the mapping again; null while the mapping holds.
+	WaitingReason *ProviderMappingWaitingReason `json:"waiting_reason"`
 }
 
 // ProviderBankAccountMappingState defines model for ProviderBankAccountMappingState.
@@ -5628,8 +6220,14 @@ type ProviderConnection struct {
 	// Health `not_checked` until this process has asked the provider. `needs_repair` waits for a new sign-in at the bank.
 	Health ProviderConnectionHealth `json:"health"`
 
-	// LastError The failure of the last refresh; null when it succeeded.
+	// LastError The failure of the last refresh or load; null when it succeeded.
 	LastError *ProviderConnectionError `json:"last_error"`
+
+	// LastLoad The last load of the connection; null until this process has loaded it.
+	LastLoad *ProviderConnectionLastLoad `json:"last_load"`
+
+	// Period The bank days the bank returned; null until a load of this process has read the connection from the start.
+	Period *ProviderConnectionPeriod `json:"period"`
 
 	// RepairReason Why the connection needs repair; null when it does not.
 	RepairReason *ProviderConnectionRepairReason `json:"repair_reason"`
@@ -5648,8 +6246,30 @@ type ProviderConnectionErrorKind string
 // ProviderConnectionHealth `not_checked` until this process has asked the provider. `needs_repair` waits for a new sign-in at the bank.
 type ProviderConnectionHealth string
 
+// ProviderConnectionLastLoad defines model for ProviderConnectionLastLoad.
+type ProviderConnectionLastLoad struct {
+	FinishedAt time.Time `json:"finished_at"`
+
+	// SkipReason Why nothing was applied; null when the connection was loaded.
+	SkipReason *ConnectionLoadSkipReason `json:"skip_reason"`
+}
+
+// ProviderConnectionPeriod defines model for ProviderConnectionPeriod.
+type ProviderConnectionPeriod struct {
+	From    openapi_types.Date `json:"from"`
+	Through openapi_types.Date `json:"through"`
+}
+
 // ProviderConnectionRepairReason `sign_in_required` is repaired by signing in at the bank again; `connection_gone` is no longer known to the provider's source, so the bank has to be connected as new.
 type ProviderConnectionRepairReason string
+
+// ProviderDisconnectRequest defines model for ProviderDisconnectRequest.
+type ProviderDisconnectRequest struct {
+	ConnectionHandle string `json:"connection_handle"`
+}
+
+// ProviderFirstDayBasis defines model for ProviderFirstDayBasis.
+type ProviderFirstDayBasis string
 
 // ProviderId defines model for ProviderId.
 type ProviderId string
@@ -5662,9 +6282,32 @@ type ProviderKey struct {
 	Name string `json:"name"`
 }
 
+// ProviderMappingRequest defines model for ProviderMappingRequest.
+type ProviderMappingRequest struct {
+	// AccountId Active owned or party Mina account; required for `mapped` and ignored otherwise.
+	AccountId         *int64 `json:"account_id,omitempty"`
+	BankAccountHandle string `json:"bank_account_handle"`
+	ConnectionHandle  string `json:"connection_handle"`
+
+	// FirstDay First bank day to import; the suggested first day when `mapped` comes without one, and ignored otherwise.
+	FirstDay *openapi_types.Date             `json:"first_day,omitempty"`
+	State    ProviderBankAccountMappingState `json:"state"`
+}
+
+// ProviderMappingResponse defines model for ProviderMappingResponse.
+type ProviderMappingResponse struct {
+	BankAccount ProviderBankAccount `json:"bank_account"`
+
+	// Unlinked The bank account that fed the same Mina account before and is undecided now; null when there was none.
+	Unlinked *ProviderUnlinkedBankAccount `json:"unlinked"`
+}
+
+// ProviderMappingWaitingReason `account_gone`: the Mina account is not active any more. `other_account`: the account id now belongs to an account created at another time.
+type ProviderMappingWaitingReason string
+
 // ProviderResponse defines model for ProviderResponse.
 type ProviderResponse struct {
-	// Connections Connections made for the running environment and keys. Others are kept and not listed.
+	// Connections Connections made in the running environment. Those of the other environment are kept and not listed.
 	Connections []ProviderConnection `json:"connections"`
 
 	// Keys The provider's keys and whether each is set; empty in demo, which never looks for them.
@@ -5677,12 +6320,93 @@ type ProviderResponse struct {
 	// Settings The provider's host settings, as the settings read reports them.
 	Settings []SettingField `json:"settings"`
 
+	// SignIns Sign-ins in progress, without their addresses; a restart forgets them.
+	SignIns []ProviderSignIn `json:"sign_ins"`
+
 	// State `ready` can contact its source. `not_configured` lacks a key. `configuration_unreadable` found provider configuration that it cannot use and leaves it untouched. `demo` never contacts its source.
 	State ProviderState `json:"state"`
 }
 
+// ProviderSignIn defines model for ProviderSignIn.
+type ProviderSignIn struct {
+	// ConnectionHandle The connection the sign-in repairs or made; null until a new one is connected.
+	ConnectionHandle *string `json:"connection_handle"`
+
+	// ExpiresAt When the sign-in page stops working.
+	ExpiresAt time.Time `json:"expires_at"`
+
+	// Handle Mina's name for the sign-in, valid until Mina restarts.
+	Handle string `json:"handle"`
+
+	// Matches Why the result looks like an existing connection; empty unless it waits to be accepted or declined.
+	Matches []ProviderSignInMatch `json:"matches"`
+
+	// State `pending` until the person finishes on the provider's page. `looks_like_existing` waits to be accepted or declined. `connected`, `repaired`, `declined`, `exited`, and `expired` are over; only `connected` made a connection.
+	State ProviderSignInState `json:"state"`
+}
+
+// ProviderSignInCheckRequest defines model for ProviderSignInCheckRequest.
+type ProviderSignInCheckRequest struct {
+	Handle string `json:"handle"`
+}
+
+// ProviderSignInDecisionRequest defines model for ProviderSignInDecisionRequest.
+type ProviderSignInDecisionRequest struct {
+	// Accept True makes the connection; false drops the result.
+	Accept bool   `json:"accept"`
+	Handle string `json:"handle"`
+}
+
+// ProviderSignInMatch A bank account of an existing connection with the same name and last digits as one in the sign-in's result.
+type ProviderSignInMatch struct {
+	AccountName      string  `json:"account_name"`
+	BankName         string  `json:"bank_name"`
+	ConnectionHandle string  `json:"connection_handle"`
+	LastDigits       *string `json:"last_digits"`
+}
+
+// ProviderSignInStartRequest defines model for ProviderSignInStartRequest.
+type ProviderSignInStartRequest struct {
+	// ConnectionHandle The connection to repair, by the handle that the provider's status lists. Without it the sign-in connects a bank.
+	ConnectionHandle *string `json:"connection_handle,omitempty"`
+}
+
+// ProviderSignInState `pending` until the person finishes on the provider's page. `looks_like_existing` waits to be accepted or declined. `connected`, `repaired`, `declined`, `exited`, and `expired` are over; only `connected` made a connection.
+type ProviderSignInState string
+
+// ProviderStartedSignIn defines model for ProviderStartedSignIn.
+type ProviderStartedSignIn struct {
+	// Address The provider's own page where the person signs in at the bank. Anyone who has it can use it until it expires, and Mina does not show it again.
+	Address string         `json:"address"`
+	SignIn  ProviderSignIn `json:"sign_in"`
+}
+
 // ProviderState `ready` can contact its source. `not_configured` lacks a key. `configuration_unreadable` found provider configuration that it cannot use and leaves it untouched. `demo` never contacts its source.
 type ProviderState string
+
+// ProviderSuggestedAccount defines model for ProviderSuggestedAccount.
+type ProviderSuggestedAccount struct {
+	AccountId int64 `json:"account_id"`
+
+	// AccountName The Mina account's FQN.
+	AccountName string `json:"account_name"`
+}
+
+// ProviderSuggestedFirstDay defines model for ProviderSuggestedFirstDay.
+type ProviderSuggestedFirstDay struct {
+	Basis    ProviderFirstDayBasis `json:"basis"`
+	FirstDay openapi_types.Date    `json:"first_day"`
+}
+
+// ProviderUnlinkedBankAccount defines model for ProviderUnlinkedBankAccount.
+type ProviderUnlinkedBankAccount struct {
+	BankAccountHandle string `json:"bank_account_handle"`
+	BankName          string `json:"bank_name"`
+	ConnectionHandle  string `json:"connection_handle"`
+
+	// Name The bank's name for the account.
+	Name string `json:"name"`
+}
 
 // ReadToday The server's date this read used as `today`.
 type ReadToday = openapi_types.Date
@@ -6184,6 +6908,14 @@ type ShellRevision struct {
 	Revision int64 `json:"revision"`
 }
 
+// SkippedMatchLink defines model for SkippedMatchLink.
+type SkippedMatchLink struct {
+	MatchLinkId int64 `json:"match_link_id"`
+
+	// Reason `not_proposed` when the link is decided already or its proposal was withdrawn, and `no_longer_matches` when the records no longer qualify. The other reasons hold only for a request with several links: `needs_own_request` for the kinds that are approved one at a time, `not_exact`, `pending` when the bank line is not posted yet, and `not_plain_import` when the bank line carries work that would be discarded.
+	Reason MatchLinkSkipReason `json:"reason"`
+}
+
 // Source defines model for Source.
 type Source string
 
@@ -6393,7 +7125,9 @@ type TemplateListWidgetConfig struct {
 
 // Transaction defines model for Transaction.
 type Transaction struct {
-	CreatedAt time.Time `json:"created_at"`
+	// CategorySuggestion Where the latest reconciled bank line of the same merchant went, or of the same bank description when this line has no merchant. Nothing applies it but a person or an agent.
+	CategorySuggestion *TransactionCategorySuggestion `json:"category_suggestion,omitempty"`
+	CreatedAt          time.Time                      `json:"created_at"`
 
 	// DisplayTitle Server-derived transaction title for every presentation surface.
 	DisplayTitle string `json:"display_title"`
@@ -6430,6 +7164,16 @@ type Transaction struct {
 
 	// UpdatedAt Latest transaction or nested journal-record change time.
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// TransactionCategorySuggestion Where the latest reconciled bank line of the same merchant went, or of the same bank description when this line has no merchant. Nothing applies it but a person or an agent.
+type TransactionCategorySuggestion struct {
+	// AccountId The counterparty account of that transaction.
+	AccountId  int64 `json:"account_id"`
+	CategoryId int64 `json:"category_id"`
+
+	// TransactionId The transaction that the suggestion is based on.
+	TransactionId int64 `json:"transaction_id"`
 }
 
 // TransactionClass defines model for TransactionClass.
@@ -6956,6 +7700,9 @@ type HouseholdFlowNamedSeriesCount = int
 // HouseholdFlowPeriodCount defines model for HouseholdFlowPeriodCount.
 type HouseholdFlowPeriodCount = int
 
+// MatchLinkID defines model for MatchLinkID.
+type MatchLinkID = int64
+
 // PageID defines model for PageID.
 type PageID = string
 
@@ -7447,6 +8194,24 @@ type GetInflationIndexParams struct {
 	To *string `form:"to,omitempty" json:"to,omitempty"`
 }
 
+// ListMatchLinksParams defines parameters for ListMatchLinks.
+type ListMatchLinksParams struct {
+	// State Only links in this state.
+	State *MatchLinkState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Kind Only links of this kind.
+	Kind *MatchLinkKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// AccountId Only links with a record on this account.
+	AccountId *int64 `form:"account_id,omitempty" json:"account_id,omitempty"`
+
+	// Limit Maximum links to return.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Zero-based number of matching links to skip.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // ListMembersParams defines parameters for ListMembers.
 type ListMembersParams struct {
 	// Q Filter membership by member name under the shared matching policy; does not change canonical sort order.
@@ -7561,6 +8326,12 @@ type GetSQLWidgetDataParams struct {
 type GetWidgetFiguresParams struct {
 	// Input One session input as `<id>=<value>`, such as `as_of=2026-06-30`. It replaces the page's `value` or `period` variable with that ID for this read only; repeat it for more variables. A period is written `<grain>:<period_count>` or `<grain>:<period_count>:<anchor_date>`, such as `review=month:6:2026-05-31`.
 	Input *PageInput `form:"input,omitempty" json:"input,omitempty"`
+}
+
+// GetProviderSuggestedFirstDayParams defines parameters for GetProviderSuggestedFirstDay.
+type GetProviderSuggestedFirstDayParams struct {
+	// AccountId Mina account that a bank account would feed.
+	AccountId int64 `form:"account_id" json:"account_id"`
 }
 
 // SearchJournalRecordsParams defines parameters for SearchJournalRecords.
@@ -7895,7 +8666,7 @@ type ListTransactionsParams struct {
 	// AnchorDate Date-only anchor that returns the page containing the first transaction at or before this initiated date. If the anchor is older than every transaction, the page clamps to the oldest transaction page. Valid only with initiated_date descending ordering. For a future anchor, omit offset to land at the anchor after recurring projections are merged; an explicit offset then addresses the absolute merged sequence. For a non-future anchor, the anchor determines the persisted page regardless of offset.
 	AnchorDate *openapi_types.Date `form:"anchor_date,omitempty" json:"anchor_date,omitempty"`
 
-	// Filter Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, and `record`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:"%lisbon%"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, and shape=`spend|refund|income|clawback|adjustment|exchange|transfer`. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
+	// Filter Composable expression with terms joined by AND or OR, prefixed by NOT, and grouped with parentheses; precedence is NOT, AND, OR. Membership fields using `:` are `account`, `category`, `tag`, `member`, `recurring_definition`, `currency`, `role`, `class`, `lifecycle`, `settlement`, `shape`, `memo`, `transaction`, `record`, and `bank_line`. `transaction` and `record` take only `#<id>`, or a name of the page in `page_id`; `record` matches the transaction holding that record. `memo` takes an ILIKE pattern for the whole memo, ignoring case, where `%` is any text and `_` any one character, such as `memo:"%lisbon%"`. `recurring_definition` matches direct transaction provenance, including expected, active, and cancelled transactions and future projections; negation includes transactions without recurring provenance. `account`, `category`, `tag`, `member`, and `recurring_definition` accept an unquoted `#<entity-id>` stable-ID literal; well-formed missing IDs match nothing, and a human-readable value beginning with `#` must be quoted. `account`, `category`, `tag`, and `recurring_definition` otherwise accept an exact FQN, bare `*`, or a quoted hierarchy scope such as `category:"Food:*"`; `member` otherwise accepts an exact name; exact names/FQNs must resolve to active entities, scopes include active entities, and IDs also match historical references; `currency` accepts a three-letter ISO code or quoted `C::` crypto code. Enums are role=`expense|refund|income|clawback|exchange|adjustment|balance`, class=`spend|income|refund|clawback|transfer|currency_exchange|adjustment|mixed`, lifecycle=`active|expected|cancelled`, settlement=`pending|posted|mixed|not_applicable`, shape=`spend|refund|income|clawback|adjustment|exchange|transfer`, and bank_line=`unreconciled|reconciled`, which matches an imported bank line by its reconciliation status; `bank_line:unreconciled AND lifecycle:active` lists the bank lines that wait for review. Comparison fields using `=`, `>`, `>=`, `<`, or `<=` are `amount`, `amount_usd`, `initiated`, `pending`, and `posted`; amounts are nonnegative DECIMAL(18,8) magnitudes of server-derived shape amounts, separately by shape and native currency, aggregated before taking absolute value; amount_usd uses the same candidate's complete stored USD aggregate and is unavailable for missing contributors or overflow. Equality accepts an inclusive atomic interval such as amount=19..20, whose bounds must match one candidate; separate comparisons remain independent existence predicates. Negative, malformed, reversed, and out-of-range operands are invalid. Native amount operands accept an optional currency suffix, such as amount=50USD or amount=19..20EUR, applying to the same semantic candidate; crypto suffixes use C:: and require the complete operand to be quoted. Suffixes on amount_usd and per-bound suffixes are invalid. Standalone currency membership predicates remain independent and never qualify amount terms (see docs/transaction-filter-dsl.md). Dates accept `YYYY-MM-DD`, RFC3339, or signed offsets with `s|m|h|d|w|mo|y`. Quote values containing whitespace, parentheses, quotes, or extra colons, but never a name `$(name)`. Limits are 4096 structural characters, 100 terms, 10 nesting levels, and relative-offset magnitude 100000. Examples: `(category:"Food:*" OR tag:Travel) AND NOT lifecycle:cancelled`; `account:#42`; `amount_usd>=100 AND initiated>=-30d`. Supplying a filter disables default expected-transaction exclusion and combines with `transaction_class` by AND.
 	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
 
 	// PageId The page whose names `filter` may read, each written `$(name)` as the whole value of a term: a `value` or `list` variable, one figure of a `query` variable or of a period, or `today`. Without it a filter reads no names.
@@ -7907,8 +8678,11 @@ type ListTransactionsParams struct {
 	// TransactionClass Filter by one or more server-derived transaction classes.
 	TransactionClass *[]TransactionClass `form:"transaction_class,omitempty" json:"transaction_class,omitempty"`
 
-	// Search Case-insensitive search over active journal records. Contains-match fields are record memo, counterparty account name, account FQN, category FQN, tag FQN, member name, and account external_id. Record currency matches by exact case-insensitive code equality. Account external_system is intentionally excluded to avoid broad system-label matches.
+	// Search Case-insensitive search over active journal records. Contains-match fields are record memo, counterparty account name, account FQN, category FQN, tag FQN, member name, account external_id, and a bank line's merchant and description. Record currency matches by exact case-insensitive code equality. Account external_system is intentionally excluded to avoid broad system-label matches.
 	Search *string `form:"search,omitempty" json:"search,omitempty"`
+
+	// SuggestCategories Add `category_suggestion` to each plain import on the page, which is an active transaction of one bank line and one `system:suspense` record.
+	SuggestCategories *bool `form:"suggest_categories,omitempty" json:"suggest_categories,omitempty"`
 }
 
 // ListTransactionsParamsSort defines parameters for ListTransactions.
@@ -7953,6 +8727,9 @@ type CreateCreditLimitHistoryJSONRequestBody = CreateCreditLimitHistoryRequest
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
+// StartPlaidTransactionLoadingRunJSONRequestBody defines body for StartPlaidTransactionLoadingRun for application/json ContentType.
+type StartPlaidTransactionLoadingRunJSONRequestBody = PlaidTransactionLoadingStartRequest
+
 // CreateCategoryJSONRequestBody defines body for CreateCategory for application/json ContentType.
 type CreateCategoryJSONRequestBody = CreateCategoryRequest
 
@@ -7974,6 +8751,12 @@ type UpdateExchangeRateJSONRequestBody = UpdateExchangeRateRequest
 // ReplaceHouseholdConfigJSONRequestBody defines body for ReplaceHouseholdConfig for application/json ContentType.
 type ReplaceHouseholdConfigJSONRequestBody = HouseholdConfigReplaceRequest
 
+// CreateMatchLinkJSONRequestBody defines body for CreateMatchLink for application/json ContentType.
+type CreateMatchLinkJSONRequestBody = CreateMatchLinkRequest
+
+// ApproveMatchLinksJSONRequestBody defines body for ApproveMatchLinks for application/json ContentType.
+type ApproveMatchLinksJSONRequestBody = ApproveMatchLinksRequest
+
 // CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
 type CreateMemberJSONRequestBody = CreateMemberRequest
 
@@ -7988,6 +8771,21 @@ type PreviewSQLWidgetJSONRequestBody = SQLWidgetPreview
 
 // PutPageJSONRequestBody defines body for PutPage for application/json ContentType.
 type PutPageJSONRequestBody = PageDefinition
+
+// DisconnectProviderJSONRequestBody defines body for DisconnectProvider for application/json ContentType.
+type DisconnectProviderJSONRequestBody = ProviderDisconnectRequest
+
+// SetProviderMappingJSONRequestBody defines body for SetProviderMapping for application/json ContentType.
+type SetProviderMappingJSONRequestBody = ProviderMappingRequest
+
+// StartProviderSignInJSONRequestBody defines body for StartProviderSignIn for application/json ContentType.
+type StartProviderSignInJSONRequestBody = ProviderSignInStartRequest
+
+// CheckProviderSignInJSONRequestBody defines body for CheckProviderSignIn for application/json ContentType.
+type CheckProviderSignInJSONRequestBody = ProviderSignInCheckRequest
+
+// DecideProviderSignInJSONRequestBody defines body for DecideProviderSignIn for application/json ContentType.
+type DecideProviderSignInJSONRequestBody = ProviderSignInDecisionRequest
 
 // BulkReassignJournalRecordAccountJSONRequestBody defines body for BulkReassignJournalRecordAccount for application/json ContentType.
 type BulkReassignJournalRecordAccountJSONRequestBody = BulkReassignRecordsAccountRequest
@@ -9621,6 +10419,17 @@ type ClientInterface interface {
 	// GetInflationIndexLoadingStatus request
 	GetInflationIndexLoadingStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// StartPlaidTransactionLoadingRunWithBody request with any body
+	StartPlaidTransactionLoadingRunWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	StartPlaidTransactionLoadingRun(ctx context.Context, body StartPlaidTransactionLoadingRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPlaidTransactionLoadingRun request
+	GetPlaidTransactionLoadingRun(ctx context.Context, operationRunId int64, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPlaidTransactionLoadingStatus request
+	GetPlaidTransactionLoadingStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// StartRecurringCatchUpRun request
 	StartRecurringCatchUpRun(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -9725,6 +10534,28 @@ type ClientInterface interface {
 	// GetInflationIndex request
 	GetInflationIndex(ctx context.Context, params *GetInflationIndexParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListMatchLinks request
+	ListMatchLinks(ctx context.Context, params *ListMatchLinksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMatchLinkWithBody request with any body
+	CreateMatchLinkWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateMatchLink(ctx context.Context, body CreateMatchLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApproveMatchLinksWithBody request with any body
+	ApproveMatchLinksWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	ApproveMatchLinks(ctx context.Context, body ApproveMatchLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FindMatchLinks request
+	FindMatchLinks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RejectMatchLink request
+	RejectMatchLink(ctx context.Context, matchLinkId MatchLinkID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SplitMatchLink request
+	SplitMatchLink(ctx context.Context, matchLinkId MatchLinkID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListMembers request
 	ListMembers(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -9783,8 +10614,36 @@ type ClientInterface interface {
 	// GetProvider request
 	GetProvider(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DisconnectProviderWithBody request with any body
+	DisconnectProviderWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	DisconnectProvider(ctx context.Context, providerId ProviderID, body DisconnectProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetProviderMappingWithBody request with any body
+	SetProviderMappingWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	SetProviderMapping(ctx context.Context, providerId ProviderID, body SetProviderMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RefreshProvider request
 	RefreshProvider(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartProviderSignInWithBody request with any body
+	StartProviderSignInWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	StartProviderSignIn(ctx context.Context, providerId ProviderID, body StartProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckProviderSignInWithBody request with any body
+	CheckProviderSignInWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CheckProviderSignIn(ctx context.Context, providerId ProviderID, body CheckProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideProviderSignInWithBody request with any body
+	DecideProviderSignInWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	DecideProviderSignIn(ctx context.Context, providerId ProviderID, body DecideProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProviderSuggestedFirstDay request
+	GetProviderSuggestedFirstDay(ctx context.Context, providerId ProviderID, params *GetProviderSuggestedFirstDayParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SearchJournalRecords request
 	SearchJournalRecords(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10510,6 +11369,54 @@ func (c *Client) GetInflationIndexLoadingStatus(ctx context.Context, reqEditors 
 	return c.Client.Do(req)
 }
 
+func (c *Client) StartPlaidTransactionLoadingRunWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartPlaidTransactionLoadingRunRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) StartPlaidTransactionLoadingRun(ctx context.Context, body StartPlaidTransactionLoadingRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartPlaidTransactionLoadingRunRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetPlaidTransactionLoadingRun(ctx context.Context, operationRunId int64, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPlaidTransactionLoadingRunRequest(c.Server, operationRunId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetPlaidTransactionLoadingStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPlaidTransactionLoadingStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) StartRecurringCatchUpRun(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartRecurringCatchUpRunRequest(c.Server)
 	if err != nil {
@@ -10954,6 +11861,102 @@ func (c *Client) GetInflationIndex(ctx context.Context, params *GetInflationInde
 	return c.Client.Do(req)
 }
 
+func (c *Client) ListMatchLinks(ctx context.Context, params *ListMatchLinksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMatchLinksRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateMatchLinkWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMatchLinkRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateMatchLink(ctx context.Context, body CreateMatchLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMatchLinkRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ApproveMatchLinksWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveMatchLinksRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ApproveMatchLinks(ctx context.Context, body ApproveMatchLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveMatchLinksRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) FindMatchLinks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFindMatchLinksRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RejectMatchLink(ctx context.Context, matchLinkId MatchLinkID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRejectMatchLinkRequest(c.Server, matchLinkId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SplitMatchLink(ctx context.Context, matchLinkId MatchLinkID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSplitMatchLinkRequest(c.Server, matchLinkId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) ListMembers(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListMembersRequest(c.Server, params)
 	if err != nil {
@@ -11206,8 +12209,140 @@ func (c *Client) GetProvider(ctx context.Context, providerId ProviderID, reqEdit
 	return c.Client.Do(req)
 }
 
+func (c *Client) DisconnectProviderWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDisconnectProviderRequestWithBody(c.Server, providerId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DisconnectProvider(ctx context.Context, providerId ProviderID, body DisconnectProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDisconnectProviderRequest(c.Server, providerId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetProviderMappingWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetProviderMappingRequestWithBody(c.Server, providerId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetProviderMapping(ctx context.Context, providerId ProviderID, body SetProviderMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetProviderMappingRequest(c.Server, providerId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) RefreshProvider(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRefreshProviderRequest(c.Server, providerId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) StartProviderSignInWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartProviderSignInRequestWithBody(c.Server, providerId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) StartProviderSignIn(ctx context.Context, providerId ProviderID, body StartProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartProviderSignInRequest(c.Server, providerId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CheckProviderSignInWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckProviderSignInRequestWithBody(c.Server, providerId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CheckProviderSignIn(ctx context.Context, providerId ProviderID, body CheckProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckProviderSignInRequest(c.Server, providerId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DecideProviderSignInWithBody(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideProviderSignInRequestWithBody(c.Server, providerId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DecideProviderSignIn(ctx context.Context, providerId ProviderID, body DecideProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideProviderSignInRequest(c.Server, providerId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetProviderSuggestedFirstDay(ctx context.Context, providerId ProviderID, params *GetProviderSuggestedFirstDayParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProviderSuggestedFirstDayRequest(c.Server, providerId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -14198,6 +15333,107 @@ func NewGetInflationIndexLoadingStatusRequest(server string) (*http.Request, err
 	return req, nil
 }
 
+// NewStartPlaidTransactionLoadingRunRequest calls the generic StartPlaidTransactionLoadingRun builder with application/json body
+func NewStartPlaidTransactionLoadingRunRequest(server string, body StartPlaidTransactionLoadingRunJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartPlaidTransactionLoadingRunRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewStartPlaidTransactionLoadingRunRequestWithBody generates requests for StartPlaidTransactionLoadingRun with any type of body
+func NewStartPlaidTransactionLoadingRunRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/background-operations/plaid-transaction-loading/runs")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetPlaidTransactionLoadingRunRequest generates requests for GetPlaidTransactionLoadingRun
+func NewGetPlaidTransactionLoadingRunRequest(server string, operationRunId int64) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "operation_run_id", operationRunId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/background-operations/plaid-transaction-loading/runs/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPlaidTransactionLoadingStatusRequest generates requests for GetPlaidTransactionLoadingStatus
+func NewGetPlaidTransactionLoadingStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/background-operations/plaid-transaction-loading/status")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewStartRecurringCatchUpRunRequest generates requests for StartRecurringCatchUpRun
 func NewStartRecurringCatchUpRunRequest(server string) (*http.Request, error) {
 	var err error
@@ -16046,6 +17282,283 @@ func NewGetInflationIndexRequest(server string, params *GetInflationIndexParams)
 	return req, nil
 }
 
+// NewListMatchLinksRequest generates requests for ListMatchLinks
+func NewListMatchLinksRequest(server string, params *ListMatchLinksParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/match-links")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AccountId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "account_id", *params.AccountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateMatchLinkRequest calls the generic CreateMatchLink builder with application/json body
+func NewCreateMatchLinkRequest(server string, body CreateMatchLinkJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateMatchLinkRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateMatchLinkRequestWithBody generates requests for CreateMatchLink with any type of body
+func NewCreateMatchLinkRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/match-links")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewApproveMatchLinksRequest calls the generic ApproveMatchLinks builder with application/json body
+func NewApproveMatchLinksRequest(server string, body ApproveMatchLinksJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApproveMatchLinksRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewApproveMatchLinksRequestWithBody generates requests for ApproveMatchLinks with any type of body
+func NewApproveMatchLinksRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/match-links/approve")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewFindMatchLinksRequest generates requests for FindMatchLinks
+func NewFindMatchLinksRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/match-links/find")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRejectMatchLinkRequest generates requests for RejectMatchLink
+func NewRejectMatchLinkRequest(server string, matchLinkId MatchLinkID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "match_link_id", matchLinkId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/match-links/%s/reject", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSplitMatchLinkRequest generates requests for SplitMatchLink
+func NewSplitMatchLinkRequest(server string, matchLinkId MatchLinkID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "match_link_id", matchLinkId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/match-links/%s/split", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListMembersRequest generates requests for ListMembers
 func NewListMembersRequest(server string, params *ListMembersParams) (*http.Request, error) {
 	var err error
@@ -17168,6 +18681,100 @@ func NewGetProviderRequest(server string, providerId ProviderID) (*http.Request,
 	return req, nil
 }
 
+// NewDisconnectProviderRequest calls the generic DisconnectProvider builder with application/json body
+func NewDisconnectProviderRequest(server string, providerId ProviderID, body DisconnectProviderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDisconnectProviderRequestWithBody(server, providerId, "application/json", bodyReader)
+}
+
+// NewDisconnectProviderRequestWithBody generates requests for DisconnectProvider with any type of body
+func NewDisconnectProviderRequestWithBody(server string, providerId ProviderID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider_id", providerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/providers/%s/disconnect", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSetProviderMappingRequest calls the generic SetProviderMapping builder with application/json body
+func NewSetProviderMappingRequest(server string, providerId ProviderID, body SetProviderMappingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetProviderMappingRequestWithBody(server, providerId, "application/json", bodyReader)
+}
+
+// NewSetProviderMappingRequestWithBody generates requests for SetProviderMapping with any type of body
+func NewSetProviderMappingRequestWithBody(server string, providerId ProviderID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider_id", providerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/providers/%s/mapping", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRefreshProviderRequest generates requests for RefreshProvider
 func NewRefreshProviderRequest(server string, providerId ProviderID) (*http.Request, error) {
 	var err error
@@ -17195,6 +18802,204 @@ func NewRefreshProviderRequest(server string, providerId ProviderID) (*http.Requ
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartProviderSignInRequest calls the generic StartProviderSignIn builder with application/json body
+func NewStartProviderSignInRequest(server string, providerId ProviderID, body StartProviderSignInJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartProviderSignInRequestWithBody(server, providerId, "application/json", bodyReader)
+}
+
+// NewStartProviderSignInRequestWithBody generates requests for StartProviderSignIn with any type of body
+func NewStartProviderSignInRequestWithBody(server string, providerId ProviderID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider_id", providerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/providers/%s/sign-ins", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCheckProviderSignInRequest calls the generic CheckProviderSignIn builder with application/json body
+func NewCheckProviderSignInRequest(server string, providerId ProviderID, body CheckProviderSignInJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCheckProviderSignInRequestWithBody(server, providerId, "application/json", bodyReader)
+}
+
+// NewCheckProviderSignInRequestWithBody generates requests for CheckProviderSignIn with any type of body
+func NewCheckProviderSignInRequestWithBody(server string, providerId ProviderID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider_id", providerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/providers/%s/sign-ins/check", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDecideProviderSignInRequest calls the generic DecideProviderSignIn builder with application/json body
+func NewDecideProviderSignInRequest(server string, providerId ProviderID, body DecideProviderSignInJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDecideProviderSignInRequestWithBody(server, providerId, "application/json", bodyReader)
+}
+
+// NewDecideProviderSignInRequestWithBody generates requests for DecideProviderSignIn with any type of body
+func NewDecideProviderSignInRequestWithBody(server string, providerId ProviderID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider_id", providerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/providers/%s/sign-ins/decide", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetProviderSuggestedFirstDayRequest generates requests for GetProviderSuggestedFirstDay
+func NewGetProviderSuggestedFirstDayRequest(server string, providerId ProviderID, params *GetProviderSuggestedFirstDayParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider_id", providerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/providers/%s/suggested-first-day", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "account_id", params.AccountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -20098,6 +21903,18 @@ func NewListTransactionsRequest(server string, params *ListTransactionsParams) (
 
 		}
 
+		if params.SuggestCategories != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "suggest_categories", *params.SuggestCategories, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -20943,6 +22760,17 @@ type ClientWithResponsesInterface interface {
 	// GetInflationIndexLoadingStatusWithResponse request
 	GetInflationIndexLoadingStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInflationIndexLoadingStatusResponse, error)
 
+	// StartPlaidTransactionLoadingRunWithBodyWithResponse request with any body
+	StartPlaidTransactionLoadingRunWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartPlaidTransactionLoadingRunResponse, error)
+
+	StartPlaidTransactionLoadingRunWithResponse(ctx context.Context, body StartPlaidTransactionLoadingRunJSONRequestBody, reqEditors ...RequestEditorFn) (*StartPlaidTransactionLoadingRunResponse, error)
+
+	// GetPlaidTransactionLoadingRunWithResponse request
+	GetPlaidTransactionLoadingRunWithResponse(ctx context.Context, operationRunId int64, reqEditors ...RequestEditorFn) (*GetPlaidTransactionLoadingRunResponse, error)
+
+	// GetPlaidTransactionLoadingStatusWithResponse request
+	GetPlaidTransactionLoadingStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPlaidTransactionLoadingStatusResponse, error)
+
 	// StartRecurringCatchUpRunWithResponse request
 	StartRecurringCatchUpRunWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartRecurringCatchUpRunResponse, error)
 
@@ -21047,6 +22875,28 @@ type ClientWithResponsesInterface interface {
 	// GetInflationIndexWithResponse request
 	GetInflationIndexWithResponse(ctx context.Context, params *GetInflationIndexParams, reqEditors ...RequestEditorFn) (*GetInflationIndexResponse, error)
 
+	// ListMatchLinksWithResponse request
+	ListMatchLinksWithResponse(ctx context.Context, params *ListMatchLinksParams, reqEditors ...RequestEditorFn) (*ListMatchLinksResponse, error)
+
+	// CreateMatchLinkWithBodyWithResponse request with any body
+	CreateMatchLinkWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMatchLinkResponse, error)
+
+	CreateMatchLinkWithResponse(ctx context.Context, body CreateMatchLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMatchLinkResponse, error)
+
+	// ApproveMatchLinksWithBodyWithResponse request with any body
+	ApproveMatchLinksWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveMatchLinksResponse, error)
+
+	ApproveMatchLinksWithResponse(ctx context.Context, body ApproveMatchLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveMatchLinksResponse, error)
+
+	// FindMatchLinksWithResponse request
+	FindMatchLinksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*FindMatchLinksResponse, error)
+
+	// RejectMatchLinkWithResponse request
+	RejectMatchLinkWithResponse(ctx context.Context, matchLinkId MatchLinkID, reqEditors ...RequestEditorFn) (*RejectMatchLinkResponse, error)
+
+	// SplitMatchLinkWithResponse request
+	SplitMatchLinkWithResponse(ctx context.Context, matchLinkId MatchLinkID, reqEditors ...RequestEditorFn) (*SplitMatchLinkResponse, error)
+
 	// ListMembersWithResponse request
 	ListMembersWithResponse(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*ListMembersResponse, error)
 
@@ -21105,8 +22955,36 @@ type ClientWithResponsesInterface interface {
 	// GetProviderWithResponse request
 	GetProviderWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*GetProviderResponse, error)
 
+	// DisconnectProviderWithBodyWithResponse request with any body
+	DisconnectProviderWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DisconnectProviderResponse, error)
+
+	DisconnectProviderWithResponse(ctx context.Context, providerId ProviderID, body DisconnectProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*DisconnectProviderResponse, error)
+
+	// SetProviderMappingWithBodyWithResponse request with any body
+	SetProviderMappingWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetProviderMappingResponse, error)
+
+	SetProviderMappingWithResponse(ctx context.Context, providerId ProviderID, body SetProviderMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetProviderMappingResponse, error)
+
 	// RefreshProviderWithResponse request
 	RefreshProviderWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*RefreshProviderResponse, error)
+
+	// StartProviderSignInWithBodyWithResponse request with any body
+	StartProviderSignInWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartProviderSignInResponse, error)
+
+	StartProviderSignInWithResponse(ctx context.Context, providerId ProviderID, body StartProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*StartProviderSignInResponse, error)
+
+	// CheckProviderSignInWithBodyWithResponse request with any body
+	CheckProviderSignInWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckProviderSignInResponse, error)
+
+	CheckProviderSignInWithResponse(ctx context.Context, providerId ProviderID, body CheckProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckProviderSignInResponse, error)
+
+	// DecideProviderSignInWithBodyWithResponse request with any body
+	DecideProviderSignInWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideProviderSignInResponse, error)
+
+	DecideProviderSignInWithResponse(ctx context.Context, providerId ProviderID, body DecideProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideProviderSignInResponse, error)
+
+	// GetProviderSuggestedFirstDayWithResponse request
+	GetProviderSuggestedFirstDayWithResponse(ctx context.Context, providerId ProviderID, params *GetProviderSuggestedFirstDayParams, reqEditors ...RequestEditorFn) (*GetProviderSuggestedFirstDayResponse, error)
 
 	// SearchJournalRecordsWithResponse request
 	SearchJournalRecordsWithResponse(ctx context.Context, params *SearchJournalRecordsParams, reqEditors ...RequestEditorFn) (*SearchJournalRecordsResponse, error)
@@ -22475,6 +24353,108 @@ func (r GetInflationIndexLoadingStatusResponse) ContentType() string {
 	return ""
 }
 
+type StartPlaidTransactionLoadingRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON202      *OperationRunReferenceResponse
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r StartPlaidTransactionLoadingRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartPlaidTransactionLoadingRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartPlaidTransactionLoadingRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPlaidTransactionLoadingRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *PlaidTransactionLoadingRun
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPlaidTransactionLoadingRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPlaidTransactionLoadingRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPlaidTransactionLoadingRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPlaidTransactionLoadingStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *PlaidTransactionLoadingStatusResponse
+	JSON401      *Unauthenticated
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPlaidTransactionLoadingStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPlaidTransactionLoadingStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPlaidTransactionLoadingStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type StartRecurringCatchUpRunResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -23465,6 +25445,213 @@ func (r GetInflationIndexResponse) ContentType() string {
 	return ""
 }
 
+type ListMatchLinksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *MatchLinkListResponse
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMatchLinksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMatchLinksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMatchLinksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateMatchLinkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *MatchLink
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateMatchLinkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateMatchLinkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateMatchLinkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApproveMatchLinksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *MatchLinkApprovalResult
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r ApproveMatchLinksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApproveMatchLinksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApproveMatchLinksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FindMatchLinksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *MatchLinkFindResult
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r FindMatchLinksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FindMatchLinksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FindMatchLinksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RejectMatchLinkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *MatchLink
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r RejectMatchLinkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RejectMatchLinkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RejectMatchLinkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SplitMatchLinkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *MatchLink
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r SplitMatchLinkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SplitMatchLinkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SplitMatchLinkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListMembersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -24006,6 +26193,79 @@ func (r GetProviderResponse) ContentType() string {
 	return ""
 }
 
+type DisconnectProviderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProviderResponse
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+	JSON500      *InternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r DisconnectProviderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DisconnectProviderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DisconnectProviderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetProviderMappingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProviderMappingResponse
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r SetProviderMappingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetProviderMappingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetProviderMappingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RefreshProviderResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -24035,6 +26295,150 @@ func (r RefreshProviderResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RefreshProviderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartProviderSignInResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProviderStartedSignIn
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+	JSON500      *InternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r StartProviderSignInResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartProviderSignInResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartProviderSignInResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CheckProviderSignInResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProviderSignIn
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+	JSON500      *InternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckProviderSignInResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckProviderSignInResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckProviderSignInResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DecideProviderSignInResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProviderSignIn
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+	JSON409      *Conflict
+	JSON500      *InternalError
+}
+
+// Status returns HTTPResponse.Status
+func (r DecideProviderSignInResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DecideProviderSignInResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DecideProviderSignInResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetProviderSuggestedFirstDayResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProviderSuggestedFirstDay
+	JSON400      *InvalidRequest
+	JSON401      *Unauthenticated
+	JSON404      *NotFound
+	JSON405      *MethodNotAllowed
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProviderSuggestedFirstDayResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProviderSuggestedFirstDayResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProviderSuggestedFirstDayResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -26437,6 +28841,41 @@ func (c *ClientWithResponses) GetInflationIndexLoadingStatusWithResponse(ctx con
 	return ParseGetInflationIndexLoadingStatusResponse(rsp)
 }
 
+// StartPlaidTransactionLoadingRunWithBodyWithResponse request with arbitrary body returning *StartPlaidTransactionLoadingRunResponse
+func (c *ClientWithResponses) StartPlaidTransactionLoadingRunWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartPlaidTransactionLoadingRunResponse, error) {
+	rsp, err := c.StartPlaidTransactionLoadingRunWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartPlaidTransactionLoadingRunResponse(rsp)
+}
+
+func (c *ClientWithResponses) StartPlaidTransactionLoadingRunWithResponse(ctx context.Context, body StartPlaidTransactionLoadingRunJSONRequestBody, reqEditors ...RequestEditorFn) (*StartPlaidTransactionLoadingRunResponse, error) {
+	rsp, err := c.StartPlaidTransactionLoadingRun(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartPlaidTransactionLoadingRunResponse(rsp)
+}
+
+// GetPlaidTransactionLoadingRunWithResponse request returning *GetPlaidTransactionLoadingRunResponse
+func (c *ClientWithResponses) GetPlaidTransactionLoadingRunWithResponse(ctx context.Context, operationRunId int64, reqEditors ...RequestEditorFn) (*GetPlaidTransactionLoadingRunResponse, error) {
+	rsp, err := c.GetPlaidTransactionLoadingRun(ctx, operationRunId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPlaidTransactionLoadingRunResponse(rsp)
+}
+
+// GetPlaidTransactionLoadingStatusWithResponse request returning *GetPlaidTransactionLoadingStatusResponse
+func (c *ClientWithResponses) GetPlaidTransactionLoadingStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPlaidTransactionLoadingStatusResponse, error) {
+	rsp, err := c.GetPlaidTransactionLoadingStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPlaidTransactionLoadingStatusResponse(rsp)
+}
+
 // StartRecurringCatchUpRunWithResponse request returning *StartRecurringCatchUpRunResponse
 func (c *ClientWithResponses) StartRecurringCatchUpRunWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartRecurringCatchUpRunResponse, error) {
 	rsp, err := c.StartRecurringCatchUpRun(ctx, reqEditors...)
@@ -26763,6 +29202,76 @@ func (c *ClientWithResponses) GetInflationIndexWithResponse(ctx context.Context,
 	return ParseGetInflationIndexResponse(rsp)
 }
 
+// ListMatchLinksWithResponse request returning *ListMatchLinksResponse
+func (c *ClientWithResponses) ListMatchLinksWithResponse(ctx context.Context, params *ListMatchLinksParams, reqEditors ...RequestEditorFn) (*ListMatchLinksResponse, error) {
+	rsp, err := c.ListMatchLinks(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMatchLinksResponse(rsp)
+}
+
+// CreateMatchLinkWithBodyWithResponse request with arbitrary body returning *CreateMatchLinkResponse
+func (c *ClientWithResponses) CreateMatchLinkWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMatchLinkResponse, error) {
+	rsp, err := c.CreateMatchLinkWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMatchLinkResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreateMatchLinkWithResponse(ctx context.Context, body CreateMatchLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMatchLinkResponse, error) {
+	rsp, err := c.CreateMatchLink(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMatchLinkResponse(rsp)
+}
+
+// ApproveMatchLinksWithBodyWithResponse request with arbitrary body returning *ApproveMatchLinksResponse
+func (c *ClientWithResponses) ApproveMatchLinksWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveMatchLinksResponse, error) {
+	rsp, err := c.ApproveMatchLinksWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveMatchLinksResponse(rsp)
+}
+
+func (c *ClientWithResponses) ApproveMatchLinksWithResponse(ctx context.Context, body ApproveMatchLinksJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveMatchLinksResponse, error) {
+	rsp, err := c.ApproveMatchLinks(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveMatchLinksResponse(rsp)
+}
+
+// FindMatchLinksWithResponse request returning *FindMatchLinksResponse
+func (c *ClientWithResponses) FindMatchLinksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*FindMatchLinksResponse, error) {
+	rsp, err := c.FindMatchLinks(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFindMatchLinksResponse(rsp)
+}
+
+// RejectMatchLinkWithResponse request returning *RejectMatchLinkResponse
+func (c *ClientWithResponses) RejectMatchLinkWithResponse(ctx context.Context, matchLinkId MatchLinkID, reqEditors ...RequestEditorFn) (*RejectMatchLinkResponse, error) {
+	rsp, err := c.RejectMatchLink(ctx, matchLinkId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRejectMatchLinkResponse(rsp)
+}
+
+// SplitMatchLinkWithResponse request returning *SplitMatchLinkResponse
+func (c *ClientWithResponses) SplitMatchLinkWithResponse(ctx context.Context, matchLinkId MatchLinkID, reqEditors ...RequestEditorFn) (*SplitMatchLinkResponse, error) {
+	rsp, err := c.SplitMatchLink(ctx, matchLinkId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSplitMatchLinkResponse(rsp)
+}
+
 // ListMembersWithResponse request returning *ListMembersResponse
 func (c *ClientWithResponses) ListMembersWithResponse(ctx context.Context, params *ListMembersParams, reqEditors ...RequestEditorFn) (*ListMembersResponse, error) {
 	rsp, err := c.ListMembers(ctx, params, reqEditors...)
@@ -26947,6 +29456,40 @@ func (c *ClientWithResponses) GetProviderWithResponse(ctx context.Context, provi
 	return ParseGetProviderResponse(rsp)
 }
 
+// DisconnectProviderWithBodyWithResponse request with arbitrary body returning *DisconnectProviderResponse
+func (c *ClientWithResponses) DisconnectProviderWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DisconnectProviderResponse, error) {
+	rsp, err := c.DisconnectProviderWithBody(ctx, providerId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDisconnectProviderResponse(rsp)
+}
+
+func (c *ClientWithResponses) DisconnectProviderWithResponse(ctx context.Context, providerId ProviderID, body DisconnectProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*DisconnectProviderResponse, error) {
+	rsp, err := c.DisconnectProvider(ctx, providerId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDisconnectProviderResponse(rsp)
+}
+
+// SetProviderMappingWithBodyWithResponse request with arbitrary body returning *SetProviderMappingResponse
+func (c *ClientWithResponses) SetProviderMappingWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetProviderMappingResponse, error) {
+	rsp, err := c.SetProviderMappingWithBody(ctx, providerId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetProviderMappingResponse(rsp)
+}
+
+func (c *ClientWithResponses) SetProviderMappingWithResponse(ctx context.Context, providerId ProviderID, body SetProviderMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetProviderMappingResponse, error) {
+	rsp, err := c.SetProviderMapping(ctx, providerId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetProviderMappingResponse(rsp)
+}
+
 // RefreshProviderWithResponse request returning *RefreshProviderResponse
 func (c *ClientWithResponses) RefreshProviderWithResponse(ctx context.Context, providerId ProviderID, reqEditors ...RequestEditorFn) (*RefreshProviderResponse, error) {
 	rsp, err := c.RefreshProvider(ctx, providerId, reqEditors...)
@@ -26954,6 +29497,66 @@ func (c *ClientWithResponses) RefreshProviderWithResponse(ctx context.Context, p
 		return nil, err
 	}
 	return ParseRefreshProviderResponse(rsp)
+}
+
+// StartProviderSignInWithBodyWithResponse request with arbitrary body returning *StartProviderSignInResponse
+func (c *ClientWithResponses) StartProviderSignInWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartProviderSignInResponse, error) {
+	rsp, err := c.StartProviderSignInWithBody(ctx, providerId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartProviderSignInResponse(rsp)
+}
+
+func (c *ClientWithResponses) StartProviderSignInWithResponse(ctx context.Context, providerId ProviderID, body StartProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*StartProviderSignInResponse, error) {
+	rsp, err := c.StartProviderSignIn(ctx, providerId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartProviderSignInResponse(rsp)
+}
+
+// CheckProviderSignInWithBodyWithResponse request with arbitrary body returning *CheckProviderSignInResponse
+func (c *ClientWithResponses) CheckProviderSignInWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckProviderSignInResponse, error) {
+	rsp, err := c.CheckProviderSignInWithBody(ctx, providerId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckProviderSignInResponse(rsp)
+}
+
+func (c *ClientWithResponses) CheckProviderSignInWithResponse(ctx context.Context, providerId ProviderID, body CheckProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckProviderSignInResponse, error) {
+	rsp, err := c.CheckProviderSignIn(ctx, providerId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckProviderSignInResponse(rsp)
+}
+
+// DecideProviderSignInWithBodyWithResponse request with arbitrary body returning *DecideProviderSignInResponse
+func (c *ClientWithResponses) DecideProviderSignInWithBodyWithResponse(ctx context.Context, providerId ProviderID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideProviderSignInResponse, error) {
+	rsp, err := c.DecideProviderSignInWithBody(ctx, providerId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideProviderSignInResponse(rsp)
+}
+
+func (c *ClientWithResponses) DecideProviderSignInWithResponse(ctx context.Context, providerId ProviderID, body DecideProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideProviderSignInResponse, error) {
+	rsp, err := c.DecideProviderSignIn(ctx, providerId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideProviderSignInResponse(rsp)
+}
+
+// GetProviderSuggestedFirstDayWithResponse request returning *GetProviderSuggestedFirstDayResponse
+func (c *ClientWithResponses) GetProviderSuggestedFirstDayWithResponse(ctx context.Context, providerId ProviderID, params *GetProviderSuggestedFirstDayParams, reqEditors ...RequestEditorFn) (*GetProviderSuggestedFirstDayResponse, error) {
+	rsp, err := c.GetProviderSuggestedFirstDay(ctx, providerId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProviderSuggestedFirstDayResponse(rsp)
 }
 
 // SearchJournalRecordsWithResponse request returning *SearchJournalRecordsResponse
@@ -29350,6 +31953,168 @@ func ParseGetInflationIndexLoadingStatusResponse(rsp *http.Response) (*GetInflat
 	return response, nil
 }
 
+// ParseStartPlaidTransactionLoadingRunResponse parses an HTTP response from a StartPlaidTransactionLoadingRunWithResponse call
+func ParseStartPlaidTransactionLoadingRunResponse(rsp *http.Response) (*StartPlaidTransactionLoadingRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartPlaidTransactionLoadingRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest OperationRunReferenceResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPlaidTransactionLoadingRunResponse parses an HTTP response from a GetPlaidTransactionLoadingRunWithResponse call
+func ParseGetPlaidTransactionLoadingRunResponse(rsp *http.Response) (*GetPlaidTransactionLoadingRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPlaidTransactionLoadingRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PlaidTransactionLoadingRun
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPlaidTransactionLoadingStatusResponse parses an HTTP response from a GetPlaidTransactionLoadingStatusWithResponse call
+func ParseGetPlaidTransactionLoadingStatusResponse(rsp *http.Response) (*GetPlaidTransactionLoadingStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPlaidTransactionLoadingStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PlaidTransactionLoadingStatusResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseStartRecurringCatchUpRunResponse parses an HTTP response from a StartRecurringCatchUpRunWithResponse call
 func ParseStartRecurringCatchUpRunResponse(rsp *http.Response) (*StartRecurringCatchUpRunResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -30760,6 +33525,351 @@ func ParseGetInflationIndexResponse(rsp *http.Response) (*GetInflationIndexRespo
 	return response, nil
 }
 
+// ParseListMatchLinksResponse parses an HTTP response from a ListMatchLinksWithResponse call
+func ParseListMatchLinksResponse(rsp *http.Response) (*ListMatchLinksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMatchLinksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MatchLinkListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateMatchLinkResponse parses an HTTP response from a CreateMatchLinkWithResponse call
+func ParseCreateMatchLinkResponse(rsp *http.Response) (*CreateMatchLinkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateMatchLinkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest MatchLink
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApproveMatchLinksResponse parses an HTTP response from a ApproveMatchLinksWithResponse call
+func ParseApproveMatchLinksResponse(rsp *http.Response) (*ApproveMatchLinksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApproveMatchLinksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MatchLinkApprovalResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFindMatchLinksResponse parses an HTTP response from a FindMatchLinksWithResponse call
+func ParseFindMatchLinksResponse(rsp *http.Response) (*FindMatchLinksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FindMatchLinksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MatchLinkFindResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRejectMatchLinkResponse parses an HTTP response from a RejectMatchLinkWithResponse call
+func ParseRejectMatchLinkResponse(rsp *http.Response) (*RejectMatchLinkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RejectMatchLinkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MatchLink
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSplitMatchLinkResponse parses an HTTP response from a SplitMatchLinkWithResponse call
+func ParseSplitMatchLinkResponse(rsp *http.Response) (*SplitMatchLinkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SplitMatchLinkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MatchLink
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListMembersResponse parses an HTTP response from a ListMembersWithResponse call
 func ParseListMembersResponse(rsp *http.Response) (*ListMembersResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -31603,6 +34713,149 @@ func ParseGetProviderResponse(rsp *http.Response) (*GetProviderResponse, error) 
 	return response, nil
 }
 
+// ParseDisconnectProviderResponse parses an HTTP response from a DisconnectProviderWithResponse call
+func ParseDisconnectProviderResponse(rsp *http.Response) (*DisconnectProviderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DisconnectProviderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetProviderMappingResponse parses an HTTP response from a SetProviderMappingWithResponse call
+func ParseSetProviderMappingResponse(rsp *http.Response) (*SetProviderMappingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetProviderMappingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderMappingResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseRefreshProviderResponse parses an HTTP response from a RefreshProviderWithResponse call
 func ParseRefreshProviderResponse(rsp *http.Response) (*RefreshProviderResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -31658,6 +34911,278 @@ func ParseRefreshProviderResponse(rsp *http.Response) (*RefreshProviderResponse,
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartProviderSignInResponse parses an HTTP response from a StartProviderSignInWithResponse call
+func ParseStartProviderSignInResponse(rsp *http.Response) (*StartProviderSignInResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartProviderSignInResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderStartedSignIn
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCheckProviderSignInResponse parses an HTTP response from a CheckProviderSignInWithResponse call
+func ParseCheckProviderSignInResponse(rsp *http.Response) (*CheckProviderSignInResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckProviderSignInResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderSignIn
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDecideProviderSignInResponse parses an HTTP response from a DecideProviderSignInWithResponse call
+func ParseDecideProviderSignInResponse(rsp *http.Response) (*DecideProviderSignInResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DecideProviderSignInResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderSignIn
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest InternalError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetProviderSuggestedFirstDayResponse parses an HTTP response from a GetProviderSuggestedFirstDayWithResponse call
+func ParseGetProviderSuggestedFirstDayResponse(rsp *http.Response) (*GetProviderSuggestedFirstDayResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProviderSuggestedFirstDayResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProviderSuggestedFirstDay
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest InvalidRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 405:
+		var dest MethodNotAllowed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON405 = &dest
 
 	}
 

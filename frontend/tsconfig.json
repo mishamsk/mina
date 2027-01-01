@@ -37,6 +37,7 @@
   },
   "include": [
     "src",
+    "scripts",
     "tests",
     "openapi-ts.config.ts",
     "vite.config.ts",

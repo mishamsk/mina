@@ -3,9 +3,11 @@ package operationruns
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/mishamsk/mina/internal/services"
+	"github.com/mishamsk/mina/internal/services/bankfeeds"
 )
 
 // OperationID identifies a registered background operation.
@@ -22,6 +24,8 @@ const (
 	RecurringCatchUpOperationID OperationID = "recurring-catch-up"
 	// InflationIndexLoadingOperationID identifies automatic and manual inflation index loading.
 	InflationIndexLoadingOperationID OperationID = "inflation-index-loading"
+	// PlaidTransactionLoadingOperationID identifies scheduled and manual loading of bank lines through Plaid.
+	PlaidTransactionLoadingOperationID OperationID = "plaid-transaction-loading"
 )
 
 // RunStatus is the observable lifecycle state of one operation invocation.
@@ -115,6 +119,26 @@ type InflationIndexLoadingStatus struct {
 	CompletedRunRevision int64
 }
 
+// PlaidTransactionLoadingStatus is the public status for loading bank lines through Plaid.
+type PlaidTransactionLoadingStatus struct {
+	ID                   OperationID
+	Enabled              bool
+	ScheduleUTC          string
+	State                string
+	LastStartedAt        *time.Time
+	LastCompletedAt      *time.Time
+	LastSuccess          *bool
+	LastError            *string
+	RunCount             int64
+	CompletedRunRevision int64
+}
+
+// RunInput is what a manual start hands to the run it starts.
+type RunInput struct {
+	// ReadFromStart asks a bank load to read every connection from the start.
+	ReadFromStart bool
+}
+
 // RunTrigger identifies how one operation invocation was initiated.
 type RunTrigger string
 
@@ -163,6 +187,12 @@ type InflationIndexLoadingRun struct {
 	RunEnvelope
 }
 
+// PlaidTransactionLoadingRun is the concrete run detail for loading bank lines through Plaid.
+type PlaidTransactionLoadingRun struct {
+	RunEnvelope
+	Detail bankfeeds.LoadDetail
+}
+
 // OperationConfig contains observable configuration for one registered operation.
 type OperationConfig struct {
 	Enabled     bool
@@ -175,13 +205,23 @@ type RecurringCatchUpConfig struct {
 	ScheduleLocal string
 }
 
+// PlaidTransactionLoadingConfig contains observable configuration for loading bank lines through Plaid.
+type PlaidTransactionLoadingConfig struct {
+	// Registered is false while Plaid has no keys or no readable provider configuration.
+	Registered bool
+	// Refusal answers a manual start that cannot run; it is nil when one can.
+	Refusal     error
+	ScheduleUTC string
+}
+
 // Config contains observable configuration for registered operations.
 type Config struct {
-	ExchangeRateLoading OperationConfig
-	DatabaseBackup      OperationConfig
-	AuditLogCompaction  OperationConfig
-	RecurringCatchUp    RecurringCatchUpConfig
-	InflationIndex      OperationConfig
+	ExchangeRateLoading     OperationConfig
+	DatabaseBackup          OperationConfig
+	AuditLogCompaction      OperationConfig
+	RecurringCatchUp        RecurringCatchUpConfig
+	InflationIndex          OperationConfig
+	PlaidTransactionLoading PlaidTransactionLoadingConfig
 }
 
 // Repository stores background operation invocations.
@@ -202,7 +242,7 @@ type ListRunsOptions struct {
 // Trigger starts a registered operation through the background boundary.
 type Trigger interface {
 	// Trigger returns an already recorded run envelope.
-	Trigger(context.Context, OperationID) (RunEnvelope, error)
+	Trigger(context.Context, OperationID, RunInput) (RunEnvelope, error)
 }
 
 // Clock returns the current process time.
@@ -216,14 +256,19 @@ type Service struct {
 	repo    Repository
 	clock   Clock
 	trigger Trigger
+
+	// mu guards loadDetails, which holds what each bank load did by its run id.
+	mu          sync.Mutex
+	loadDetails map[int64]bankfeeds.LoadDetail
 }
 
 // NewService creates an operation-run service.
 func NewService(config Config, repo Repository, clock Clock) *Service {
 	return &Service{
-		config: config,
-		repo:   repo,
-		clock:  clock,
+		config:      config,
+		repo:        repo,
+		clock:       clock,
+		loadDetails: map[int64]bankfeeds.LoadDetail{},
 	}
 }
 
@@ -372,13 +417,38 @@ func (s *Service) InflationIndexLoadingStatus(ctx context.Context) (InflationInd
 	}, nil
 }
 
+// PlaidTransactionLoadingStatus returns the status of loading bank lines, which is not found while it is not registered.
+func (s *Service) PlaidTransactionLoadingStatus(ctx context.Context) (PlaidTransactionLoadingStatus, error) {
+	if !s.config.PlaidTransactionLoading.Registered {
+		return PlaidTransactionLoadingStatus{}, services.NotFound("operation not found")
+	}
+	count, latest, running, err := s.repo.RunStats(ctx, PlaidTransactionLoadingOperationID)
+	if err != nil {
+		return PlaidTransactionLoadingStatus{}, err
+	}
+
+	lastStartedAt, lastCompletedAt, lastSuccess, lastError := latestRunFields(latest)
+	return PlaidTransactionLoadingStatus{
+		ID:                   PlaidTransactionLoadingOperationID,
+		Enabled:              s.config.PlaidTransactionLoading.Refusal == nil,
+		ScheduleUTC:          s.config.PlaidTransactionLoading.ScheduleUTC,
+		State:                state(running),
+		LastStartedAt:        lastStartedAt,
+		LastCompletedAt:      lastCompletedAt,
+		LastSuccess:          lastSuccess,
+		LastError:            lastError,
+		RunCount:             count,
+		CompletedRunRevision: count,
+	}, nil
+}
+
 // TriggerExchangeRateLoadingOperation triggers one asynchronous exchange-rate loading operation.
 func (s *Service) TriggerExchangeRateLoadingOperation(ctx context.Context) (RunEnvelope, error) {
 	if s.trigger == nil {
 		return RunEnvelope{}, services.InvalidRequest("background operation trigger is not configured")
 	}
 
-	return s.trigger.Trigger(ctx, ExchangeRateLoadingOperationID)
+	return s.trigger.Trigger(ctx, ExchangeRateLoadingOperationID, RunInput{})
 }
 
 // TriggerDatabaseBackupOperation triggers one asynchronous database backup operation.
@@ -390,7 +460,7 @@ func (s *Service) TriggerDatabaseBackupOperation(ctx context.Context) (RunEnvelo
 		return RunEnvelope{}, services.InvalidRequest("background operation trigger is not configured")
 	}
 
-	return s.trigger.Trigger(ctx, DatabaseBackupOperationID)
+	return s.trigger.Trigger(ctx, DatabaseBackupOperationID, RunInput{})
 }
 
 // TriggerAuditLogCompactionOperation triggers one asynchronous API audit-log compaction operation.
@@ -399,7 +469,7 @@ func (s *Service) TriggerAuditLogCompactionOperation(ctx context.Context) (RunEn
 		return RunEnvelope{}, services.InvalidRequest("background operation trigger is not configured")
 	}
 
-	return s.trigger.Trigger(ctx, AuditLogCompactionOperationID)
+	return s.trigger.Trigger(ctx, AuditLogCompactionOperationID, RunInput{})
 }
 
 // TriggerRecurringCatchUpOperation triggers one asynchronous recurring catch-up operation.
@@ -408,7 +478,7 @@ func (s *Service) TriggerRecurringCatchUpOperation(ctx context.Context) (RunEnve
 		return RunEnvelope{}, services.InvalidRequest("background operation trigger is not configured")
 	}
 
-	return s.trigger.Trigger(ctx, RecurringCatchUpOperationID)
+	return s.trigger.Trigger(ctx, RecurringCatchUpOperationID, RunInput{})
 }
 
 // TriggerInflationIndexLoadingOperation triggers one asynchronous inflation index loading operation.
@@ -417,7 +487,26 @@ func (s *Service) TriggerInflationIndexLoadingOperation(ctx context.Context) (Ru
 		return RunEnvelope{}, services.InvalidRequest("background operation trigger is not configured")
 	}
 
-	return s.trigger.Trigger(ctx, InflationIndexLoadingOperationID)
+	return s.trigger.Trigger(ctx, InflationIndexLoadingOperationID, RunInput{})
+}
+
+// TriggerPlaidTransactionLoadingOperation triggers one asynchronous load of bank lines.
+func (s *Service) TriggerPlaidTransactionLoadingOperation(ctx context.Context, input RunInput) (RunEnvelope, error) {
+	if refusal := s.config.PlaidTransactionLoading.Refusal; refusal != nil {
+		return RunEnvelope{}, refusal
+	}
+	if s.trigger == nil {
+		return RunEnvelope{}, services.InvalidRequest("background operation trigger is not configured")
+	}
+
+	return s.trigger.Trigger(ctx, PlaidTransactionLoadingOperationID, input)
+}
+
+// RecordPlaidTransactionLoadingDetail keeps what a load has done so far with its run.
+func (s *Service) RecordPlaidTransactionLoadingDetail(runID int64, detail bankfeeds.LoadDetail) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadDetails[runID] = detail
 }
 
 // GetExchangeRateLoadingRun returns one exchange-rate loading operation run.
@@ -470,6 +559,18 @@ func (s *Service) GetInflationIndexLoadingRun(ctx context.Context, runID int64) 
 	return InflationIndexLoadingRun{RunEnvelope: run}, nil
 }
 
+// GetPlaidTransactionLoadingRun returns one load of bank lines with what it did for each connection.
+func (s *Service) GetPlaidTransactionLoadingRun(ctx context.Context, runID int64) (PlaidTransactionLoadingRun, error) {
+	run, err := s.getRun(ctx, PlaidTransactionLoadingOperationID, runID)
+	if err != nil {
+		return PlaidTransactionLoadingRun{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return PlaidTransactionLoadingRun{RunEnvelope: run, Detail: s.loadDetails[runID]}, nil
+}
+
 func (s *Service) getRun(ctx context.Context, operationID OperationID, runID int64) (RunEnvelope, error) {
 	run, err := s.repo.GetRun(ctx, runID)
 	if err != nil {
@@ -496,13 +597,18 @@ func (s *Service) registeredOperation(operationID OperationID) bool {
 }
 
 func (s *Service) registeredOperations() []OperationID {
-	return []OperationID{
+	operations := []OperationID{
 		ExchangeRateLoadingOperationID,
 		DatabaseBackupOperationID,
 		AuditLogCompactionOperationID,
 		RecurringCatchUpOperationID,
 		InflationIndexLoadingOperationID,
 	}
+	if s.config.PlaidTransactionLoading.Registered {
+		operations = append(operations, PlaidTransactionLoadingOperationID)
+	}
+
+	return operations
 }
 
 // RecordRunStart records one running operation attempt.

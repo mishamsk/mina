@@ -24,6 +24,7 @@ const (
 	FilterFieldLifecycle           FilterField = "lifecycle"
 	FilterFieldSettlement          FilterField = "settlement"
 	FilterFieldShape               FilterField = "shape"
+	FilterFieldBankLine            FilterField = "bank_line"
 	FilterFieldAmount              FilterField = "amount"
 	FilterFieldAmountUSD           FilterField = "amount_usd"
 	FilterFieldInitiated           FilterField = "initiated"
@@ -280,6 +281,7 @@ var membershipFilterFields = map[FilterField]bool{
 	FilterFieldShape:               true,
 	FilterFieldTransaction:         true,
 	FilterFieldRecord:              true,
+	FilterFieldBankLine:            true,
 }
 
 // namedFilterFields are the membership fields whose quoted values are entity names.

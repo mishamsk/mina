@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { BulkCategorizeJournalRecordsData, BulkCategorizeJournalRecordsErrors, BulkCategorizeJournalRecordsResponses, BulkReassignJournalRecordAccountData, BulkReassignJournalRecordAccountErrors, BulkReassignJournalRecordAccountResponses, BulkReplaceTransactionAccountData, BulkReplaceTransactionAccountErrors, BulkReplaceTransactionAccountResponses, BulkSetJournalRecordMemberData, BulkSetJournalRecordMemberErrors, BulkSetJournalRecordMemberResponses, BulkSetJournalRecordReconciliationData, BulkSetJournalRecordReconciliationErrors, BulkSetJournalRecordReconciliationResponses, BulkSetJournalRecordSettlementData, BulkSetJournalRecordSettlementErrors, BulkSetJournalRecordSettlementResponses, BulkUpdateJournalRecordTagsData, BulkUpdateJournalRecordTagsErrors, BulkUpdateJournalRecordTagsResponses, CancelTransactionData, CancelTransactionErrors, CancelTransactionResponses, ClassifyTransactionData, ClassifyTransactionErrors, ClassifyTransactionResponses, ConfirmExpectedTransactionData, ConfirmExpectedTransactionErrors, ConfirmExpectedTransactionResponses, ConfirmNextRecurringDefinitionData, ConfirmNextRecurringDefinitionErrors, ConfirmNextRecurringDefinitionResponses, CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateCreditLimitHistoryData, CreateCreditLimitHistoryErrors, CreateCreditLimitHistoryResponses, CreateExchangeRateData, CreateExchangeRateErrors, CreateExchangeRateResponses, CreateExchangeTransactionData, CreateExchangeTransactionErrors, CreateExchangeTransactionResponses, CreateIncomeTransactionData, CreateIncomeTransactionErrors, CreateIncomeTransactionResponses, CreateMemberData, CreateMemberErrors, CreateMemberResponses, CreateRecurringDefinitionData, CreateRecurringDefinitionErrors, CreateRecurringDefinitionResponses, CreateRefundTransactionData, CreateRefundTransactionErrors, CreateRefundTransactionResponses, CreateSpendTransactionData, CreateSpendTransactionErrors, CreateSpendTransactionResponses, CreateTagData, CreateTagErrors, CreateTagResponses, CreateTransactionData, CreateTransactionErrors, CreateTransactionResponses, CreateTransactionTemplateData, CreateTransactionTemplateErrors, CreateTransactionTemplateResponses, CreateTransferTransactionData, CreateTransferTransactionErrors, CreateTransferTransactionResponses, DeferRecurringDefinitionData, DeferRecurringDefinitionErrors, DeferRecurringDefinitionResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteCategoryData, DeleteCategoryErrors, DeleteCategoryResponses, DeleteCreditLimitHistoryData, DeleteCreditLimitHistoryErrors, DeleteCreditLimitHistoryResponses, DeleteDefaultPageData, DeleteDefaultPageErrors, DeleteDefaultPageResponses, DeleteExchangeRateData, DeleteExchangeRateErrors, DeleteExchangeRateResponses, DeleteMemberData, DeleteMemberErrors, DeleteMemberResponses, DeleteNavigationData, DeleteNavigationErrors, DeleteNavigationResponses, DeletePageData, DeletePageErrors, DeletePageResponses, DeletePageRolesData, DeletePageRolesErrors, DeletePageRolesResponses, DeleteRecurringDefinitionData, DeleteRecurringDefinitionErrors, DeleteRecurringDefinitionResponses, DeleteTagData, DeleteTagErrors, DeleteTagResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, DeleteTransactionTemplateData, DeleteTransactionTemplateErrors, DeleteTransactionTemplateResponses, DismissExpectedTransactionData, DismissExpectedTransactionErrors, DismissExpectedTransactionResponses, GetAccountCreationAvailabilityData, GetAccountCreationAvailabilityErrors, GetAccountCreationAvailabilityResponses, GetAccountData, GetAccountErrors, GetAccountingHistoryRangeData, GetAccountingHistoryRangeErrors, GetAccountingHistoryRangeResponses, GetAccountingSchemaData, GetAccountingSchemaErrors, GetAccountingSchemaResponses, GetAccountResponses, GetAuditLogCompactionRunData, GetAuditLogCompactionRunErrors, GetAuditLogCompactionRunResponses, GetAuditLogCompactionStatusData, GetAuditLogCompactionStatusErrors, GetAuditLogCompactionStatusResponses, GetAuthenticationStatusData, GetAuthenticationStatusErrors, GetAuthenticationStatusResponses, GetCategoryCreationAvailabilityData, GetCategoryCreationAvailabilityErrors, GetCategoryCreationAvailabilityResponses, GetCategoryData, GetCategoryErrors, GetCategoryGroupOverviewData, GetCategoryGroupOverviewErrors, GetCategoryGroupOverviewResponses, GetCategoryOverviewData, GetCategoryOverviewErrors, GetCategoryOverviewResponses, GetCategoryResponses, GetCreditLimitHistoryData, GetCreditLimitHistoryErrors, GetCreditLimitHistoryResponses, GetDatabaseBackupRunData, GetDatabaseBackupRunErrors, GetDatabaseBackupRunResponses, GetDatabaseBackupStatusData, GetDatabaseBackupStatusErrors, GetDatabaseBackupStatusResponses, GetExchangeRateData, GetExchangeRateErrors, GetExchangeRateLoadingRunData, GetExchangeRateLoadingRunErrors, GetExchangeRateLoadingRunResponses, GetExchangeRateLoadingStatusData, GetExchangeRateLoadingStatusErrors, GetExchangeRateLoadingStatusResponses, GetExchangeRateResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetHouseholdConfigData, GetHouseholdConfigErrors, GetHouseholdConfigResponses, GetHouseholdFlowReportData, GetHouseholdFlowReportErrors, GetHouseholdFlowReportResponses, GetInflationIndexData, GetInflationIndexErrors, GetInflationIndexLoadingRunData, GetInflationIndexLoadingRunErrors, GetInflationIndexLoadingRunResponses, GetInflationIndexLoadingStatusData, GetInflationIndexLoadingStatusErrors, GetInflationIndexLoadingStatusResponses, GetInflationIndexResponses, GetMemberData, GetMemberErrors, GetMemberResponses, GetPageData, GetPageErrors, GetPageResponses, GetProviderData, GetProviderErrors, GetProviderResponses, GetRecurringCatchUpRunData, GetRecurringCatchUpRunErrors, GetRecurringCatchUpRunResponses, GetRecurringCatchUpStatusData, GetRecurringCatchUpStatusErrors, GetRecurringCatchUpStatusResponses, GetRecurringDefinitionData, GetRecurringDefinitionErrors, GetRecurringDefinitionResponses, GetSettingsData, GetSettingsErrors, GetSettingsResponses, GetShellData, GetShellErrors, GetShellResponses, GetSqlWidgetDataData, GetSqlWidgetDataErrors, GetSqlWidgetDataResponses, GetTagCreationAvailabilityData, GetTagCreationAvailabilityErrors, GetTagCreationAvailabilityResponses, GetTagData, GetTagErrors, GetTagGroupOverviewData, GetTagGroupOverviewErrors, GetTagGroupOverviewResponses, GetTagOverviewData, GetTagOverviewErrors, GetTagOverviewResponses, GetTagResponses, GetTransactionData, GetTransactionErrors, GetTransactionMonthTotalsData, GetTransactionMonthTotalsErrors, GetTransactionMonthTotalsResponses, GetTransactionResponses, GetTransactionTemplateData, GetTransactionTemplateErrors, GetTransactionTemplateResponses, GetWidgetFiguresData, GetWidgetFiguresErrors, GetWidgetFiguresResponses, ListAccountBalancesData, ListAccountBalancesErrors, ListAccountBalancesResponses, ListAccountGroupsData, ListAccountGroupsErrors, ListAccountGroupsResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListApiAuditEntriesData, ListApiAuditEntriesErrors, ListApiAuditEntriesResponses, ListBackgroundOperationRunEnvelopesData, ListBackgroundOperationRunEnvelopesErrors, ListBackgroundOperationRunEnvelopesResponses, ListBackgroundOperationsData, ListBackgroundOperationsErrors, ListBackgroundOperationsResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListCategoryGroupsData, ListCategoryGroupsErrors, ListCategoryGroupsResponses, ListCreditLimitHistoryData, ListCreditLimitHistoryErrors, ListCreditLimitHistoryResponses, ListDailyExchangeRatesData, ListDailyExchangeRatesErrors, ListDailyExchangeRatesResponses, ListExchangeRatesData, ListExchangeRatesErrors, ListExchangeRatesResponses, ListHouseholdConfigData, ListHouseholdConfigErrors, ListHouseholdConfigResponses, ListInflationAreasData, ListInflationAreasErrors, ListInflationAreasResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListPagesData, ListPagesErrors, ListPagesResponses, ListRecurringDefinitionsData, ListRecurringDefinitionsErrors, ListRecurringDefinitionsResponses, ListTagGroupsData, ListTagGroupsErrors, ListTagGroupsResponses, ListTagsData, ListTagsErrors, ListTagsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, ListTransactionTemplatesData, ListTransactionTemplatesErrors, ListTransactionTemplatesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PauseRecurringDefinitionData, PauseRecurringDefinitionErrors, PauseRecurringDefinitionResponses, PreviewSqlWidgetData, PreviewSqlWidgetErrors, PreviewSqlWidgetResponses, PutPageData, PutPageErrors, PutPageResponses, RefreshProviderData, RefreshProviderErrors, RefreshProviderResponses, ReplaceDefaultPageData, ReplaceDefaultPageErrors, ReplaceDefaultPageResponses, ReplaceHouseholdConfigData, ReplaceHouseholdConfigErrors, ReplaceHouseholdConfigResponses, ReplaceNavigationData, ReplaceNavigationErrors, ReplaceNavigationResponses, ReplacePageRolesData, ReplacePageRolesErrors, ReplacePageRolesResponses, ReplaceRecurringDefinitionData, ReplaceRecurringDefinitionErrors, ReplaceRecurringDefinitionResponses, ReplaceTransactionData, ReplaceTransactionErrors, ReplaceTransactionResponses, ReplaceTransactionTemplateData, ReplaceTransactionTemplateErrors, ReplaceTransactionTemplateResponses, RestoreTransactionData, RestoreTransactionErrors, RestoreTransactionResponses, RestructureAccountsData, RestructureAccountsErrors, RestructureAccountsResponses, RestructureCategoriesData, RestructureCategoriesErrors, RestructureCategoriesResponses, RestructureTagsData, RestructureTagsErrors, RestructureTagsResponses, RestructureTransactionTemplatesData, RestructureTransactionTemplatesErrors, RestructureTransactionTemplatesResponses, ResumeRecurringDefinitionData, ResumeRecurringDefinitionErrors, ResumeRecurringDefinitionResponses, SearchAccountJournalRecordsData, SearchAccountJournalRecordsErrors, SearchAccountJournalRecordsResponses, SearchAccountsData, SearchAccountsErrors, SearchAccountsResponses, SearchCategoriesData, SearchCategoriesErrors, SearchCategoriesResponses, SearchJournalRecordsData, SearchJournalRecordsErrors, SearchJournalRecordsResponses, SearchMembersData, SearchMembersErrors, SearchMembersResponses, SearchRecurringDefinitionsData, SearchRecurringDefinitionsErrors, SearchRecurringDefinitionsResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SearchTransactionTemplatesData, SearchTransactionTemplatesErrors, SearchTransactionTemplatesResponses, SeedDemoData, SeedDemoErrors, SeedDemoResponses, SetAccountHiddenByPathData, SetAccountHiddenByPathErrors, SetAccountHiddenByPathResponses, SetCategoryHiddenByPathData, SetCategoryHiddenByPathErrors, SetCategoryHiddenByPathResponses, SetTagHiddenByPathData, SetTagHiddenByPathErrors, SetTagHiddenByPathResponses, StartAuditLogCompactionRunData, StartAuditLogCompactionRunErrors, StartAuditLogCompactionRunResponses, StartDatabaseBackupRunData, StartDatabaseBackupRunErrors, StartDatabaseBackupRunResponses, StartExchangeRateLoadingRunData, StartExchangeRateLoadingRunErrors, StartExchangeRateLoadingRunResponses, StartInflationIndexLoadingRunData, StartInflationIndexLoadingRunErrors, StartInflationIndexLoadingRunResponses, StartRecurringCatchUpRunData, StartRecurringCatchUpRunErrors, StartRecurringCatchUpRunResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateExchangeRateData, UpdateExchangeRateErrors, UpdateExchangeRateResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberHiddenData, UpdateMemberHiddenErrors, UpdateMemberHiddenResponses, UpdateMemberResponses, UpdateTagData, UpdateTagErrors, UpdateTagResponses } from './types.gen';
+import type { ApproveMatchLinksData, ApproveMatchLinksErrors, ApproveMatchLinksResponses, BulkCategorizeJournalRecordsData, BulkCategorizeJournalRecordsErrors, BulkCategorizeJournalRecordsResponses, BulkReassignJournalRecordAccountData, BulkReassignJournalRecordAccountErrors, BulkReassignJournalRecordAccountResponses, BulkReplaceTransactionAccountData, BulkReplaceTransactionAccountErrors, BulkReplaceTransactionAccountResponses, BulkSetJournalRecordMemberData, BulkSetJournalRecordMemberErrors, BulkSetJournalRecordMemberResponses, BulkSetJournalRecordReconciliationData, BulkSetJournalRecordReconciliationErrors, BulkSetJournalRecordReconciliationResponses, BulkSetJournalRecordSettlementData, BulkSetJournalRecordSettlementErrors, BulkSetJournalRecordSettlementResponses, BulkUpdateJournalRecordTagsData, BulkUpdateJournalRecordTagsErrors, BulkUpdateJournalRecordTagsResponses, CancelTransactionData, CancelTransactionErrors, CancelTransactionResponses, CheckProviderSignInData, CheckProviderSignInErrors, CheckProviderSignInResponses, ClassifyTransactionData, ClassifyTransactionErrors, ClassifyTransactionResponses, ConfirmExpectedTransactionData, ConfirmExpectedTransactionErrors, ConfirmExpectedTransactionResponses, ConfirmNextRecurringDefinitionData, ConfirmNextRecurringDefinitionErrors, ConfirmNextRecurringDefinitionResponses, CreateAccountData, CreateAccountErrors, CreateAccountResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateCreditLimitHistoryData, CreateCreditLimitHistoryErrors, CreateCreditLimitHistoryResponses, CreateExchangeRateData, CreateExchangeRateErrors, CreateExchangeRateResponses, CreateExchangeTransactionData, CreateExchangeTransactionErrors, CreateExchangeTransactionResponses, CreateIncomeTransactionData, CreateIncomeTransactionErrors, CreateIncomeTransactionResponses, CreateMatchLinkData, CreateMatchLinkErrors, CreateMatchLinkResponses, CreateMemberData, CreateMemberErrors, CreateMemberResponses, CreateRecurringDefinitionData, CreateRecurringDefinitionErrors, CreateRecurringDefinitionResponses, CreateRefundTransactionData, CreateRefundTransactionErrors, CreateRefundTransactionResponses, CreateSpendTransactionData, CreateSpendTransactionErrors, CreateSpendTransactionResponses, CreateTagData, CreateTagErrors, CreateTagResponses, CreateTransactionData, CreateTransactionErrors, CreateTransactionResponses, CreateTransactionTemplateData, CreateTransactionTemplateErrors, CreateTransactionTemplateResponses, CreateTransferTransactionData, CreateTransferTransactionErrors, CreateTransferTransactionResponses, DecideProviderSignInData, DecideProviderSignInErrors, DecideProviderSignInResponses, DeferRecurringDefinitionData, DeferRecurringDefinitionErrors, DeferRecurringDefinitionResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteCategoryData, DeleteCategoryErrors, DeleteCategoryResponses, DeleteCreditLimitHistoryData, DeleteCreditLimitHistoryErrors, DeleteCreditLimitHistoryResponses, DeleteDefaultPageData, DeleteDefaultPageErrors, DeleteDefaultPageResponses, DeleteExchangeRateData, DeleteExchangeRateErrors, DeleteExchangeRateResponses, DeleteMemberData, DeleteMemberErrors, DeleteMemberResponses, DeleteNavigationData, DeleteNavigationErrors, DeleteNavigationResponses, DeletePageData, DeletePageErrors, DeletePageResponses, DeletePageRolesData, DeletePageRolesErrors, DeletePageRolesResponses, DeleteRecurringDefinitionData, DeleteRecurringDefinitionErrors, DeleteRecurringDefinitionResponses, DeleteTagData, DeleteTagErrors, DeleteTagResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, DeleteTransactionTemplateData, DeleteTransactionTemplateErrors, DeleteTransactionTemplateResponses, DisconnectProviderData, DisconnectProviderErrors, DisconnectProviderResponses, DismissExpectedTransactionData, DismissExpectedTransactionErrors, DismissExpectedTransactionResponses, FindMatchLinksData, FindMatchLinksErrors, FindMatchLinksResponses, GetAccountCreationAvailabilityData, GetAccountCreationAvailabilityErrors, GetAccountCreationAvailabilityResponses, GetAccountData, GetAccountErrors, GetAccountingHistoryRangeData, GetAccountingHistoryRangeErrors, GetAccountingHistoryRangeResponses, GetAccountingSchemaData, GetAccountingSchemaErrors, GetAccountingSchemaResponses, GetAccountResponses, GetAuditLogCompactionRunData, GetAuditLogCompactionRunErrors, GetAuditLogCompactionRunResponses, GetAuditLogCompactionStatusData, GetAuditLogCompactionStatusErrors, GetAuditLogCompactionStatusResponses, GetAuthenticationStatusData, GetAuthenticationStatusErrors, GetAuthenticationStatusResponses, GetCategoryCreationAvailabilityData, GetCategoryCreationAvailabilityErrors, GetCategoryCreationAvailabilityResponses, GetCategoryData, GetCategoryErrors, GetCategoryGroupOverviewData, GetCategoryGroupOverviewErrors, GetCategoryGroupOverviewResponses, GetCategoryOverviewData, GetCategoryOverviewErrors, GetCategoryOverviewResponses, GetCategoryResponses, GetCreditLimitHistoryData, GetCreditLimitHistoryErrors, GetCreditLimitHistoryResponses, GetDatabaseBackupRunData, GetDatabaseBackupRunErrors, GetDatabaseBackupRunResponses, GetDatabaseBackupStatusData, GetDatabaseBackupStatusErrors, GetDatabaseBackupStatusResponses, GetExchangeRateData, GetExchangeRateErrors, GetExchangeRateLoadingRunData, GetExchangeRateLoadingRunErrors, GetExchangeRateLoadingRunResponses, GetExchangeRateLoadingStatusData, GetExchangeRateLoadingStatusErrors, GetExchangeRateLoadingStatusResponses, GetExchangeRateResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetHouseholdConfigData, GetHouseholdConfigErrors, GetHouseholdConfigResponses, GetHouseholdFlowReportData, GetHouseholdFlowReportErrors, GetHouseholdFlowReportResponses, GetInflationIndexData, GetInflationIndexErrors, GetInflationIndexLoadingRunData, GetInflationIndexLoadingRunErrors, GetInflationIndexLoadingRunResponses, GetInflationIndexLoadingStatusData, GetInflationIndexLoadingStatusErrors, GetInflationIndexLoadingStatusResponses, GetInflationIndexResponses, GetMemberData, GetMemberErrors, GetMemberResponses, GetPageData, GetPageErrors, GetPageResponses, GetPlaidTransactionLoadingRunData, GetPlaidTransactionLoadingRunErrors, GetPlaidTransactionLoadingRunResponses, GetPlaidTransactionLoadingStatusData, GetPlaidTransactionLoadingStatusErrors, GetPlaidTransactionLoadingStatusResponses, GetProviderData, GetProviderErrors, GetProviderResponses, GetProviderSuggestedFirstDayData, GetProviderSuggestedFirstDayErrors, GetProviderSuggestedFirstDayResponses, GetRecurringCatchUpRunData, GetRecurringCatchUpRunErrors, GetRecurringCatchUpRunResponses, GetRecurringCatchUpStatusData, GetRecurringCatchUpStatusErrors, GetRecurringCatchUpStatusResponses, GetRecurringDefinitionData, GetRecurringDefinitionErrors, GetRecurringDefinitionResponses, GetSettingsData, GetSettingsErrors, GetSettingsResponses, GetShellData, GetShellErrors, GetShellResponses, GetSqlWidgetDataData, GetSqlWidgetDataErrors, GetSqlWidgetDataResponses, GetTagCreationAvailabilityData, GetTagCreationAvailabilityErrors, GetTagCreationAvailabilityResponses, GetTagData, GetTagErrors, GetTagGroupOverviewData, GetTagGroupOverviewErrors, GetTagGroupOverviewResponses, GetTagOverviewData, GetTagOverviewErrors, GetTagOverviewResponses, GetTagResponses, GetTransactionData, GetTransactionErrors, GetTransactionMonthTotalsData, GetTransactionMonthTotalsErrors, GetTransactionMonthTotalsResponses, GetTransactionResponses, GetTransactionTemplateData, GetTransactionTemplateErrors, GetTransactionTemplateResponses, GetWidgetFiguresData, GetWidgetFiguresErrors, GetWidgetFiguresResponses, ListAccountBalancesData, ListAccountBalancesErrors, ListAccountBalancesResponses, ListAccountGroupsData, ListAccountGroupsErrors, ListAccountGroupsResponses, ListAccountsData, ListAccountsErrors, ListAccountsResponses, ListApiAuditEntriesData, ListApiAuditEntriesErrors, ListApiAuditEntriesResponses, ListBackgroundOperationRunEnvelopesData, ListBackgroundOperationRunEnvelopesErrors, ListBackgroundOperationRunEnvelopesResponses, ListBackgroundOperationsData, ListBackgroundOperationsErrors, ListBackgroundOperationsResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListCategoryGroupsData, ListCategoryGroupsErrors, ListCategoryGroupsResponses, ListCreditLimitHistoryData, ListCreditLimitHistoryErrors, ListCreditLimitHistoryResponses, ListDailyExchangeRatesData, ListDailyExchangeRatesErrors, ListDailyExchangeRatesResponses, ListExchangeRatesData, ListExchangeRatesErrors, ListExchangeRatesResponses, ListHouseholdConfigData, ListHouseholdConfigErrors, ListHouseholdConfigResponses, ListInflationAreasData, ListInflationAreasErrors, ListInflationAreasResponses, ListMatchLinksData, ListMatchLinksErrors, ListMatchLinksResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListPagesData, ListPagesErrors, ListPagesResponses, ListRecurringDefinitionsData, ListRecurringDefinitionsErrors, ListRecurringDefinitionsResponses, ListTagGroupsData, ListTagGroupsErrors, ListTagGroupsResponses, ListTagsData, ListTagsErrors, ListTagsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, ListTransactionTemplatesData, ListTransactionTemplatesErrors, ListTransactionTemplatesResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PauseRecurringDefinitionData, PauseRecurringDefinitionErrors, PauseRecurringDefinitionResponses, PreviewSqlWidgetData, PreviewSqlWidgetErrors, PreviewSqlWidgetResponses, PutPageData, PutPageErrors, PutPageResponses, RefreshProviderData, RefreshProviderErrors, RefreshProviderResponses, RejectMatchLinkData, RejectMatchLinkErrors, RejectMatchLinkResponses, ReplaceDefaultPageData, ReplaceDefaultPageErrors, ReplaceDefaultPageResponses, ReplaceHouseholdConfigData, ReplaceHouseholdConfigErrors, ReplaceHouseholdConfigResponses, ReplaceNavigationData, ReplaceNavigationErrors, ReplaceNavigationResponses, ReplacePageRolesData, ReplacePageRolesErrors, ReplacePageRolesResponses, ReplaceRecurringDefinitionData, ReplaceRecurringDefinitionErrors, ReplaceRecurringDefinitionResponses, ReplaceTransactionData, ReplaceTransactionErrors, ReplaceTransactionResponses, ReplaceTransactionTemplateData, ReplaceTransactionTemplateErrors, ReplaceTransactionTemplateResponses, RestoreTransactionData, RestoreTransactionErrors, RestoreTransactionResponses, RestructureAccountsData, RestructureAccountsErrors, RestructureAccountsResponses, RestructureCategoriesData, RestructureCategoriesErrors, RestructureCategoriesResponses, RestructureTagsData, RestructureTagsErrors, RestructureTagsResponses, RestructureTransactionTemplatesData, RestructureTransactionTemplatesErrors, RestructureTransactionTemplatesResponses, ResumeRecurringDefinitionData, ResumeRecurringDefinitionErrors, ResumeRecurringDefinitionResponses, SearchAccountJournalRecordsData, SearchAccountJournalRecordsErrors, SearchAccountJournalRecordsResponses, SearchAccountsData, SearchAccountsErrors, SearchAccountsResponses, SearchCategoriesData, SearchCategoriesErrors, SearchCategoriesResponses, SearchJournalRecordsData, SearchJournalRecordsErrors, SearchJournalRecordsResponses, SearchMembersData, SearchMembersErrors, SearchMembersResponses, SearchRecurringDefinitionsData, SearchRecurringDefinitionsErrors, SearchRecurringDefinitionsResponses, SearchTagsData, SearchTagsErrors, SearchTagsResponses, SearchTransactionTemplatesData, SearchTransactionTemplatesErrors, SearchTransactionTemplatesResponses, SeedDemoData, SeedDemoErrors, SeedDemoResponses, SetAccountHiddenByPathData, SetAccountHiddenByPathErrors, SetAccountHiddenByPathResponses, SetCategoryHiddenByPathData, SetCategoryHiddenByPathErrors, SetCategoryHiddenByPathResponses, SetProviderMappingData, SetProviderMappingErrors, SetProviderMappingResponses, SetTagHiddenByPathData, SetTagHiddenByPathErrors, SetTagHiddenByPathResponses, SplitMatchLinkData, SplitMatchLinkErrors, SplitMatchLinkResponses, StartAuditLogCompactionRunData, StartAuditLogCompactionRunErrors, StartAuditLogCompactionRunResponses, StartDatabaseBackupRunData, StartDatabaseBackupRunErrors, StartDatabaseBackupRunResponses, StartExchangeRateLoadingRunData, StartExchangeRateLoadingRunErrors, StartExchangeRateLoadingRunResponses, StartInflationIndexLoadingRunData, StartInflationIndexLoadingRunErrors, StartInflationIndexLoadingRunResponses, StartPlaidTransactionLoadingRunData, StartPlaidTransactionLoadingRunErrors, StartPlaidTransactionLoadingRunResponses, StartProviderSignInData, StartProviderSignInErrors, StartProviderSignInResponses, StartRecurringCatchUpRunData, StartRecurringCatchUpRunErrors, StartRecurringCatchUpRunResponses, UpdateAccountData, UpdateAccountErrors, UpdateAccountResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateExchangeRateData, UpdateExchangeRateErrors, UpdateExchangeRateResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberHiddenData, UpdateMemberHiddenErrors, UpdateMemberHiddenResponses, UpdateMemberResponses, UpdateTagData, UpdateTagErrors, UpdateTagResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -126,6 +126,214 @@ export const refreshProvider = <ThrowOnError extends boolean = false>(options: O
             type: 'apiKey'
         }],
     url: '/api/providers/{provider_id}/refresh',
+    ...options
+});
+
+/**
+ * Start a sign-in to connect a bank or to repair a connection.
+ *
+ * Answers with the address of the provider's sign-in page, which only this answer holds, and with the handle to check the sign-in by. Each finished sign-in that connects a bank uses one connection of the provider's plan; a repair uses none. It needs the long-running server and is a conflict in a one-shot local session, in demo, while the provider is not ready, and when provider configuration cannot be written.
+ */
+export const startProviderSignIn = <ThrowOnError extends boolean = false>(options: Options<StartProviderSignInData, ThrowOnError>): RequestResult<StartProviderSignInResponses, StartProviderSignInErrors, ThrowOnError> => (options.client ?? client).post<StartProviderSignInResponses, StartProviderSignInErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'mina_session',
+            type: 'apiKey'
+        }],
+    url: '/api/providers/{provider_id}/sign-ins',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Check a sign-in once.
+ *
+ * Asks the provider's source once and saves the connection of a finished sign-in, whose bank accounts start undecided. A finished repair makes no connection; it is repaired once its bank accounts are read again and saved. A result that looks like an existing connection is not saved until it is accepted. A sign-in that is over answers the same again, and a restart of Mina forgets it.
+ */
+export const checkProviderSignIn = <ThrowOnError extends boolean = false>(options: Options<CheckProviderSignInData, ThrowOnError>): RequestResult<CheckProviderSignInResponses, CheckProviderSignInErrors, ThrowOnError> => (options.client ?? client).post<CheckProviderSignInResponses, CheckProviderSignInErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'mina_session',
+            type: 'apiKey'
+        }],
+    url: '/api/providers/{provider_id}/sign-ins/check',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Accept or decline a sign-in that looks like an existing connection.
+ *
+ * Accepting makes a second connection at the bank, which uses one more connection of the provider's plan. Declining makes none. A sign-in that waits for no answer is returned as it is.
+ */
+export const decideProviderSignIn = <ThrowOnError extends boolean = false>(options: Options<DecideProviderSignInData, ThrowOnError>): RequestResult<DecideProviderSignInResponses, DecideProviderSignInErrors, ThrowOnError> => (options.client ?? client).post<DecideProviderSignInResponses, DecideProviderSignInErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'mina_session',
+            type: 'apiKey'
+        }],
+    url: '/api/providers/{provider_id}/sign-ins/decide',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Disconnect a bank.
+ *
+ * Removes the connection at the provider's source and then in Mina, with its mappings. Imported transactions stay. It does not return a connection to the provider's plan. When the source does not confirm, the connection stays.
+ */
+export const disconnectProvider = <ThrowOnError extends boolean = false>(options: Options<DisconnectProviderData, ThrowOnError>): RequestResult<DisconnectProviderResponses, DisconnectProviderErrors, ThrowOnError> => (options.client ?? client).post<DisconnectProviderResponses, DisconnectProviderErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'mina_session',
+            type: 'apiKey'
+        }],
+    url: '/api/providers/{provider_id}/disconnect',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Choose what a bank account feeds.
+ *
+ * Maps a bank account to an active owned or party Mina account from a first bank day on, leaves it out, or makes it undecided again. A Mina account is fed by one bank account, so another one that fed it becomes undecided and is named in the answer. Lines imported earlier stay where they are and are still followed. Without a first day the mapping takes the suggested one, and the answer shows it. Setting a mapping again confirms one that waits. The next load reads the connection from the start.
+ */
+export const setProviderMapping = <ThrowOnError extends boolean = false>(options: Options<SetProviderMappingData, ThrowOnError>): RequestResult<SetProviderMappingResponses, SetProviderMappingErrors, ThrowOnError> => (options.client ?? client).put<SetProviderMappingResponses, SetProviderMappingErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'mina_session',
+            type: 'apiKey'
+        }],
+    url: '/api/providers/{provider_id}/mapping',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Suggest the first bank day to import for a Mina account.
+ *
+ * The day after the account's newest posted bank line; without one, the day after its newest posted record; without posted records, two years before today. A mapping without a first day takes it.
+ */
+export const getProviderSuggestedFirstDay = <ThrowOnError extends boolean = false>(options: Options<GetProviderSuggestedFirstDayData, ThrowOnError>): RequestResult<GetProviderSuggestedFirstDayResponses, GetProviderSuggestedFirstDayErrors, ThrowOnError> => (options.client ?? client).get<GetProviderSuggestedFirstDayResponses, GetProviderSuggestedFirstDayErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'mina_session',
+            type: 'apiKey'
+        }],
+    url: '/api/providers/{provider_id}/suggested-first-day',
+    ...options
+});
+
+/**
+ * List match links, newest first.
+ *
+ * A match link joins two journal records that may be one event. Each comes with both transactions, and a proposed one with what approving it would discard. Only an approval changes the books.
+ */
+export const listMatchLinks = <ThrowOnError extends boolean = false>(options?: Options<ListMatchLinksData, ThrowOnError>): RequestResult<ListMatchLinksResponses, ListMatchLinksErrors, ThrowOnError> => (options?.client ?? client).get<ListMatchLinksResponses, ListMatchLinksErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'mina_session',
+            type: 'apiKey'
+        }],
+    url: '/api/match-links',
+    ...options
+});
+
+/**
+ * Propose a match link between two chosen records.
+ *
+ * The records may be given either way round, and what they are decides the kind. The rules of the kind hold, but the days may lie apart and the amounts may differ. The link is only proposed. A rejected pair is proposed again, and a proposed one is returned as it is.
+ */
+export const createMatchLink = <ThrowOnError extends boolean = false>(options: Options<CreateMatchLinkData, ThrowOnError>): RequestResult<CreateMatchLinkResponses, CreateMatchLinkErrors, ThrowOnError> => (options.client ?? client).post<CreateMatchLinkResponses, CreateMatchLinkErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'mina_session',
+            type: 'apiKey'
+        }],
+    url: '/api/match-links',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Propose match links for the books as they are now.
+ *
+ * Brings recurring transactions up to today first, so that every due bill can be proposed. Every load ends with the same step. Proposals whose records no longer qualify are withdrawn. No provider is asked.
+ */
+export const findMatchLinks = <ThrowOnError extends boolean = false>(options?: Options<FindMatchLinksData, ThrowOnError>): RequestResult<FindMatchLinksResponses, FindMatchLinksErrors, ThrowOnError> => (options?.client ?? client).post<FindMatchLinksResponses, FindMatchLinksErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'mina_session',
+            type: 'apiKey'
+        }],
+    url: '/api/match-links/find',
+    ...options
+});
+
+/**
+ * Approve one or several proposed match links.
+ *
+ * Merges the records of each link as they are now, in one database transaction. A transfer whose amounts differ keeps the difference on `system:suspense`. A request with one link approves any kind. A request with several approves only exact links of kind `expected_bill` and `typed_entry` whose bank line is posted and a plain import that carries no work. Every other link is skipped, and the answer names the reason.
+ */
+export const approveMatchLinks = <ThrowOnError extends boolean = false>(options: Options<ApproveMatchLinksData, ThrowOnError>): RequestResult<ApproveMatchLinksResponses, ApproveMatchLinksErrors, ThrowOnError> => (options.client ?? client).post<ApproveMatchLinksResponses, ApproveMatchLinksErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'mina_session',
+            type: 'apiKey'
+        }],
+    url: '/api/match-links/approve',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reject a proposed match link.
+ *
+ * The pair is remembered and never proposed again by itself. Rejecting a rejected link changes nothing. It is a conflict for an approved one, which is split apart instead.
+ */
+export const rejectMatchLink = <ThrowOnError extends boolean = false>(options: Options<RejectMatchLinkData, ThrowOnError>): RequestResult<RejectMatchLinkResponses, RejectMatchLinkErrors, ThrowOnError> => (options.client ?? client).post<RejectMatchLinkResponses, RejectMatchLinkErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'mina_session',
+            type: 'apiKey'
+        }],
+    url: '/api/match-links/{match_link_id}/reject',
+    ...options
+});
+
+/**
+ * Split an approved match link apart.
+ *
+ * The bank line that the approval absorbed returns as a plain import with the bank's current facts, open for review. The other record keeps everything it has now, a confirmed bill stays confirmed, and both then count. The pair is marked rejected. A link that is not approved is returned as it is. It is a conflict when the merged entry was deleted or cancelled, when a transfer holds more than its two bank lines and suspense, or when a record took part in a later approval.
+ */
+export const splitMatchLink = <ThrowOnError extends boolean = false>(options: Options<SplitMatchLinkData, ThrowOnError>): RequestResult<SplitMatchLinkResponses, SplitMatchLinkErrors, ThrowOnError> => (options.client ?? client).post<SplitMatchLinkResponses, SplitMatchLinkErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'mina_session',
+            type: 'apiKey'
+        }],
+    url: '/api/match-links/{match_link_id}/split',
     ...options
 });
 
@@ -670,6 +878,53 @@ export const getInflationIndexLoadingRun = <ThrowOnError extends boolean = false
             type: 'apiKey'
         }],
     url: '/api/background-operations/inflation-index-loading/runs/{operation_run_id}',
+    ...options
+});
+
+/**
+ * Get the status of loading bank lines through Plaid.
+ *
+ * Not found while Plaid has no keys or no readable provider configuration, because the operation does not exist then.
+ */
+export const getPlaidTransactionLoadingStatus = <ThrowOnError extends boolean = false>(options?: Options<GetPlaidTransactionLoadingStatusData, ThrowOnError>): RequestResult<GetPlaidTransactionLoadingStatusResponses, GetPlaidTransactionLoadingStatusErrors, ThrowOnError> => (options?.client ?? client).get<GetPlaidTransactionLoadingStatusResponses, GetPlaidTransactionLoadingStatusErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'mina_session',
+            type: 'apiKey'
+        }],
+    url: '/api/background-operations/plaid-transaction-loading/status',
+    ...options
+});
+
+/**
+ * Start a load of bank lines through Plaid.
+ *
+ * Brings recurring transactions up to today and then reads what each connected bank changed since the last load. A connection that cannot be read is skipped and the others go on. A start during a load is recorded as skipped. Refused while Plaid is not configured and in demo.
+ */
+export const startPlaidTransactionLoadingRun = <ThrowOnError extends boolean = false>(options?: Options<StartPlaidTransactionLoadingRunData, ThrowOnError>): RequestResult<StartPlaidTransactionLoadingRunResponses, StartPlaidTransactionLoadingRunErrors, ThrowOnError> => (options?.client ?? client).post<StartPlaidTransactionLoadingRunResponses, StartPlaidTransactionLoadingRunErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'mina_session',
+            type: 'apiKey'
+        }],
+    url: '/api/background-operations/plaid-transaction-loading/runs',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * Get one load of bank lines through Plaid.
+ */
+export const getPlaidTransactionLoadingRun = <ThrowOnError extends boolean = false>(options: Options<GetPlaidTransactionLoadingRunData, ThrowOnError>): RequestResult<GetPlaidTransactionLoadingRunResponses, GetPlaidTransactionLoadingRunErrors, ThrowOnError> => (options.client ?? client).get<GetPlaidTransactionLoadingRunResponses, GetPlaidTransactionLoadingRunErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'mina_session',
+            type: 'apiKey'
+        }],
+    url: '/api/background-operations/plaid-transaction-loading/runs/{operation_run_id}',
     ...options
 });
 
@@ -1952,7 +2207,7 @@ export const bulkReassignJournalRecordAccount = <ThrowOnError extends boolean = 
 /**
  * Replace one common account across selected transactions.
  *
- * Replaces every active journal record using the source account across all selected active transactions. Source and replacement accounts must be non-system and compatible: owned and party accounts are mutually compatible, while flow accounts replace only flow accounts. A single-currency replacement account must match every affected source record's currency.
+ * Replaces every active journal record using the source account across all selected active transactions. Source and replacement accounts must be non-system and compatible: owned and party accounts are mutually compatible, while flow accounts replace only flow accounts. The one system source is `system:suspense`: a flow replacement of it needs `category_id`, and an owned or party replacement takes the bank line's settlement, so every selected transaction must then hold exactly one bank line. A single-currency replacement account must match every affected source record's currency.
  */
 export const bulkReplaceTransactionAccount = <ThrowOnError extends boolean = false>(options: Options<BulkReplaceTransactionAccountData, ThrowOnError>): RequestResult<BulkReplaceTransactionAccountResponses, BulkReplaceTransactionAccountErrors, ThrowOnError> => (options.client ?? client).post<BulkReplaceTransactionAccountResponses, BulkReplaceTransactionAccountErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -1987,6 +2242,8 @@ export const bulkSetJournalRecordSettlement = <ThrowOnError extends boolean = fa
 
 /**
  * Set reconciliation on selected active journal records.
+ *
+ * Reconciling a bank line, which is a record with `import_details`, reconciles every record of its transaction. The updated count includes them.
  */
 export const bulkSetJournalRecordReconciliation = <ThrowOnError extends boolean = false>(options: Options<BulkSetJournalRecordReconciliationData, ThrowOnError>): RequestResult<BulkSetJournalRecordReconciliationResponses, BulkSetJournalRecordReconciliationErrors, ThrowOnError> => (options.client ?? client).post<BulkSetJournalRecordReconciliationResponses, BulkSetJournalRecordReconciliationErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -2033,7 +2290,7 @@ export const getTransaction = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Replace a transaction and its journal records.
  *
- * Replaces initiated_date and the complete desired journal record set atomically. Records with record_id retain identity and creation provenance, and records without record_id are created. An omitted record is tombstoned only when it is not imported, has no active raw-import metadata, and has no active record link; otherwise omission returns a conflict. The transaction_id is preserved and records must balance to zero amount within each currency.
+ * Replaces initiated_date and the complete desired journal record set atomically. Records with record_id retain identity and creation provenance, and records without record_id are created. An omitted record is tombstoned only when it is not imported, has no active raw-import metadata, and has no active record link; otherwise omission returns a conflict. The transaction_id is preserved and records must balance to zero amount within each currency. Reconciling a bank line, which is a record with `import_details`, reconciles every record of the transaction.
  */
 export const replaceTransaction = <ThrowOnError extends boolean = false>(options: Options<ReplaceTransactionData, ThrowOnError>): RequestResult<ReplaceTransactionResponses, ReplaceTransactionErrors, ThrowOnError> => (options.client ?? client).put<ReplaceTransactionResponses, ReplaceTransactionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {

@@ -60,6 +60,8 @@ PLAID_CONFIG_FINGERPRINT=""
 export MINA_PLAID_CLIENT_ID="made-up-client-id"
 export MINA_PLAID_SECRET="made-up-secret"
 export MINA_PLAID_ENVIRONMENT="sandbox"
+# A leap day keeps the test from ever contacting Plaid on the schedule.
+export MINA_PLAID_LOAD_SCHEDULE_UTC="0 4 29 2 *"
 
 log() {
     printf '\n== %s ==\n' "$*"
@@ -658,12 +660,10 @@ prepare_plaid_configuration() {
     local cid="$1"
 
     read_plaid "$cid" | jq -e '.state == "ready" and .connections == []' >/dev/null
-    # The digest is the SHA-256 of the made-up client id.
     cat > "$CONFIG_DIR/provider-plaid.json" <<'JSON'
 {
   "version": 1,
   "document": {
-    "household_id": "made-up-household",
     "connections": [
       {
         "handle": "prepared-bank",
@@ -672,7 +672,6 @@ prepare_plaid_configuration() {
         "institution_id": "made-up-institution",
         "institution_name": "Made-up Bank",
         "environment": "sandbox",
-        "client_id_digest": "52280b5e27674fb79c19080523100b192767e0ac481517aa6b75d47b223acfe8",
         "bank_accounts": []
       }
     ]

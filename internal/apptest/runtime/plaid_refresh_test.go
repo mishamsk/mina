@@ -233,19 +233,18 @@ func TestPlaidRefreshSendsTheConfiguredKeysToTheConfiguredEnvironment(t *testing
 		"production": {host: "production.plaid.com", other: "sandbox"},
 	} {
 		t.Run(environment, func(t *testing.T) {
-			running, otherEnvironment, otherClient := apptest.PreparedPlaidConnection("running"), apptest.PreparedPlaidConnection("other-environment"), apptest.PreparedPlaidConnection("other-client")
-			running.Environment, otherEnvironment.Environment, otherClient.Environment = environment, test.other, environment
-			otherClient.ClientIDDigest = apptest.PlaidClientIDDigest("another-client-id")
-			// The two connections that do not count have no answers, so asking about one fails the test.
+			running, otherEnvironment := apptest.PreparedPlaidConnection("running"), apptest.PreparedPlaidConnection("other-environment")
+			running.Environment, otherEnvironment.Environment = environment, test.other
+			// The other environment's connection has no answers, so asking about it fails the test.
 			plaid := apptest.NewFakePlaid(t)
 			plaid.AnswerItem(running, apptest.PlaidItem(""))
 			plaid.AnswerAccounts(running, apptest.PlaidAccounts())
 			client := newSharedClient(t, apptest.WithPlaidEnvironment(environment), apptest.WithPlaidKeys(),
-				apptest.WithPlaidConnections(otherEnvironment, running, otherClient), apptest.WithFakePlaid(plaid))
+				apptest.WithPlaidConnections(otherEnvironment, running), apptest.WithFakePlaid(plaid))
 
 			refreshPlaid(t, client)
 			request := apptest.PlaidRequest{
-				Host: test.host, Path: "/item/get", AccessToken: running.AccessToken,
+				Host: test.host, Path: "/item/get", Body: `{"access_token":"running-access-token"}`,
 				ClientID: apptest.PlaidTestClientID, Secret: apptest.PlaidTestSecret, Version: "2020-09-14",
 			}
 			accounts := request

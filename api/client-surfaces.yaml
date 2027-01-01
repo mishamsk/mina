@@ -60,7 +60,7 @@ operations:
     mcp:
       state: exposed
       name: get
-      description: Read whether a bank-feed provider such as plaid is configured and why not, its host settings, and its bank connections with health, consent expiry, last error, bank accounts, their mapping to Mina accounts, and the bank's balance. It never contacts the provider, so health and balances show what this process last read.
+      description: Read whether a bank-feed provider such as plaid is configured and why not, its host settings, and its bank connections with health, consent expiry, last error, last load, the period the bank returned, bank accounts, their mapping to Mina accounts, and the bank's balance. It never contacts the provider, so health and balances show what this process last read.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   refreshProvider:
     cli: {state: exposed, name: refresh}
@@ -69,6 +69,90 @@ operations:
       name: refresh
       description: Ask a bank-feed provider such as plaid about every bank connection now and read the result, which is each connection's health, consent expiry, last error, and the bank's balances. It calls the provider over the internet, imports no transactions, and changes nothing in the books. It is refused while the provider is not configured and in demo.
       annotations: {read_only: false, destructive: false, idempotent: true, open_world: true}
+  startProviderSignIn:
+    cli: {state: exposed, name: start-sign-in}
+    mcp:
+      state: exposed
+      name: start_sign_in
+      description: Start connecting a bank through a provider such as plaid, or name connection_handle to repair a connection that needs repair or whose consent expires soon. The answer holds a temporary address; give it to the person, who signs in there in a browser, and then check the sign-in by its handle. The address is a secret and is returned only once. Every finished sign-in that connects a bank uses one connection of the provider's plan, and disconnecting does not return it, so check the existing connections first and repair instead of connecting again; a repair uses none. It needs the running Mina server.
+      annotations: {read_only: false, destructive: false, idempotent: false, open_world: true}
+  checkProviderSignIn:
+    cli: {state: exposed, name: check-sign-in}
+    mcp:
+      state: exposed
+      name: check_sign_in
+      description: Ask the provider once whether a person has finished a sign-in, and save the connection when they have. Its state is pending, looks_like_existing with what matched, connected with the new connection's handle, repaired, exited, or expired. Mina never checks by itself. The bank accounts of a new connection, and those newly shared in a repair, start undecided and nothing is imported from them.
+      annotations: {read_only: false, destructive: false, idempotent: true, open_world: true}
+  decideProviderSignIn:
+    cli: {state: exposed, name: decide-sign-in}
+    mcp:
+      state: exposed
+      name: decide_sign_in
+      description: Accept or decline a sign-in whose state is looks_like_existing. Accept only when the person wants a second connection at that bank, because it uses one more connection of the provider's plan. Any other sign-in is returned as it is.
+      annotations: {read_only: false, destructive: false, idempotent: false, open_world: true}
+  disconnectProvider:
+    cli: {state: exposed, name: disconnect}
+    mcp:
+      state: exposed
+      name: disconnect
+      description: End one bank connection at the provider and remove it with its mappings from Mina. Imported transactions stay. It does not return a connection to the provider's plan, and connecting the bank again uses another one, so ask the person first.
+      annotations: {read_only: false, destructive: true, idempotent: false, open_world: true}
+  setProviderMapping:
+    cli: {state: exposed, name: set-mapping}
+    mcp:
+      state: exposed
+      name: set_mapping
+      description: 'Choose what a bank account feeds, named by the handles that the provider status lists. State mapped needs account_id, an active owned or party Mina account, and takes first_day, the first bank day to import, or the suggested one without it. Another bank account that fed the same Mina account becomes undecided and is returned as unlinked. Earlier imported lines stay. Set a waiting mapping again to confirm it. Read the suggested first day before mapping, and let the person choose.'
+      annotations: {read_only: false, destructive: false, idempotent: true, open_world: false}
+  getProviderSuggestedFirstDay:
+    cli: {state: exposed, name: suggest-first-day}
+    mcp:
+      state: exposed
+      name: suggest_first_day
+      description: Read the first bank day to suggest when a bank account is mapped to a Mina account, and what it rests on. It is the day after the newest posted bank line or record there, so lines already in the books are not imported twice.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
+  listMatchLinks:
+    cli: {state: exposed, name: list}
+    mcp:
+      state: exposed
+      name: list
+      description: List match links, which join two journal records that may be one event, newest first. Use state proposed to see what waits for a decision, and narrow by kind or account_id. Each link holds both transactions and what approving would discard. Keep results bounded with limit (1-500) and offset.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
+  createMatchLink:
+    cli: {state: exposed, name: link}
+    mcp:
+      state: exposed
+      name: link
+      description: Propose a match link between two journal records by their exact IDs when the finder missed it, for example because the days lie too far apart. At least one record must be a bank line, and the records decide the kind. It changes nothing in the books until the link is approved.
+      annotations: {read_only: false, destructive: false, idempotent: true, open_world: false}
+  findMatchLinks:
+    cli: {state: exposed, name: find}
+    mcp:
+      state: exposed
+      name: find
+      description: Bring recurring transactions up to today and propose match links between imported bank lines and expected bills, typed entries, the other half of a transfer, or an earlier line that the bank replaced. Every load does the same at its end. It changes no amounts and approves nothing.
+      annotations: {read_only: false, destructive: false, idempotent: true, open_world: false}
+  approveMatchLinks:
+    cli: {state: exposed, name: approve}
+    mcp:
+      state: exposed
+      name: approve
+      description: Merge the two records of proposed match links by their exact IDs, as the records are now. The bank line's own transaction is deleted and what discards lists is lost, so read both transactions and ask the person first. Name one link to approve any kind; with several, only exact expected bills and typed entries with a posted plain import that carries no work are merged. The answer lists what was merged and what was skipped with the reason.
+      annotations: {read_only: false, destructive: true, idempotent: false, open_world: false}
+  rejectMatchLink:
+    cli: {state: exposed, name: reject}
+    mcp:
+      state: exposed
+      name: reject
+      description: Reject one proposed match link by its exact ID. The pair is not proposed again unless someone links it by hand. An approved link has to be split apart instead.
+      annotations: {read_only: false, destructive: false, idempotent: false, open_world: false}
+  splitMatchLink:
+    cli: {state: exposed, name: split}
+    mcp:
+      state: exposed
+      name: split
+      description: Undo one approved match link by its exact ID. The bank line returns as its own unreconciled import and the other entry keeps its current amount, so both count afterwards. It is refused when a later change leaves no clean cut. A link that is not approved is returned as it is.
+      annotations: {read_only: false, destructive: true, idempotent: false, open_world: false}
   listHouseholdConfig:
     cli: {state: exposed, name: list}
     mcp:
@@ -398,6 +482,36 @@ operations:
       state: exposed
       name: get_inflation_index_loading_run
       description: Use with an exact inflation index loading run ID, normally returned by the start tool. This returns one typed run; use operations_list_runs to discover historical IDs.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
+  getPlaidTransactionLoadingStatus:
+    cli: {state: exposed, name: plaid-transaction-loading-status}
+    mcp:
+      state: exposed
+      name: plaid_transaction_loading_status
+      description: Read the status of loading bank lines through Plaid, including its UTC schedule, which is empty when loads run only when asked, and the latest completed run. It is not found while Plaid is not configured.
+      annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
+  startPlaidTransactionLoadingRun:
+    cli:
+      state: exposed
+      name: start-plaid-transaction-loading
+      run_wait:
+        status_operation_id: getPlaidTransactionLoadingRun
+        run_id_response_field: operation_run_id
+        status_path_parameter: operation_run_id
+        terminal_field: outcome
+        terminal_values: [succeeded, failed, skipped, canceled]
+        failure_values: [failed, canceled]
+    mcp:
+      state: exposed
+      name: start_plaid_transaction_loading
+      description: Bring recurring transactions up to today and load what every connected bank changed since the last load, and return the observable run ID. Use the typed get-run tool to poll that run, whose detail says what happened to each connection. Ask to read from the start only when lines are missing.
+      annotations: {read_only: false, destructive: false, idempotent: true, open_world: true}
+  getPlaidTransactionLoadingRun:
+    cli: {state: exposed, name: get-plaid-transaction-loading-run}
+    mcp:
+      state: exposed
+      name: get_plaid_transaction_loading_run
+      description: Use with an exact bank-line loading run ID, normally returned by the start tool. For each connection it says what was added, changed, deleted, and left out with the reason, or why the connection was skipped. Use operations_list_runs to discover historical IDs.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   listCategories:
     cli: {state: exposed, name: list}
@@ -869,7 +983,7 @@ operations:
     mcp:
       state: exposed
       name: list
-      description: Use for transaction-level results with nested balanced journal records, including free-text, currency, class, entity, status, and date filters. Listing never mutates recurring state. Future expected projections remain read-only and identify the next non-materialized occurrence for each definition. Supply limit (1-500); defaults sort by initiated date descending. Use records_search for individual record matches or register queries.
+      description: Use for transaction-level results with nested balanced journal records, including free-text, currency, class, entity, status, and date filters. Listing never mutates recurring state. Future expected projections remain read-only and identify the next non-materialized occurrence for each definition. Supply limit (1-500); defaults sort by initiated date descending. Use records_search for individual record matches or register queries. The filter bank_line:unreconciled and lifecycle:active lists the imported bank lines that wait for review; suggest_categories adds where earlier lines of the same merchant went.
       annotations: {read_only: true, destructive: false, idempotent: true, open_world: false}
   createTransaction:
     cli: {state: exposed, name: create}
@@ -1024,7 +1138,7 @@ operations:
     mcp:
       state: exposed
       name: account_replace
-      description: Replace one non-system account on every matching active record across selected active transactions. Inspect all selected transactions first and require explicit user confirmation; the source must be common to all selections, balance/flow compatibility is enforced, and a single-currency replacement must match every affected source-record currency.
+      description: Replace one non-system account on every matching active record across selected active transactions. To categorize imported bank lines, replace system:suspense by an expense or income counterparty with category_id, or by the owned or party account on the other side of a transfer, and then reconcile the records. Inspect all selected transactions first and require explicit user confirmation; the source must be common to all selections, balance/flow compatibility is enforced, and a single-currency replacement must match every affected source-record currency.
       annotations: {read_only: false, destructive: true, idempotent: true, open_world: false}
   bulkSetJournalRecordSettlement:
     cli: {state: exposed, name: bulk-set-settlement}

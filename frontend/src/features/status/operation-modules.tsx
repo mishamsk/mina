@@ -3,6 +3,10 @@ import type { ReactNode } from "react";
 import {
   type AuditLogCompactionRun,
   type BackgroundOperationId,
+  type ConnectionLoad,
+  type ConnectionLoadFromStartReason,
+  type ConnectionLoadLeftOutLine,
+  type ConnectionLoadSkipReason,
   type DatabaseBackupRun,
   type ExchangeRateLoadingRun,
   getAuditLogCompactionRun,
@@ -13,9 +17,12 @@ import {
   getExchangeRateLoadingStatus,
   getInflationIndexLoadingRun,
   getInflationIndexLoadingStatus,
+  getPlaidTransactionLoadingRun,
+  getPlaidTransactionLoadingStatus,
   getRecurringCatchUpRun,
   getRecurringCatchUpStatus,
   type InflationIndexLoadingRun,
+  type PlaidTransactionLoadingRun,
   type RecurringCatchUpRun,
   startAuditLogCompactionRun,
   startDatabaseBackupRun,
@@ -23,6 +30,7 @@ import {
 import {
   startExchangeRateLoad,
   startInflationIndexLoad,
+  startPlaidTransactionLoad,
   startRecurringCatchUp,
 } from "@/features/report-loads";
 
@@ -38,7 +46,8 @@ export type ConcreteOperationRun =
   | DatabaseBackupRun
   | AuditLogCompactionRun
   | RecurringCatchUpRun
-  | InflationIndexLoadingRun;
+  | InflationIndexLoadingRun
+  | PlaidTransactionLoadingRun;
 
 export interface OperationModule {
   readonly label: string;
@@ -51,7 +60,9 @@ export interface OperationModule {
     readonly status?: OperationStatusSummary;
   }>;
   readonly renderRunDetail: (run: ConcreteOperationRun) => ReactNode;
-  readonly start: () => Promise<{
+  /** Label of a choice beside Run now; `start` receives whether it was made. */
+  readonly startChoice?: string;
+  readonly start: (choice: boolean) => Promise<{
     readonly error?: unknown;
     readonly runId?: number;
   }>;
@@ -157,6 +168,99 @@ const InflationIndexLoadingRunDetail = ({
       value={run.error ?? "No operation-specific message was recorded."}
     />
   </DefinitionList>
+);
+
+const skipReasons: Record<ConnectionLoadSkipReason, string> = {
+  bank_unavailable: "the bank or Plaid could not be reached",
+  history_not_ready: "Plaid has not read the bank yet",
+  needs_repair: "the bank asks for a new sign-in",
+  not_configured: "Plaid did not accept its keys",
+  try_later: "Plaid asks to try later",
+};
+
+const fromStartReasons: Record<ConnectionLoadFromStartReason, string> = {
+  asked: "asked for",
+  mapping_changed: "a mapping or a first day changed",
+  no_position: "no earlier load read the whole history",
+  position_not_accepted: "Plaid could not continue from the last load",
+};
+
+const leftOutReasons: Record<ConnectionLoadLeftOutLine["reason"], string> = {
+  account_currency: "the Mina account does not take this currency",
+  no_currency: "the bank gives no currency code",
+};
+
+const ConnectionLoadDetail = ({
+  connection,
+}: {
+  readonly connection: ConnectionLoad;
+}) => (
+  <li className="grid gap-3 border-t-2 border-[var(--hairline)] pt-4">
+    <p className="font-heading text-sm">{connection.bank_name}</p>
+    {connection.skip_reason ? (
+      <p>Skipped: {skipReasons[connection.skip_reason]}.</p>
+    ) : (
+      <DefinitionList>
+        <DefinitionField
+          label="Read"
+          value={
+            connection.from_start_reason
+              ? `From the start: ${fromStartReasons[connection.from_start_reason]}`
+              : "Since the last load"
+          }
+        />
+        <DefinitionField label="Added" value={connection.added} />
+        <DefinitionField label="Changed" value={connection.changed} />
+        <DefinitionField label="Deleted" value={connection.deleted} />
+        <DefinitionField label="Left out" value={connection.left_out.length} />
+      </DefinitionList>
+    )}
+    {connection.left_out.length > 0 ? (
+      <ul className="grid gap-2 font-mono">
+        {connection.left_out.map((line, index) => (
+          <li key={index}>
+            {line.day} · {line.description} · {line.amount}
+            {line.currency ? ` ${line.currency}` : ""}:{" "}
+            {leftOutReasons[line.reason]}
+          </li>
+        ))}
+      </ul>
+    ) : null}
+  </li>
+);
+
+const PlaidTransactionLoadingRunDetail = ({
+  run,
+}: {
+  readonly run: PlaidTransactionLoadingRun;
+}) => (
+  <div className="grid gap-4 text-sm">
+    <DefinitionList>
+      <DefinitionField label="Operation" value="Plaid bank loading" />
+      <DefinitionField label="Run ID" value={run.operation_run_id} />
+      <DefinitionField
+        label="Work"
+        value="Recurring catch-up, then each bank connection"
+      />
+      <DefinitionField label="Proposed links" value={run.proposed_links} />
+    </DefinitionList>
+    {run.connections.length > 0 ? (
+      <ul className="grid gap-4" aria-label="Bank connections">
+        {run.connections.map((connection) => (
+          <ConnectionLoadDetail
+            key={connection.connection_handle}
+            connection={connection}
+          />
+        ))}
+      </ul>
+    ) : (
+      <p>
+        {run.outcome === "running"
+          ? "No bank connection has been read yet."
+          : "No bank connection was read."}
+      </p>
+    )}
+  </div>
 );
 
 export const operationModules: Record<BackgroundOperationId, OperationModule> =
@@ -318,6 +422,41 @@ export const operationModules: Record<BackgroundOperationId, OperationModule> =
       ),
       start: async () => {
         const result = await startInflationIndexLoad();
+        return result.data
+          ? { runId: result.data.operation_run_id }
+          : { error: result.error };
+      },
+    },
+    "plaid-transaction-loading": {
+      label: "Plaid bank loading",
+      loadRun: async (runID) => {
+        const result = await getPlaidTransactionLoadingRun({
+          path: { operation_run_id: runID },
+        });
+        return result.data ? { run: result.data } : { error: result.error };
+      },
+      loadStatus: async () => {
+        const result = await getPlaidTransactionLoadingStatus();
+        if (!result.data) {
+          return { error: result.error };
+        }
+        return {
+          status: {
+            enabled: result.data.enabled,
+            runCount: result.data.run_count,
+            schedule: result.data.schedule_utc,
+            state: result.data.state,
+          },
+        };
+      },
+      renderRunDetail: (run) => (
+        <PlaidTransactionLoadingRunDetail
+          run={run as PlaidTransactionLoadingRun}
+        />
+      ),
+      startChoice: "Read from the start",
+      start: async (readFromStart) => {
+        const result = await startPlaidTransactionLoad(readFromStart);
         return result.data
           ? { runId: result.data.operation_run_id }
           : { error: result.error };

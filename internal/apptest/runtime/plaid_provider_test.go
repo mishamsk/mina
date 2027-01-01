@@ -37,6 +37,10 @@ func TestPlaidWithoutKeysIsOffAndNamesThem(t *testing.T) {
 	if environment.Value != "sandbox" || environment.Source != httpclient.Default {
 		t.Fatalf("Plaid environment = %+v, want the sandbox default", environment)
 	}
+	schedule := settingsField(t, group.Fields, "plaid.load_schedule_utc", 20)
+	if schedule.Value != "" || schedule.Source != httpclient.Default {
+		t.Fatalf("Plaid load schedule = %+v, want none by default", schedule)
+	}
 }
 
 func TestPlaidWithOneKeyNamesTheOther(t *testing.T) {
@@ -65,19 +69,20 @@ func TestPlaidWithBothKeysIsReady(t *testing.T) {
 }
 
 func TestPlaidShowsItsHostSettingsAsTheSettingsReadDoes(t *testing.T) {
-	const configFile = "[plaid]\nenvironment = \"production\"\n"
+	const configFile = "[plaid]\nenvironment = \"production\"\nload_schedule_utc = \"0 6 * * *\"\n"
 	for name, test := range map[string]struct {
-		sources    apptest.SettingsSourceValues
-		wantValue  string
-		wantSource httpclient.SettingSource
+		sources         apptest.SettingsSourceValues
+		wantEnvironment string
+		wantSchedule    string
+		wantSource      httpclient.SettingSource
 	}{
 		"config file": {
-			sources:   apptest.SettingsSourceValues{ConfigFile: configFile},
-			wantValue: "production", wantSource: httpclient.ConfigFile,
+			sources:         apptest.SettingsSourceValues{ConfigFile: configFile},
+			wantEnvironment: "production", wantSchedule: "0 6 * * *", wantSource: httpclient.ConfigFile,
 		},
 		"environment over config file": {
-			sources:   apptest.SettingsSourceValues{ConfigFile: configFile, EnvironmentPlaidEnvironment: "sandbox"},
-			wantValue: "sandbox", wantSource: httpclient.Environment,
+			sources:         apptest.SettingsSourceValues{ConfigFile: configFile, EnvironmentPlaidEnvironment: "sandbox", EnvironmentPlaidLoadScheduleUTC: "0 7 * * *"},
+			wantEnvironment: "sandbox", wantSchedule: "0 7 * * *", wantSource: httpclient.Environment,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -88,8 +93,12 @@ func TestPlaidShowsItsHostSettingsAsTheSettingsReadDoes(t *testing.T) {
 			requireSettingsResponse(t, err, settings.StatusCode(), settings.Body)
 			group := settingsGroup(t, settings.JSON200.Groups, "plaid", "Plaid", 37)
 			environment := settingsField(t, group.Fields, "plaid.environment", 10)
-			if environment.Value != test.wantValue || environment.Source != test.wantSource {
-				t.Fatalf("Plaid environment = %+v, want %q from %q", environment, test.wantValue, test.wantSource)
+			if environment.Value != test.wantEnvironment || environment.Source != test.wantSource {
+				t.Fatalf("Plaid environment = %+v, want %q from %q", environment, test.wantEnvironment, test.wantSource)
+			}
+			schedule := settingsField(t, group.Fields, "plaid.load_schedule_utc", 20)
+			if schedule.Value != test.wantSchedule || schedule.Source != test.wantSource {
+				t.Fatalf("Plaid load schedule = %+v, want %q from %q", schedule, test.wantSchedule, test.wantSource)
 			}
 			if provider := getPlaid(t, client); !reflect.DeepEqual(provider.Settings, group.Fields) {
 				t.Fatalf("Plaid settings = %+v, want those of the settings read %+v", provider.Settings, group.Fields)
@@ -119,16 +128,21 @@ func TestPlaidListsPreparedConnections(t *testing.T) {
 
 	response, err := client.REST().GetProviderWithResponse(context.Background(), httpclient.ProviderIdPlaid)
 	requireClientResponse(t, "read Plaid", err, response.StatusCode(), http.StatusOK, response.Body)
+	accountGone := httpclient.ProviderMappingWaitingReasonAccountGone
 	want := []httpclient.ProviderConnection{
 		{
 			Handle: "first", BankName: "Bank of first", Health: httpclient.ProviderConnectionHealthNotChecked,
 			BankAccounts: []httpclient.ProviderBankAccount{
 				{
-					Name: "Everyday Checking", LastDigits: apptest.StringPtr("0101"), Type: "depository", Subtype: apptest.StringPtr("checking"),
-					Mapping: httpclient.ProviderBankAccountMapping{State: httpclient.ProviderBankAccountMappingStateMapped, AccountId: apptest.Int64Ptr(41), FirstDay: apptest.DatePtr("2026-06-01")},
+					Handle: "first-checking-handle", Name: "Everyday Checking", LastDigits: apptest.StringPtr("0101"), Type: "depository", Subtype: apptest.StringPtr("checking"),
+					Mapping: httpclient.ProviderBankAccountMapping{
+						State: httpclient.ProviderBankAccountMappingStateMapped, AccountId: apptest.Int64Ptr(41), AccountName: apptest.StringPtr("checking:First"),
+						FirstDay: apptest.DatePtr("2026-06-01"), WaitingReason: &accountGone,
+					},
+					BalanceComparison: &httpclient.ProviderBalanceComparison{State: httpclient.ProviderBalanceComparisonStateNotCompared},
 				},
 				{
-					Name: "Travel Card", LastDigits: apptest.StringPtr("0202"), Type: "credit", Subtype: apptest.StringPtr("credit card"),
+					Handle: "first-card-handle", Name: "Travel Card", LastDigits: apptest.StringPtr("0202"), Type: "credit", Subtype: apptest.StringPtr("credit card"),
 					Mapping: httpclient.ProviderBankAccountMapping{State: httpclient.ProviderBankAccountMappingStateDoNotImport},
 				},
 			},
@@ -136,7 +150,7 @@ func TestPlaidListsPreparedConnections(t *testing.T) {
 		{
 			Handle: "second", BankName: "Bank of second", Health: httpclient.ProviderConnectionHealthNotChecked,
 			BankAccounts: []httpclient.ProviderBankAccount{
-				{Name: "Something Else", Type: "other", Mapping: httpclient.ProviderBankAccountMapping{State: httpclient.ProviderBankAccountMappingStateUndecided}},
+				{Handle: "second-other-handle", Name: "Something Else", Type: "other", Mapping: httpclient.ProviderBankAccountMapping{State: httpclient.ProviderBankAccountMappingStateUndecided}},
 			},
 		},
 	}
@@ -144,8 +158,8 @@ func TestPlaidListsPreparedConnections(t *testing.T) {
 		t.Fatalf("Plaid = %s, want ready with connections %+v", response.Body, want)
 	}
 	for _, private := range []string{
-		apptest.PlaidTestClientID, apptest.PlaidTestSecret, apptest.PlaidTestHouseholdID, apptest.PlaidClientIDDigest(apptest.PlaidTestClientID),
-		"access-token", "first-item", "second-item", "first-institution", "second-institution", "first-checking", "first-card", "second-other",
+		apptest.PlaidTestClientID, apptest.PlaidTestSecret,
+		"access-token", "first-item", "second-item", "first-institution", "second-institution", "\"first-checking\"", "\"first-card\"", "\"second-other\"",
 	} {
 		if bytes.Contains(response.Body, []byte(private)) {
 			t.Fatalf("Plaid answer holds %q: %s", private, response.Body)
@@ -155,10 +169,10 @@ func TestPlaidListsPreparedConnections(t *testing.T) {
 
 func TestPlaidLeavesUnreadableConfigurationUntouched(t *testing.T) {
 	for name, content := range map[string]string{
-		"not JSON":         `{"version": 1, "document": {"household_id": "from-the-file"`,
-		"unknown version":  `{"version": 98765, "document": {"household_id": "from-the-file", "connections": []}}`,
-		"undeclared field": `{"version": 1, "document": {"household_id": "from-the-file", "connections": [], "sign_ins": []}}`,
-		"no access token":  `{"version": 1, "document": {"household_id": "from-the-file", "connections": [{"handle": "from-the-file", "item_id": "from-the-file"}]}}`,
+		"not JSON":         `{"version": 1, "document": {"connections": "from-the-file"`,
+		"unknown version":  `{"version": 98765, "document": {"connections": []}}`,
+		"undeclared field": `{"version": 1, "document": {"connections": [], "sign_ins": "from-the-file"}}`,
+		"no access token":  `{"version": 1, "document": {"connections": [{"handle": "from-the-file", "item_id": "from-the-file"}]}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			client := newSharedClient(t, apptest.WithPlaidKeys(), apptest.WithPlaidConfiguration(content))
@@ -182,18 +196,16 @@ func TestPlaidLeavesUnreadableConfigurationUntouched(t *testing.T) {
 	}
 }
 
-func TestPlaidLeavesOutConnectionsOfOtherKeysAndEnvironments(t *testing.T) {
+func TestPlaidLeavesOutConnectionsOfTheOtherEnvironment(t *testing.T) {
 	production := apptest.PreparedPlaidConnection("production")
 	production.Environment = "production"
-	otherClient := apptest.PreparedPlaidConnection("other-client")
-	otherClient.ClientIDDigest = apptest.PlaidClientIDDigest("another-client-id")
 	client := newSharedClient(t, apptest.WithPlaidKeys(), apptest.WithPlaidConnections(
-		production, otherClient, apptest.PreparedPlaidConnection("running"),
+		production, apptest.PreparedPlaidConnection("running"),
 	))
 
 	provider := getPlaid(t, client)
 	if len(provider.Connections) != 1 || provider.Connections[0].Handle != "running" {
-		t.Fatalf("connections = %+v, want only the one made for the running environment and client id", provider.Connections)
+		t.Fatalf("connections = %+v, want only the one made in the running environment", provider.Connections)
 	}
 }
 
