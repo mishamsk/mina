@@ -455,7 +455,7 @@ Each screen below defines its purpose, layout, behavior, and primary data source
   - An undecided bank account offers Map and Do not import, a mapped one Change and Unlink, and one marked do not import offers Map. Unlink keeps imported transactions.
   - Map picks a Mina account, or creates one from the bank's name and type, and shows the first day, pre-filled with the suggested day and what it rests on; left empty, the suggested day is used. The editor says when saving moves the feed from another bank account.
   - A mapping that waits for confirmation says why and offers Confirm.
-  - Connect and Repair open Plaid's page in a new browser tab. The Plaid tab then says to finish at the bank and come back, checks once when the browser returns to it, and offers Check now; nothing polls on a timer. The Plaid tab shows each sign-in's latest error in its head until that sign-in succeeds, the person dismisses the error, or the person leaves or reloads the page.
+  - Connect and Repair open Plaid's page in a new browser tab. The Plaid tab then says to finish at the bank and come back, checks once when the browser returns to it, and offers Check now; nothing polls on a timer. The Plaid tab shows each sign-in's latest error in its head until a later check or answer of that sign-in works, the person dismisses the error, or the person leaves or reloads the page.
   - A sign-in that looks like an existing connection shows what matched and asks before anything is accepted.
   - Connect confirms that it uses a connection of the Plaid plan, and Disconnect that it returns none and keeps imported transactions.
   - After a restart, health and balances read `Not checked yet` until the first load or Refresh.

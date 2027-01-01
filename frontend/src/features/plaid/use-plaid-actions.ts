@@ -33,7 +33,7 @@ export interface PlaidActions {
   readonly run: <Data>(action: PlaidAction<Data>) => Promise<boolean>;
   readonly dismissNotice: () => void;
   readonly dismissSignInFailure: (signIn: string) => void;
-  /** The latest error of each sign-in by its handle, until it succeeds or the person dismisses it. */
+  /** The latest error of each sign-in by its handle, until a later check or answer works or the person dismisses it. */
   readonly signInFailures: ReadonlyMap<string, string>;
   readonly showNotice: (message: string) => void;
 }
