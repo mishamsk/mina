@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { devtools } from "zustand/middleware";
 
 import type { ProviderResponse } from "@/api";
 
@@ -9,14 +8,13 @@ interface ProviderStatusState {
   readonly status: ProviderResponse | undefined;
 }
 
-const initialProviderStatusState: ProviderStatusState = { status: undefined };
-
-const providerStatusStore = create<ProviderStatusState>()(
-  devtools(() => initialProviderStatusState, { name: "ProviderStatusStore" }),
-);
+// Without `devtools`, unlike the other stores: the status carries sign-in handles, which stay in memory.
+const providerStatusStore = create<ProviderStatusState>()(() => ({
+  status: undefined,
+}));
 
 export const useProviderStatusStore = createSelectors(providerStatusStore);
 
 export const setProviderStatus = (status: ProviderResponse): void => {
-  useProviderStatusStore.setState({ status }, false, "ProviderStatusStore/set");
+  useProviderStatusStore.setState({ status });
 };
