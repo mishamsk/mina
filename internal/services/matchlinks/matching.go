@@ -35,7 +35,7 @@ type Line struct {
 	InitiatedDay values.CivilDate
 	// Order grows in the order the import met the lines.
 	Order int64
-	// InBooks is false for a line that the bank deleted, which counts only when it carried work.
+	// InBooks is false for a line that the bank deleted.
 	InBooks     bool
 	CarriesWork bool
 	IsPosted    bool
@@ -164,13 +164,15 @@ func candidates(ledger Ledger) []Pair {
 			}
 		}
 		for _, current := range nearby(listed, at, duplicateDays) {
-			if duplicateRefusal(line, current) == "" && line.Amount.Cmp(current.Amount) == 0 {
+			// Only a person or an agent links a deleted line that carried no work, because there is nothing to keep from it.
+			if duplicateRefusal(line, current) == "" && (line.InBooks || line.CarriesWork) && line.Amount.Cmp(current.Amount) == 0 {
 				pairs = append(pairs, duplicatePair(line, current))
 			}
 		}
 		at.accountID = 0
 		for _, other := range nearby(incoming, at, transferDays) {
-			if pair := transferPair(line, other); transferRefusal(line, other) == "" && pair.amountsEqual {
+			// Only a person or an agent links an incoming half that carries work, which approval discards.
+			if pair := transferPair(line, other); transferRefusal(line, other) == "" && other.IsPlain && pair.amountsEqual {
 				pairs = append(pairs, pair)
 			}
 		}
@@ -260,8 +262,12 @@ func entryRefusal(line Line, entry Entry) string {
 
 func transferRefusal(outgoing Line, incoming Line) string {
 	switch {
-	case !outgoing.IsPlain || !incoming.IsPlain:
-		return "both halves of a transfer must be plain imports, a bank line against system:suspense and nothing else"
+	case !outgoing.IsPlain:
+		return "the outgoing half of a transfer must be a plain import, a bank line against system:suspense and nothing else"
+	case !incoming.InBooks:
+		return "the bank deleted the incoming bank line"
+	case !incoming.IsAlone:
+		return "the incoming bank line's transaction holds another bank line"
 	case outgoing.AccountID == incoming.AccountID:
 		return "the halves of a transfer are on two accounts"
 	case outgoing.Currency != incoming.Currency || outgoing.Booked.Sign() >= 0 || incoming.Booked.Sign() <= 0:
@@ -276,8 +282,6 @@ func duplicateRefusal(earlier Line, current Line) string {
 	switch {
 	case !current.InBooks || current.IsLeftOut || earlier.Order >= current.Order || earlier.InBooks && !earlier.IsLeftOut:
 		return "of two bank lines on one account, the earlier must be one that the bank no longer lists, and the later one that it lists; to drop one of two lines that the bank lists, delete its transaction"
-	case !earlier.InBooks && !earlier.CarriesWork:
-		return "the bank deleted the earlier bank line, and it carried no work to keep"
 	case earlier.Currency != current.Currency:
 		return "the bank lines are in different currencies"
 	case earlier.Amount.Sign() != current.Amount.Sign():
@@ -309,7 +313,7 @@ func pairOf(ledger Ledger, recordID int64, otherID int64) (Pair, string) {
 	}
 	switch {
 	case !isLine:
-		return Pair{}, "one of the records must be a bank line of an active transaction, or one with work that the bank deleted"
+		return Pair{}, "one of the records must be a bank line of an active transaction, or one that the bank deleted"
 	case !isOtherLine:
 		entry, isEntry := entries[otherID]
 		if !isEntry {

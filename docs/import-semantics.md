@@ -141,9 +141,9 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - Carried work is, anywhere on the line's transaction, a category, a tag, a memo, a member, a counterparty other than `system:suspense`, or an approved match link.
 - A record that an approved link absorbed, and a bank line a person deleted or cancelled, are never proposed.
 - An entry that carries an outside id of its own is never proposed, and a link to it by hand is refused, because the bank line's id would replace it.
-- A bank line whose transaction holds another bank line is proposed neither with an entry nor as the later line of a possible duplicate, because an approval deletes that transaction.
+- A bank line whose transaction holds another bank line is linked neither with an entry, nor as the later line of a possible duplicate, nor as the incoming half of a transfer, because an approval deletes that transaction.
 - A link is exact when the amounts are equal and each record is the other's only candidate of that kind over everything waiting.
-- A person or agent may link two records by hand. The link is created as proposed under the same structural rules, without the day and amount windows; the halves of a transfer still need opposite amounts in one currency.
+- A person or agent may link two records by hand. The link is created as proposed under the same structural rules, without the day and amount windows. By hand, a bank-deleted earlier line need not have carried work, and only the outgoing half of a transfer must be a plain import: the incoming half may carry work, which approval discards. The halves of a transfer still need opposite amounts in one currency.
 - A rejected pair is proposed again only by hand, also when its expected bill is confirmed and so becomes a typed entry. A proposed link whose records no longer qualify is removed by the next matcher run.
 - The windows and the close-amount bound are starting values pinned by tests.
 

@@ -103,8 +103,17 @@ func TestMatchLinksLeaveLinesApartThatTheBankListsSideBySide(t *testing.T) {
 	}})
 	household.requireLinks()
 
+	deleted := household.recordOf("bus")
 	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{bankLine("bus again", bankCard, "9", "2026-08-04")}, Removed: []string{"bus"}})
 	household.requireLinks()
+
+	household.requireMerged(household.linkByHand(household.recordOf("bus again"), deleted))
+	household.requireLinks("possible_duplicate approved exact by_hand: card:Travel -9 #bus ~ card:Travel -9 #bus again")
+	household.requireBooks(
+		"2026-08-03: card:Travel -4 posted 2026-08-03 #coffee | system:suspense 4",
+		"2026-08-03: card:Travel -4 posted 2026-08-03 #another coffee | system:suspense 4",
+		"2026-08-04: card:Travel -9 posted 2026-08-04 #bus again | system:suspense 9",
+	)
 	household.requireReopens()
 }
 
@@ -174,6 +183,34 @@ func TestMatchLinksAreProposedByHand(t *testing.T) {
 	household.requireBooks(
 		"2026-07-02: checking:Everyday -200 posted 2026-07-02 #out | system:suspense 200", merged, untouched,
 		"2026-08-11: card:Travel 150 posted 2026-08-11 #less in | system:suspense -150",
+	)
+	household.requireReopens()
+}
+
+func TestMatchLinksJoinACategorizedIncomingHalfByHand(t *testing.T) {
+	household := newMatchLinkHousehold(t)
+	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{
+		bankLine("out", bankChecking, "200", "2026-08-10"), bankLine("in", bankCard, "-200", "2026-08-11"), bankLine("spent", bankChecking, "70", "2026-08-10"),
+	}})
+	household.replaceSuspense(http.StatusOK, household.grocer, &household.food, "in", "spent")
+	household.findLinks()
+	household.requireLinks()
+
+	household.refuseLinkByHand("the outgoing half of a transfer must be a plain import", household.recordOf("spent"), household.recordOf("in"))
+	link := household.linkByHand(household.recordOf("in"), household.recordOf("out"))
+	household.requireLinks("transfer proposed exact by_hand: checking:Everyday -200 #out ~ card:Travel 200 #in")
+	discards := httpclient.MatchLinkDiscards{AccountIds: []int64{household.grocer.AccountId}, CategoryIds: []int64{household.food.CategoryId}, TagIds: []int64{}, MemberIds: []int64{}, Memos: []string{}}
+	if !reflect.DeepEqual(link.Discards, discards) {
+		t.Fatalf("discards = %+v, want %+v", link.Discards, discards)
+	}
+
+	household.requireMerged(link)
+	spent := "2026-08-10: checking:Everyday -70 posted 2026-08-10 #spent | expense:Grocer 70 [Food]"
+	household.requireBooks("2026-08-10: checking:Everyday -200 posted 2026-08-10 #out | card:Travel 200 posted 2026-08-11 #in", spent)
+	household.splitLink(link)
+	household.requireBooks(
+		"2026-08-10: checking:Everyday -200 posted 2026-08-10 #out | system:suspense 200", spent,
+		"2026-08-11: card:Travel 200 posted 2026-08-11 #in | system:suspense -200",
 	)
 	household.requireReopens()
 }
