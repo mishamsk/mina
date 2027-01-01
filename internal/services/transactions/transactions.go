@@ -461,7 +461,7 @@ type RecurringDefinitions interface {
 }
 
 // PageRead is one read of a page's names: the page, and session inputs, each written id=value, that replace its value
-// variables for this read only.
+// and period variables for this read only.
 type PageRead struct {
 	ID     string
 	Inputs []string

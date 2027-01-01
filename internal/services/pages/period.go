@@ -45,14 +45,14 @@ func decodeWindow(fields object, input *dataaggregates.ReportConfigurationInput)
 	return nil
 }
 
-// checkWindow fills in what a window leaves out. Whether its end lies in the future depends on the day, so checkAnchor
-// tells.
+// checkWindow fills in what a window leaves out. Whether its anchor date is in the future depends on the day, so
+// checkAnchor tells.
 func checkWindow(input dataaggregates.ReportConfigurationInput) (window, error) {
 	resolved, err := dataaggregates.CheckConfiguration(dataaggregates.Scope{EntityKind: dataaggregates.EntityKindHousehold}, input)
 	return window{grain: resolved.Grain, count: resolved.PeriodCount, anchor: input.AnchorDate}, err
 }
 
-// checkAnchor refuses a window that ends after today.
+// checkAnchor refuses an anchor date after today.
 func checkAnchor(anchor *values.CivilDate, today values.CivilDate) error {
 	if anchor == nil {
 		return nil
@@ -60,7 +60,7 @@ func checkAnchor(anchor *values.CivilDate, today values.CivilDate) error {
 	return dataaggregates.CheckAnchorDate(*anchor, today)
 }
 
-// checkSavedPeriods refuses a period that ends in the future. A stored page is read without this check.
+// checkSavedPeriods refuses a period whose anchor date is in the future. A stored page is read without this check.
 func checkSavedPeriods(variables []variable, today values.CivilDate) error {
 	for index, declared := range variables {
 		if err := checkAnchor(declared.window.anchor, today); err != nil {
