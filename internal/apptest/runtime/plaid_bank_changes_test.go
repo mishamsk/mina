@@ -218,6 +218,24 @@ func TestPlaidPostsAPendingLineWithATipAcrossTwoLoads(t *testing.T) {
 	household.requireBooks("2026-08-08: card:Travel -48 pending 2026-08-08 posted 2026-08-10 #posted | expense:Grocer 48 [Food]")
 }
 
+func TestPlaidPostsAPendingLineWhoseCategoryIsGone(t *testing.T) {
+	household := newMatchLinkHousehold(t)
+	gifts := household.Scenario().CategoryWithIntent("Gifts", httpclient.CategoryEconomicIntentExpense)
+	pending, posted := pendingAndPosted()
+	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{pending}})
+	household.categorize("pending", httpclient.Reconciled, "",
+		side{account: household.grocer, category: &household.food, amount: "30"}, side{account: household.grocer, category: &gifts, amount: "10"})
+	household.load(apptest.PlaidPage{Removed: []string{"pending"}})
+	deleteCategory(t, household.Client, gifts.CategoryId)
+
+	household.requireCounts(household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{posted}}), 0, 1, 0)
+	household.requireBooks("2026-08-08: card:Travel -40 pending 2026-08-08 posted 2026-08-10 #posted | expense:Grocer 30 [Food] reconciled | system:suspense 10")
+	posted.Amount = "48"
+	household.requireCounts(household.load(changed(posted)), 0, 1, 0)
+	household.requireBooks("2026-08-08: card:Travel -48 pending 2026-08-08 posted 2026-08-10 #posted | expense:Grocer 30 [Food] reconciled | system:suspense 18")
+	household.requireReopens()
+}
+
 func TestPlaidDropsAPendingTimeAfterThePostedOne(t *testing.T) {
 	household := newPlaidHousehold(t)
 	pending, posted := pendingAndPosted()

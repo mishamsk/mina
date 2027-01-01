@@ -276,53 +276,52 @@ func (s *Service) DeleteBankLine(ctx context.Context, line BankLine) error {
 	if err := s.repo.MarkBankDeleted(ctx, line.RecordID); err != nil {
 		return err
 	}
-	if current, err = s.Get(ctx, line.TransactionID, false); err != nil {
-		return err
-	}
-	remaining := make([]UpdateJournalRecordInput, 0, len(current.Records))
-	currencies := map[string]bool{}
-	for index, record := range retainedRecords(current.Records) {
-		// An exchange with one side left is none, and suspense takes the place of its markers.
-		if current.Records[index].AccountFQN == exchangeFQN {
-			continue
-		}
-		if current.Records[index].Import != nil {
-			record.ReconciliationStatus = ReconciliationStatusUnreconciled
-		}
-		remaining = append(remaining, record)
-		currencies[record.Currency] = true
-	}
-	for _, currency := range slices.Sorted(maps.Keys(currencies)) {
-		if remaining, err = s.balanceWithSuspense(ctx, remaining, currency); err != nil {
-			return err
-		}
-	}
-	_, err = s.replaceCurrent(ctx, current, UpdateInput{InitiatedDate: current.InitiatedDate, Records: remaining})
 
-	return err
+	return s.rebalance(ctx, line.TransactionID, func(record JournalRecord) bool { return record.Import != nil })
 }
 
-// RestoreBankLine brings back what DeleteBankLine deleted. A transaction that went on without the line is balanced again.
+// RestoreBankLine brings back what DeleteBankLine deleted. A transaction that went on without the line, or that returns without a record
+// whose category, tag, member or account is gone, is balanced again.
 func (s *Service) RestoreBankLine(ctx context.Context, line BankLine) error {
 	if err := s.repo.RestoreBankDeleted(ctx, line.TransactionID, line.RecordID); err != nil {
 		return err
 	}
-	current, err := s.Get(ctx, line.TransactionID, false)
+
+	return s.rebalance(ctx, line.TransactionID, func(record JournalRecord) bool { return record.ID == line.RecordID })
+}
+
+// rebalance lets system:suspense take the difference in every currency of a transaction that lost or regained a record, and reopens the
+// records that isOpen names. A transaction that balances stays as it is.
+func (s *Service) rebalance(ctx context.Context, transactionID int64, isOpen func(JournalRecord) bool) error {
+	current, err := s.Get(ctx, transactionID, false)
 	if err != nil {
 		return err
 	}
-	restored := journalRecordsByID(current.Records)[line.RecordID]
-	records := retainedRecords(current.Records)
-	if difference, err := differenceIn(records, restored.Currency); err != nil || difference.IsZero() {
-		return err
-	}
-	for index, record := range current.Records {
-		if record.ID == line.RecordID {
-			records[index].ReconciliationStatus = ReconciliationStatusUnreconciled
+	differences := map[string]values.Decimal{}
+	records := make([]UpdateJournalRecordInput, 0, len(current.Records))
+	for index, record := range retainedRecords(current.Records) {
+		difference, err := differences[record.Currency].Add(record.Amount)
+		if err != nil {
+			return err
 		}
+		differences[record.Currency] = difference
+		// An exchange with one side left is none, and suspense takes the place of its markers.
+		if current.Records[index].AccountFQN == exchangeFQN {
+			continue
+		}
+		if isOpen(current.Records[index]) {
+			record.ReconciliationStatus = ReconciliationStatusUnreconciled
+		}
+		records = append(records, record)
 	}
-	if records, err = s.balanceWithSuspense(ctx, records, restored.Currency); err != nil {
-		return err
+	currencies := slices.Sorted(maps.Keys(differences))
+	if !slices.ContainsFunc(currencies, func(currency string) bool { return !differences[currency].IsZero() }) {
+		return nil
+	}
+	for _, currency := range currencies {
+		if records, err = s.balanceWithSuspense(ctx, records, currency); err != nil {
+			return err
+		}
 	}
 	_, err = s.replaceCurrent(ctx, current, UpdateInput{InitiatedDate: current.InitiatedDate, Records: records})
 

@@ -264,8 +264,16 @@ func (s *TransactionStore) ReactivateRecord(ctx context.Context, transactionID i
 	return nil
 }
 
+// deletedIDs selects the ids of an entity that a person deleted.
+func (s *AppDB) deletedIDs(entity string) string {
+	return `SELECT ` + entity + `_id FROM ` + s.accountingName(entity) + ` WHERE tombstoned_at IS NOT NULL`
+}
+
 // RestoreBankDeleted undoes the deletion of a bank line, and of its transaction when that was deleted too.
 func (s *TransactionStore) RestoreBankDeleted(ctx context.Context, transactionID int64, recordID int64) error {
+	refersToDeleted := `COALESCE(account_id IN (` + s.db.deletedIDs("account") + `) OR category_id IN (` + s.db.deletedIDs("category") + `)
+	OR member_id IN (` + s.db.deletedIDs("member") + `) OR list_has_any(tag_ids, ARRAY(` + s.db.deletedIDs("tag") + `)), FALSE)`
+
 	return s.db.withTx(ctx, nil, func(tx *sql.Tx) error {
 		var deletedAt sql.NullTime
 		if err := tx.QueryRowContext(ctx, `SELECT tombstoned_at FROM `+s.db.accountingName("transaction")+` WHERE transaction_id = ?`, transactionID).Scan(&deletedAt); err != nil {
@@ -275,8 +283,11 @@ func (s *TransactionStore) RestoreBankDeleted(ctx context.Context, transactionID
 SET tombstoned_at = NULL, updated_at = CURRENT_TIMESTAMP
 WHERE transaction_id = ? AND (record_id = ? OR tombstoned_at = ? AND record_id NOT IN (
 	SELECT record_id FROM `+s.db.accountingName("import_details")+` WHERE bank_deleted_at IS NOT NULL
-))`, transactionID, recordID, nullableTimestampArg(nullableTimeFromSQL(deletedAt))); err != nil {
+) AND NOT `+refersToDeleted+`)`, transactionID, recordID, nullableTimestampArg(nullableTimeFromSQL(deletedAt))); err != nil {
 			return fmt.Errorf("restore the records of a bank line: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName("journal_record")+` SET member_id = NULL, tag_ids = [] WHERE record_id = ? AND `+refersToDeleted, recordID); err != nil {
+			return fmt.Errorf("clear the deleted tags and member of a bank line: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE `+s.db.accountingName("transaction")+` SET tombstoned_at = NULL WHERE transaction_id = ?`, transactionID); err != nil {
 			return fmt.Errorf("restore the transaction of a bank line: %w", err)

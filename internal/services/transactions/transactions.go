@@ -438,7 +438,8 @@ type Repository interface {
 	SetBankLineID(ctx context.Context, recordID int64, id string) error
 	MarkBankDeleted(ctx context.Context, recordID int64) error
 	// RestoreBankDeleted reactivates a bank line and clears its mark. A transaction that was deleted returns with the records
-	// deleted together with it, but for other lines that the bank deleted.
+	// deleted together with it, but for other lines that the bank deleted and records whose account, category, member or tag is gone.
+	// The bank line itself returns without its member and tags when one of them is gone.
 	RestoreBankDeleted(ctx context.Context, transactionID int64, recordID int64) error
 	// ForgetBankDeleted makes the lines that the bank took back from a transaction unknown: their records are no bank lines any more.
 	ForgetBankDeleted(ctx context.Context, transactionID int64) error
