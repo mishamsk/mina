@@ -120,9 +120,9 @@ Makes true: `docs/import-semantics.md#demo-mode`.
 - Write into `docs/import-semantics.md#demo-mode` that only a process started in demo seeds them, through loads whose runs Status lists.
 - Refresh, loading, starting a sign-in, and disconnect keep answering that they are unavailable in demo.
 
-- [ ] App-tests with the demo option: the status lists both connections with their states, last loads, and balances; a mapping change is read back and no provider configuration exists; each unavailable operation answers so, with no Plaid request; the review list, the suggestions, each kind of link, and the finished loads are there; a reopened copy of the seeded database passes full validation.
-- [ ] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass, with existing demo assertions kept as Constraints says.
-- [ ] Commit as `feat(demo): seed bank connections, bank lines and match links`.
+- [x] App-tests with the demo option: the status lists both connections with their states, last loads, and balances; a mapping change is read back and no provider configuration exists; each unavailable operation answers so, with no Plaid request; the review list, the suggestions, each kind of link, and the finished loads are there; a reopened copy of the seeded database passes full validation.
+- [x] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass, with existing demo assertions kept as Constraints says.
+- [x] Commit as `feat(demo): seed bank connections, bank lines and match links`.
 
 ### Task 2: The Plaid tab manages connections, and account pages show the feed
 

@@ -23,7 +23,8 @@
 - Plaid documents no error for a cursor it no longer accepts. `INVALID_FIELD` on a read of changes is taken as that, because Sandbox answers it to every cursor it does not know; no other call sends a field that can grow old.
 - Only the meaning of a Plaid error is kept. An error's text holds Plaid's raw body, so it is neither returned nor logged.
 - The SDK falls back to `PLAID_*` environment variables and Production when a value is missing, so the client is always built with every value.
-- `NewDemo` takes neither keys nor a store, so demo cannot read them.
+- `Demo` is the same provider over a document that only its seed fills and nothing saves. `NewDemo` takes neither keys nor a store, so demo cannot read them.
+- A demo load must find its read prepared by `Open`, because the provider has nothing else to answer with.
 
 ## Boundaries
 

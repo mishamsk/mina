@@ -79,7 +79,7 @@ type loaded struct {
 	period *Period
 }
 
-// HasLoading tells whether loading is one of this Mina's operations. Demo has it, although no load runs there.
+// HasLoading tells whether loading is one of this Mina's operations. Demo has it for the loads of its seed.
 func (s *Service) HasLoading() bool {
 	return s.requireConfiguration("loading") == nil
 }

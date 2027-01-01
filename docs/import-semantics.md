@@ -208,6 +208,7 @@ Every capability is a REST operation with its own CLI and MCP decision; resource
 
 ## Demo Mode
 
-- Demo seeds made-up connections in provider state and their imported lines through these rules; it never reads provider credentials or provider configuration and never contacts a provider.
+- Only a process started in demo seeds made-up connections in provider state and their imported lines. The lines come through these rules from loads whose runs Status lists.
 - Demo lines have no provider transaction object.
+- Demo never reads provider credentials or provider configuration and never contacts a provider.
 - Mapping works in demo. Starting a sign-in, refresh, and loading answer that they are unavailable in demo.

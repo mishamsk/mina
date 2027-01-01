@@ -116,7 +116,7 @@ func TestMatchLinksMergeATypedEntryWithItsBankLine(t *testing.T) {
 
 func TestMatchLinksLeaveTheAmountsOfAnExchange(t *testing.T) {
 	household := newMatchLinkHousehold(t)
-	exchange := household.systemAccount("system:exchange")
+	exchange := household.accountNamed("system:exchange")
 	household.enter("2026-08-03",
 		side{account: household.card, amount: "-50", settles: true}, side{account: exchange, amount: "50"}, side{account: exchange, amount: "-45", currency: "EUR"},
 		side{account: household.Scenario().AccountWithCurrency("wallet:Euros", "EUR"), amount: "45", currency: "EUR", settles: true},
@@ -130,7 +130,7 @@ func TestMatchLinksLeaveTheAmountsOfAnExchange(t *testing.T) {
 
 func TestMatchLinksLoseOneSideOfAnExchange(t *testing.T) {
 	household := newMatchLinkHousehold(t)
-	euro, exchange := household.Scenario().AccountWithCurrency("card:Euro", "EUR"), household.systemAccount("system:exchange")
+	euro, exchange := household.Scenario().AccountWithCurrency("card:Euro", "EUR"), household.accountNamed("system:exchange")
 	setPlaidMapping(t, household.Client, mapTo("bank", bankCard+"-handle", euro.AccountId, "2026-06-01"))
 	household.enter("2026-08-03",
 		side{account: household.checking, amount: "-50", settles: true}, side{account: exchange, amount: "50"},

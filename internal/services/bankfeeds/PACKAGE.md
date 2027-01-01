@@ -15,6 +15,7 @@
 - Status, sign-ins, and mappings name things by handle. The source's account ids are only in `Feeds`, which goes to loads alone, and inside a line's raw payload, which no service reads.
 - Whether a mapping waits is decided on each read against the accounts as they are, and stored nowhere. A waiting mapping keeps its place: setting it again confirms it.
 - A load needs no caller but the operation's run: it reports its detail again after each connection, so a run that is still going or that failed shows what it had done.
+- `Load` refuses nothing itself: the operation asks `RequireLoading` before a run starts. The demo seed calls `Load` directly, because nobody can start a load in demo.
 - A load proposes match links after its last connection, so what several banks say about one transfer meets in one run.
 - A connection that its source cannot read is skipped and reported; only the end of the load itself or a failure of Mina's own ends the run.
 - A connection's read is applied by one batch inside the database transaction that runtime supplies, and the batch stores the reading position with the lines it covers. The service writes to the journal only through the transaction service's bank-line methods.

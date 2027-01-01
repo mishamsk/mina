@@ -118,7 +118,7 @@ func TestPlaidReplacesSuspenseByTheOtherSideOfATransfer(t *testing.T) {
 		{ID: "pending", AccountID: bankChecking, Amount: "200", Date: "2026-08-12", Name: "Transfer", Pending: true},
 	}})
 	household.categorize("posted", httpclient.Unreconciled, "",
-		side{account: household.grocer, category: &household.food, amount: "30"}, side{account: household.systemAccount("system:suspense"), amount: "70"},
+		side{account: household.grocer, category: &household.food, amount: "30"}, side{account: household.accountNamed("system:suspense"), amount: "70"},
 	)
 	household.replaceSuspense(http.StatusOK, savings, &household.food, "posted", "pending")
 	household.restart(database)
@@ -135,7 +135,7 @@ func TestPlaidReplacesSuspenseByACounterparty(t *testing.T) {
 		bankLine("plain", bankChecking, "10", "2026-08-01"), bankLine("split", bankChecking, "20", "2026-08-02"), out, bankLine("in", bankCard, "-200", "2026-08-10"),
 	}})
 	household.categorize("split", httpclient.Unreconciled, "",
-		side{account: household.grocer, category: &household.food, amount: "5"}, side{account: household.systemAccount("system:suspense"), amount: "15"},
+		side{account: household.grocer, category: &household.food, amount: "5"}, side{account: household.accountNamed("system:suspense"), amount: "15"},
 	)
 	household.requireMerged(household.linkOf("out"))
 	out.Amount = "210"
@@ -282,7 +282,7 @@ func (h *plaidHousehold) suggestions() map[string]*httpclient.TransactionCategor
 
 func (h *plaidHousehold) replaceSuspense(wantStatus int, account httpclient.Account, category *httpclient.Category, ids ...string) *httpclient.BulkReplaceTransactionAccountResponse {
 	h.t.Helper()
-	request := httpclient.BulkReplaceTransactionAccountRequest{SourceAccountId: h.systemAccount("system:suspense").AccountId, ReplacementAccountId: account.AccountId}
+	request := httpclient.BulkReplaceTransactionAccountRequest{SourceAccountId: h.accountNamed("system:suspense").AccountId, ReplacementAccountId: account.AccountId}
 	if category != nil {
 		request.CategoryId = &category.CategoryId
 	}
@@ -306,7 +306,7 @@ func (h *plaidHousehold) reconcileLine(ids ...string) {
 	h.reconcile(records...)
 }
 
-func (h *plaidHousehold) systemAccount(fqn string) httpclient.Account {
+func (h *plaidHousehold) accountNamed(fqn string) httpclient.Account {
 	h.t.Helper()
 	response, err := h.REST().ListAccountsWithResponse(context.Background(), nil)
 	requireClientResponse(h.t, "list accounts", err, response.StatusCode(), http.StatusOK, response.Body)
