@@ -77,11 +77,6 @@ export const MatchLinksWidget = () => {
 
   const approveExact = (opener: HTMLElement) => {
     setLeftOut([]);
-    const [only] = exact;
-    if (only && exact.length === 1) {
-      actions.approve(only, opener);
-      return;
-    }
     actions.run(opener, async () => {
       const { data, error } = await approveMatchLinks({
         body: { match_link_ids: exact.map((link) => link.match_link_id) },
@@ -150,16 +145,8 @@ export const MatchLinksWidget = () => {
               </Button>
             ))}
           </div>
-          {state === "proposed" && links.length > 0 ? (
-            <ActionButton
-              pending={actions.pending}
-              unavailable={
-                exact.length === 0
-                  ? "No exact bill or entry to approve together"
-                  : undefined
-              }
-              onClick={approveExact}
-            >
+          {state === "proposed" && exact.length > 1 ? (
+            <ActionButton pending={actions.pending} onClick={approveExact}>
               Approve all exact
             </ActionButton>
           ) : null}

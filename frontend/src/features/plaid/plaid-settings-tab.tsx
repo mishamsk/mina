@@ -12,6 +12,7 @@ import {
 import { ActionButton, ActionFailure } from "@/components/action-button";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { Toast } from "@/components/toast";
+import { focusWithoutTooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { useReviewCount } from "@/features/match-links";
@@ -178,7 +179,7 @@ const Connections = ({
     state: "do_not_import" | "undecided",
     notice: string,
   ) =>
-    void actions.run({
+    actions.run({
       at: connection.handle,
       call: () =>
         plaid.setMapping({
@@ -275,19 +276,27 @@ const Connections = ({
           actions={actions}
           connection={connection}
           handlers={{
-            onIgnore: (bankAccount) =>
-              unmap(
+            onIgnore: (bankAccount, opener) => {
+              const buttons = opener.parentElement;
+              void unmap(
                 connection,
                 bankAccount,
                 "do_not_import",
                 "Marked do not import.",
-              ),
+              ).then(() =>
+                window.requestAnimationFrame(() => {
+                  // The pressed button is gone, and Map is the one that stays.
+                  if (document.activeElement === document.body)
+                    focusWithoutTooltip(buttons?.querySelector("button"));
+                }),
+              );
+            },
             onMap: (bankAccount, opener) => {
               if (!canLaunchEditor(mappingEditorId)) return;
               setMappingTarget({ bankAccount, connection, opener });
             },
             onUnlink: (bankAccount) =>
-              unmap(
+              void unmap(
                 connection,
                 bankAccount,
                 "undecided",

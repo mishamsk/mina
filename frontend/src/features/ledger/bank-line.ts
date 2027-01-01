@@ -29,7 +29,13 @@ export const bankLineAction = (
   maps: LookupMaps,
 ): "accept" | "confirm" | undefined => {
   if (transaction.lifecycle_status !== "active") return undefined;
-  if (transaction.category_suggestion) return "accept";
+  if (
+    transaction.category_suggestion &&
+    transaction.records.some((record) =>
+      isSuspenseAccount(record.account_id, maps),
+    )
+  )
+    return "accept";
   const waits = bankLines(transaction).some(
     (record) => record.reconciliation_status === "unreconciled",
   );

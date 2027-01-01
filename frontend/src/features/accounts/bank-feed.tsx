@@ -22,7 +22,7 @@ const BankFeedState = ({
       <p
         className={
           connection.health === "needs_repair"
-            ? "text-destructive font-semibold"
+            ? "font-semibold text-[var(--color-class-adjustment-ink)]"
             : "text-muted-foreground"
         }
       >

@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 import type { MatchLink } from "@/api";
 import { ActionButton } from "@/components/action-button";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
+import { Badge } from "@/components/ui/badge";
 import { type LookupMaps, TransactionSummaryLine } from "@/features/ledger";
 import { cn } from "@/lib/utils";
 
@@ -45,12 +46,13 @@ export const MatchLinkRow = ({
         </p>
         {link.state === "proposed"
           ? fitWords(link).map((words) => (
-              <span
+              <Badge
                 key={words}
-                className="border border-[var(--border-ink)] px-2 py-0.5 font-mono text-xs"
+                variant="outline"
+                className="h-auto min-h-5 max-w-full whitespace-normal"
               >
                 {words}
-              </span>
+              </Badge>
             ))
           : null}
         {readOnly ? null : (

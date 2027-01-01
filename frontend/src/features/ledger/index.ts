@@ -1,6 +1,6 @@
 export { AccountDisplayLabel } from "./account-display-label";
 export { AmountText, ApproximateUsdAmount, MixedAmounts } from "./amount-text";
-export { bankLineName } from "./bank-line";
+export { bankLineName, bankLines } from "./bank-line";
 export { ClassBadge } from "./class-badge";
 export {
   EntityMultiPicker,

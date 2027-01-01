@@ -12,6 +12,7 @@ import { ErrorState } from "@/components/error-state";
 import { focusWithoutTooltip } from "@/components/tooltip";
 import { Card } from "@/components/ui/card";
 import {
+  bankLines,
   type EntityOption,
   type EntityOptionLoader,
   EntityPicker,
@@ -115,10 +116,15 @@ export const TransactionMatchLinks = ({
     setPicked(undefined);
   };
   const actions = useMatchLinkActions({
-    captureFocus: (opener) => () =>
-      focusWithoutTooltip(opener.isConnected ? opener : headingRef.current, {
-        preventScroll: true,
-      }),
+    captureFocus: (opener) => {
+      const panel = opener.closest<HTMLElement>("[data-focus-row-source]");
+      return () =>
+        focusWithoutTooltip(
+          // A split takes this section away when the entry holds no bank line any more.
+          opener.isConnected ? opener : (headingRef.current ?? panel),
+          { preventScroll: true },
+        );
+    },
     onNotice: (message) => onNotice?.(message),
     onTransactionsChange: (link) => {
       const current = [link.transaction, link.other_transaction].find(
@@ -132,9 +138,7 @@ export const TransactionMatchLinks = ({
       else onClose();
     },
   });
-  const bankRecords = transaction.records.filter(
-    ({ import_details: details }) => details,
-  );
+  const bankRecords = bankLines(transaction);
   const links = (snapshot?.links ?? []).filter(
     ({ state }) => state !== "rejected",
   );

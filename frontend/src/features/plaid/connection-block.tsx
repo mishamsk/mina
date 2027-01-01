@@ -36,7 +36,8 @@ import {
 
 const healthBadgeClassName: Record<ProviderConnection["health"], string> = {
   healthy: "bg-[var(--color-class-income-bright)] text-foreground",
-  needs_repair: "bg-destructive text-[var(--destructive-foreground)]",
+  needs_repair:
+    "bg-[var(--color-class-adjustment-bright)] text-foreground [&>svg]:size-4!",
   not_checked: "bg-[var(--band)] text-foreground",
 };
 
@@ -90,7 +91,8 @@ const ConnectionFacts = ({
       <Fact label="Consent ends">
         <span
           className={cn(
-            connection.consent_expiring && "text-destructive font-semibold",
+            connection.consent_expiring &&
+              "font-semibold text-[var(--color-class-adjustment-ink)]",
           )}
         >
           {consentText(connection)}
@@ -114,7 +116,10 @@ const ConnectionFacts = ({
 
 /** What a person can do with a bank account; the block that owns them runs them. */
 export interface BankAccountHandlers {
-  readonly onIgnore: (bankAccount: ProviderBankAccount) => void;
+  readonly onIgnore: (
+    bankAccount: ProviderBankAccount,
+    opener: HTMLElement,
+  ) => void;
   readonly onMap: (
     bankAccount: ProviderBankAccount,
     opener: HTMLElement,
@@ -122,7 +127,7 @@ export interface BankAccountHandlers {
   readonly onUnlink: (bankAccount: ProviderBankAccount) => void;
 }
 
-/** Every state keeps its two buttons under the same ids, so that focus stays when an action changes the state. */
+/** A button keeps its id from state to state, so that focus stays when an action changes the state. */
 const bankAccountActions = (
   bankAccount: ProviderBankAccount,
   { onIgnore, onMap, onUnlink }: BankAccountHandlers,
@@ -144,7 +149,7 @@ const bankAccountActions = (
           icon: <Close aria-hidden="true" />,
           id: "stop",
           label: "Do not import",
-          onSelect: () => onIgnore(bankAccount),
+          onSelect: (opener) => onIgnore(bankAccount, opener),
         },
       ];
     case "do_not_import":
@@ -188,7 +193,7 @@ const MinaAccount = ({
   return (
     <span className="grid gap-1">
       <FqnPath value={mapping.account_name ?? ""} />
-      <span className="text-destructive font-sans text-xs">
+      <span className="font-sans text-xs text-[var(--color-class-adjustment-ink)]">
         {waitingReasonWords[mapping.waiting_reason]}
       </span>
     </span>
@@ -315,7 +320,7 @@ export const ConnectionBlock = ({
   return (
     <Card
       aria-labelledby={headingId}
-      className="@container"
+      className="@container relative"
       data-testid="plaid-connection"
       role="region"
     >

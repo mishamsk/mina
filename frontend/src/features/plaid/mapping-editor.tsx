@@ -140,6 +140,9 @@ export const MappingEditor = ({
       if (
         event.key !== "Escape" ||
         event.defaultPrevented ||
+        // An open picker of this panel closes first.
+        (event.target instanceof Element &&
+          event.target.matches("[role='combobox'][aria-expanded='true']")) ||
         escapeBelongsToAnotherOverlay(event, panelRef.current)
       ) {
         return;
