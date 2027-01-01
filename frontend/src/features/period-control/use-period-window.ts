@@ -77,7 +77,10 @@ export const useHistoryRange = (enabled = true) => {
   return { ...view, retry: requestHistoryRange };
 };
 
-const periodVariable = (record: PageRecord | undefined, id: string) =>
+const periodVariable = (
+  record: PageRecord | undefined,
+  id: string | undefined,
+) =>
   record?.definition.variables?.find(
     (variable): variable is PagePeriodVariable =>
       variable.id === id && variable.kind === "period",
@@ -108,23 +111,22 @@ const sessionSelection = (text: string): PeriodWindow => {
 /** The window a period holds: what the session set, else what its variable says. */
 const periodSelection = (
   pageRead: PageRead,
-  id: string,
+  variable: PagePeriodVariable | undefined,
   state: ReturnType<typeof getWidgetsSnapshot>,
-  record: PageRecord | undefined,
 ) => {
-  const session = state.inputs[pageReadKey(pageRead)]?.[id];
-  if (session !== undefined) return sessionSelection(session);
-  const variable = periodVariable(record, id);
-  return variable && ownSelection(variable);
+  if (!variable) return undefined;
+  const session = state.inputs[pageReadKey(pageRead)]?.[variable.id];
+  return session === undefined
+    ? ownSelection(variable)
+    : sessionSelection(session);
 };
 
 /** A period's label and window for a control. Setting the variable's own window again ends the session's. */
 export const usePeriodInput = (pageRead: PageRead, id: string) => {
-  const { record } = usePageRecordView(pageRead);
+  const variable = periodVariable(usePageRecordView(pageRead).record, id);
   const selection = useWidgetsStore(
-    useShallow((state) => periodSelection(pageRead, id, state, record)),
+    useShallow((state) => periodSelection(pageRead, variable, state)),
   );
-  const variable = periodVariable(record, id);
   if (!variable || !selection) return undefined;
   return {
     label: variable.label,
@@ -157,7 +159,7 @@ export const periodWindow = (pageRead: PageRead, id: string) => {
   const state = getWidgetsSnapshot();
   const { record } = getPagesSnapshot().records[pageReadKey(pageRead)] ?? {};
   return resolveWindow(
-    periodSelection(pageRead, id, state, record),
+    periodSelection(pageRead, periodVariable(record, id), state),
     state.resources.historyRange[""]?.snapshot?.end_date,
   );
 };
@@ -165,11 +167,9 @@ export const periodWindow = (pageRead: PageRead, id: string) => {
 /** The window a report or table reads from its page. One without an end date needs the history read, so this starts it. */
 export const usePeriodWindow = (pageRead: PageRead) => {
   const period = useContext(WidgetReadsContext)?.period;
-  const { record } = usePageRecordView(pageRead);
+  const variable = periodVariable(usePageRecordView(pageRead).record, period);
   const selection = useWidgetsStore(
-    useShallow((state) =>
-      period ? periodSelection(pageRead, period, state, record) : undefined,
-    ),
+    useShallow((state) => periodSelection(pageRead, variable, state)),
   );
   const history = useHistoryRange(!!selection && !selection.anchorDate);
   const window = resolveWindow(selection, history.snapshot?.end_date);

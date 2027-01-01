@@ -18,7 +18,10 @@ export const PeriodControlWidget = ({
   const period = usePeriodInput(pageRead, config.variable);
   if (!period) return null;
   return (
-    <WidgetFrame className="@container flex min-w-0 flex-col gap-3">
+    <WidgetFrame
+      className="@container flex min-w-0 flex-col gap-3"
+      data-period={config.variable}
+    >
       <div
         role="group"
         aria-label={title ?? period.label}

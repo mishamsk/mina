@@ -31,7 +31,7 @@ const review = {
   ],
   widgets: [
     {
-      id: "review",
+      id: "window",
       kind: "period_control",
       area: "header",
       title: "Review window",
@@ -85,7 +85,8 @@ test.beforeEach(async ({ page }) => {
   const history = await page.request.get("/api/accounting-history/range");
   expect(history.ok(), await history.text()).toBe(true);
   const { end_date: today } = (await history.json()) as { end_date: string };
-  const previous = shiftLocalDate(today.slice(0, 7) + "-01", -1);
+  const firstOfMonth = today.slice(0, 7) + "-01";
+  const previous = shiftLocalDate(firstOfMonth, -1);
   const wallet = await createAccount(page, "Food wallet", "owned", "USD");
   const merchant = await createAccount(page, "Market", "flow");
   const category = await createCategory(page, "Food:Market", "expense");
@@ -93,6 +94,7 @@ test.beforeEach(async ({ page }) => {
     ["costco this month", today],
     ["costco last month", previous],
     ["Farm stand", previous],
+    ["Before the window", shiftLocalDate(firstOfMonth, -100)],
   ]) {
     const spend = await page.request.post("/api/transactions/spend", {
       data: {
@@ -154,8 +156,12 @@ test("Spending review shares a window and keeps the table search on reload", asy
     /Monthly activity.*3-period window/s,
     /Monthly activity.*3-period window/s,
   ]);
+  await current.click();
+  const detail = page.getByTestId("transaction-detail-panel");
+  await expect(detail).toBeVisible();
   await window.getByRole("button", { name: "Year" }).click();
   await expect(charts).toContainText(["Yearly activity", "Yearly activity"]);
+  await expect(detail).toBeVisible();
 });
 
 test("A chart and a table load with a rolling period and no control", async ({
@@ -175,4 +181,7 @@ test("A chart and a table load with a rolling period and no control", async ({
   await expect(
     page.getByText("costco this month", { exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByText("Before the window", { exact: true }),
+  ).toHaveCount(0);
 });
