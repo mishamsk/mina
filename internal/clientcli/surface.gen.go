@@ -3411,6 +3411,12 @@ func Operations() []Operation {
 						Required:    false,
 					},
 					{
+						Name:        "transaction_id",
+						Type:        "integer",
+						Description: "Only links with a record in this transaction.",
+						Required:    false,
+					},
+					{
 						Name:        "limit",
 						Type:        "integer",
 						Description: "Maximum links to return.",
@@ -4053,7 +4059,7 @@ func Operations() []Operation {
 			Method:      "PUT",
 			Path:        "/api/shell/page-roles",
 			Summary:     "Map system links (roles) to the pages that serve them at the observed revision. Send the complete map; a role left out returns to its built-in page. A role whose page cannot serve it is rejected with its field.",
-			Description: "Roles: `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles. A page that serves a role cannot be saved without what the role needs or deleted until the role is remapped here first.",
+			Description: "Roles: `overview` and `review` need a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles. A page that serves a role cannot be saved without what the role needs or deleted until the role is remapped here first.",
 			CLI:         CLIOperation{Area: "shell", Name: "set-page-roles"},
 			Input: InputDescriptor{
 				Body: BodyDescriptor{
@@ -4070,7 +4076,7 @@ func Operations() []Operation {
 						{
 							Name:        "value",
 							Type:        "object",
-							Description: "Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles.",
+							Description: "Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` and `review` need a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{\"source\":\"url\",\"entity_kind\":\"<entity>\",\"scope_kind\":\"leaf\"}`, or `group` for the `_group` roles.",
 							Required:    true,
 						},
 					},
@@ -10128,7 +10134,7 @@ func invokeListInflationAreas(ctx context.Context, client httpclient.ClientWithR
 }
 
 func invokeListMatchLinks(ctx context.Context, client httpclient.ClientWithResponsesInterface, input InvocationInput) (InvocationResult, error) {
-	if err := validateInvocationInput(input, nil, []string{"account_id", "kind", "limit", "offset", "state"}, nil, false, false); err != nil {
+	if err := validateInvocationInput(input, nil, []string{"account_id", "kind", "limit", "offset", "state", "transaction_id"}, nil, false, false); err != nil {
 		return InvocationResult{}, err
 	}
 	params := &httpclient.ListMatchLinksParams{}
@@ -10192,32 +10198,32 @@ func invokeListMatchLinks(ctx context.Context, client httpclient.ClientWithRespo
 		}
 		params.AccountId = &queryValue2
 	}
-	queryValues3, querySupplied3 := input.Query["limit"]
+	queryValues3, querySupplied3 := input.Query["transaction_id"]
 	if querySupplied3 {
 		if len(queryValues3) != 1 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "limit",
+				Name:     "transaction_id",
 				Err:      fmt.Errorf("got %d values, want 1", len(queryValues3)),
 			}
 		}
-		var queryValue3 int
+		var queryValue3 int64
 		if err := parseInvocationValue(queryValues3[0], false, &queryValue3); err != nil {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "limit",
+				Name:     "transaction_id",
 				Value:    queryValues3[0],
 				Err:      err,
 			}
 		}
-		params.Limit = &queryValue3
+		params.TransactionId = &queryValue3
 	}
-	queryValues4, querySupplied4 := input.Query["offset"]
+	queryValues4, querySupplied4 := input.Query["limit"]
 	if querySupplied4 {
 		if len(queryValues4) != 1 {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "offset",
+				Name:     "limit",
 				Err:      fmt.Errorf("got %d values, want 1", len(queryValues4)),
 			}
 		}
@@ -10225,12 +10231,32 @@ func invokeListMatchLinks(ctx context.Context, client httpclient.ClientWithRespo
 		if err := parseInvocationValue(queryValues4[0], false, &queryValue4); err != nil {
 			return InvocationResult{}, &InvocationInputError{
 				Location: "query",
-				Name:     "offset",
+				Name:     "limit",
 				Value:    queryValues4[0],
 				Err:      err,
 			}
 		}
-		params.Offset = &queryValue4
+		params.Limit = &queryValue4
+	}
+	queryValues5, querySupplied5 := input.Query["offset"]
+	if querySupplied5 {
+		if len(queryValues5) != 1 {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "offset",
+				Err:      fmt.Errorf("got %d values, want 1", len(queryValues5)),
+			}
+		}
+		var queryValue5 int
+		if err := parseInvocationValue(queryValues5[0], false, &queryValue5); err != nil {
+			return InvocationResult{}, &InvocationInputError{
+				Location: "query",
+				Name:     "offset",
+				Value:    queryValues5[0],
+				Err:      err,
+			}
+		}
+		params.Offset = &queryValue5
 	}
 	response, err := client.ListMatchLinksWithResponse(ctx, params)
 	if err != nil {

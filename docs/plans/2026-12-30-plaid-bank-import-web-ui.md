@@ -171,11 +171,11 @@ Makes true: `docs/webui-design.md#review`, the Bank details block and links of t
   - `docs/PLAID-TESTING.md`, the browser journey: after accepting a suggested category, confirm a line that is categorized and not reconciled.
 - Update the package docs of every touched package.
 
-- [ ] App-tests: the links of one transaction are listed, also after an approval; a suggestion carries its day; account search offers `system:suspense` for a selection in which every transaction holds one bank line and not for one that holds an ordinary transaction.
-- [ ] The journey's second half runs on the demo process: on Review approve an exact link, reject another, accept a suggested category, confirm the line that is categorized and not reconciled, and see a line's bank details; split apart an approved link and see both records again.
-- [ ] Screenshots at 1440x900 from `just ui-evidence` in its `demo` mode: Review with proposed links and suggestions; the approved links with Split apart; a bank line's detail with its Bank details block and links; Account Replace with `system:suspense` and a category; navigation with the Review count and the Settings attention mark.
-- [ ] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
-- [ ] Commit as `feat(webui): add the Review page with match links`.
+- [x] App-tests: the links of one transaction are listed, also after an approval; a suggestion carries its day; account search offers `system:suspense` for a selection in which every transaction holds one bank line and not for one that holds an ordinary transaction.
+- [x] The journey's second half runs on the demo process: on Review approve an exact link, reject another, accept a suggested category, confirm the line that is categorized and not reconciled, and see a line's bank details; split apart an approved link and see both records again.
+- [x] Screenshots at 1440x900 from `just ui-evidence` in its `demo` mode: Review with proposed links and suggestions; the approved links with Split apart; a bank line's detail with its Bank details block and links; Account Replace with `system:suspense` and a category; navigation with the Review count and the Settings attention mark.
+- [x] `just pre-commit`, `just test`, `just test-integration`, and `just test-frontend-e2e` pass.
+- [x] Commit as `feat(webui): add the Review page with match links`.
 
 ### Task 4: The recipes and the checklist for the manual Sandbox check
 

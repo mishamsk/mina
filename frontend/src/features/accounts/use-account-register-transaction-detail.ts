@@ -182,5 +182,6 @@ export const useAccountRegisterTransactionDetail = ({
     dismissExpectedTransaction,
     notice,
     postTransaction,
+    showNotice,
   };
 };

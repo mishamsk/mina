@@ -1798,7 +1798,7 @@ export type PageFilterVariable = {
     over?: 'transactions' | 'records';
 };
 
-export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget | GroupPageWidget | ControlsPageWidget | PeriodControlPageWidget | StatPageWidget | InputPageWidget;
+export type PageWidget = FlowReportPageWidget | BalancesPageWidget | MonthPulsePageWidget | MatchLinksPageWidget | TransactionsPageWidget | AccountListPageWidget | CategoryListPageWidget | TagListPageWidget | MemberListPageWidget | TemplateListPageWidget | RecurringListPageWidget | AccountSummaryPageWidget | AccountRegisterPageWidget | SqlPageWidget | MarkdownPageWidget | DividerPageWidget | GroupPageWidget | ControlsPageWidget | PeriodControlPageWidget | StatPageWidget | InputPageWidget;
 
 /**
  * The entity a page's shell supplies to widgets that bind `{"source":"shell"}`: one Account, Category or Tag leaf by `id` or group by `path`, one Member by `id`, or one read from the URL. Any page may declare one or none; a page serving a page role keeps the scope that role needs, so a write leaving a role without it is rejected as a conflict.
@@ -2005,6 +2005,18 @@ export type FlowReportPageWidget = {
 export type BalancesPageWidget = {
     id: PageWidgetId;
     kind: 'balances';
+    width?: PageWidgetWidth;
+    title?: PageWidgetTitle;
+    show_header?: PageWidgetShowHeader;
+    config: EmptyWidgetConfig;
+};
+
+/**
+ * Proposed match links with the actions that settle them, and the approved ones with Split apart.
+ */
+export type MatchLinksPageWidget = {
+    id: PageWidgetId;
+    kind: 'match_links';
     width?: PageWidgetWidth;
     title?: PageWidgetTitle;
     show_header?: PageWidgetShowHeader;
@@ -2788,6 +2800,10 @@ export type TransactionsFullWidgetConfig = {
      * Default sort direction.
      */
     sort_dir?: 'asc' | 'desc';
+    /**
+     * Shows each plain import's suggested category with Accept, and offers Confirm on a bank line that is categorized and not reconciled. Unlike the fields above it applies to every location.
+     */
+    suggest_categories?: boolean;
 };
 
 /**
@@ -2936,11 +2952,12 @@ export type DefaultPageReplacement = {
 };
 
 /**
- * Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+ * Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` and `review` need a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
  */
 export type PageRoles = {
     overview?: string;
     transactions?: string;
+    review?: string;
     recurring?: string;
     accounts?: string;
     categories?: string;
@@ -2975,6 +2992,7 @@ export type PageRoleTarget = {
 export type PageRolesEffective = {
     overview: PageRoleTarget;
     transactions: PageRoleTarget;
+    review: PageRoleTarget;
     recurring: PageRoleTarget;
     accounts: PageRoleTarget;
     categories: PageRoleTarget;
@@ -4039,6 +4057,10 @@ export type TransactionCategorySuggestion = {
      * The transaction that the suggestion is based on.
      */
     transaction_id: number;
+    /**
+     * The day of that transaction.
+     */
+    initiated_date: string;
 };
 
 export type Transaction = {
@@ -4958,6 +4980,10 @@ export type ListMatchLinksData = {
          * Only links with a record on this account.
          */
         account_id?: number;
+        /**
+         * Only links with a record in this transaction.
+         */
+        transaction_id?: number;
         /**
          * Maximum links to return.
          */

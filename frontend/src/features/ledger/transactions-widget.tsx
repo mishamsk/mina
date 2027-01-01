@@ -2,12 +2,10 @@ import { useMemo } from "react";
 import { Link } from "react-router";
 
 import type {
-  Transaction,
   TransactionsPreviewWidgetConfig,
   TransactionsWidgetConfig,
 } from "@/api";
 import { ErrorState } from "@/components/error-state";
-import { Tooltip } from "@/components/tooltip";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFilterVariable } from "@/features/page-names";
@@ -17,7 +15,6 @@ import {
   useBoundScope,
 } from "@/features/page-scope";
 import { WidgetFrame } from "@/features/widget-frame";
-import { cn } from "@/lib/utils";
 import type { ResolvedScope, WidgetProps } from "@/models/page-definition";
 import {
   filterReadsNames,
@@ -25,21 +22,8 @@ import {
   normalizeTransactionFilters,
 } from "@/models/transaction-filters";
 
-import { AmountText } from "./amount-text";
 import { BrowseTransactionsWidget } from "./browse-transactions-widget";
-import {
-  buildLookupMaps,
-  displayStatusLabel,
-  formatInitiatedDateParts,
-  lineDisplayAmounts,
-  lineMemo,
-  lineStatus,
-  transactionAccountFqnContext,
-  transactionClassLabel,
-  transactionHasMoreParts,
-} from "./format";
-import { ClassIcon, isOverdue, RecentStatus } from "./line-icons";
-import { MorePartsIndicator, transactionPartsLabel } from "./mixed-sentinel";
+import { buildLookupMaps } from "./format";
 import {
   previewDestination,
   ReportPreview,
@@ -47,6 +31,7 @@ import {
   useReadOnlyTransactions,
 } from "./report-preview";
 import { TransactionTableSkeleton } from "./transaction-browser";
+import { TransactionSummaryLine } from "./transaction-summary-line";
 import { TransactionsBrowserWidget } from "./transactions-browser-widget";
 
 const RecentSkeleton = ({ limit }: { readonly limit: number }) => (
@@ -60,123 +45,6 @@ const RecentSkeleton = ({ limit }: { readonly limit: number }) => (
     </CardContent>
   </Card>
 );
-
-const recentActivityTooltipLabel = (
-  transaction: Transaction,
-  accountFqnContext: string,
-  memo: string | undefined,
-  displayStatus: ReturnType<typeof lineStatus>,
-): string =>
-  [
-    `Class ${transactionClassLabel(transaction.transaction_class)}`,
-    displayStatus ? `Status ${displayStatusLabel(displayStatus)}` : undefined,
-    isOverdue(displayStatus, transaction.initiated_date)
-      ? "Overdue expected transaction"
-      : undefined,
-    `Description ${transaction.display_title}`,
-    accountFqnContext,
-    memo ? `Memo ${memo}` : undefined,
-    transactionHasMoreParts(transaction)
-      ? `All parts ${transactionPartsLabel(transaction)}`
-      : undefined,
-  ]
-    .filter((part): part is string => Boolean(part))
-    .join(". ");
-
-const RecentActivityLine = ({
-  accountFqnContext,
-  transaction,
-}: {
-  readonly accountFqnContext: string;
-  readonly transaction: Transaction;
-}) => {
-  const memo = lineMemo(transaction);
-  const dateParts = formatInitiatedDateParts(transaction.initiated_date);
-  const displayStatus = lineStatus(transaction);
-  const amounts = lineDisplayAmounts(transaction);
-  const hasMoreParts = transactionHasMoreParts(transaction);
-  const amountDeemphasized = displayStatus !== undefined;
-  const lineInactive = displayStatus === "cancelled";
-
-  return (
-    <li>
-      <Tooltip
-        asChild
-        label={recentActivityTooltipLabel(
-          transaction,
-          accountFqnContext,
-          memo,
-          displayStatus,
-        )}
-      >
-        <Link
-          to={`/transactions?transaction=${transaction.transaction_id}`}
-          data-testid="overview-recent-activity-link"
-          className={cn(
-            "grid min-h-16 grid-cols-[1.5rem_3rem_3.25rem_minmax(0,1fr)] items-center gap-x-1 gap-y-2 border-t border-[var(--hairline)] px-1 py-3 first:border-t-0 @lg:grid-cols-[1.75rem_4rem_3.25rem_minmax(0,1fr)_auto] @lg:gap-3",
-            "hover:bg-muted focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2",
-            lineInactive && "text-muted-foreground line-through",
-          )}
-        >
-          <ClassIcon
-            focusable={false}
-            transactionClass={transaction.transaction_class}
-          />
-          <span className="font-mono text-xs">
-            <span className="block font-semibold">{dateParts.day}</span>
-            <span className="text-muted-foreground block">
-              {dateParts.year}
-            </span>
-          </span>
-          <span className="flex items-center gap-1">
-            {displayStatus ? (
-              <RecentStatus
-                date={transaction.initiated_date}
-                status={displayStatus}
-              />
-            ) : null}
-          </span>
-          <span className="col-span-full row-start-2 flex min-w-0 items-baseline gap-2 @lg:col-auto @lg:row-auto @lg:block">
-            <span className="block truncate font-mono text-sm font-semibold">
-              {transaction.display_title}
-            </span>
-            {memo ? (
-              <Tooltip focusable={false} label={memo} className="block min-w-0">
-                <span className="text-muted-foreground block truncate text-xs">
-                  {memo}
-                </span>
-              </Tooltip>
-            ) : null}
-          </span>
-          <span className="col-start-4 row-start-1 flex min-w-0 justify-end gap-1 @lg:col-auto @lg:row-auto @lg:max-w-56">
-            <span className="flex min-w-0 flex-wrap justify-end gap-1 empty:hidden">
-              {amounts.map((amount, index) => (
-                <AmountText
-                  key={`${amount.currency}:${amount.amount}:${index}`}
-                  amount={amount}
-                  chip
-                  wrap
-                  className={cn(
-                    "max-w-full min-w-0",
-                    amountDeemphasized && "text-muted-foreground bg-card",
-                  )}
-                  positiveSign={
-                    transaction.transaction_class !== "transfer" &&
-                    transaction.transaction_class !== "currency_exchange"
-                  }
-                  tone="neutral"
-                />
-              ))}
-            </span>
-            {hasMoreParts ? (
-              <MorePartsIndicator transaction={transaction} />
-            ) : null}
-          </span>
-        </Link>
-      </Tooltip>
-    </li>
-  );
-};
 
 const TransactionsPreview = ({
   config,
@@ -273,15 +141,14 @@ const TransactionsPreview = ({
           <CardContent>
             <ul>
               {transactions.map((transaction) => (
-                <RecentActivityLine
-                  key={transaction.transaction_id}
-                  accountFqnContext={transactionAccountFqnContext(
-                    transaction,
-                    maps,
-                    { includeDisplayTitle: false },
-                  )}
-                  transaction={transaction}
-                />
+                <li key={transaction.transaction_id}>
+                  <TransactionSummaryLine
+                    data-testid="overview-recent-activity-link"
+                    maps={maps}
+                    to={`/transactions?transaction=${transaction.transaction_id}`}
+                    transaction={transaction}
+                  />
+                </li>
               ))}
             </ul>
           </CardContent>

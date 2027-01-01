@@ -356,6 +356,7 @@ const Register = ({
           onFilterCategory={(categoryId) => {
             void openTransactionsEntityFilter(categoryId);
           }}
+          onNotice={registerDetail.showNotice}
           onPost={registerDetail.postTransaction}
           readOnly={readOnly}
           onRestoreFocus={registerDetail.detail.restoreDetailFocus}

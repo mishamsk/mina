@@ -4,6 +4,7 @@ import {
   Folder,
   Hash,
   Home,
+  Inbox,
   ListBox,
   Notes,
   User,
@@ -28,6 +29,7 @@ export const useShell = () => {
 const icons: Readonly<Record<string, typeof Home>> = {
   overview: Home,
   transactions: ListBox,
+  review: Inbox,
   accounts: Wallet,
   recurring: Calendar,
   categories: Folder,

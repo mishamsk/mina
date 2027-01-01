@@ -215,41 +215,56 @@ func TestMatchLinksJoinACategorizedIncomingHalfByHand(t *testing.T) {
 	household.requireReopens()
 }
 
-func TestMatchLinksAreListedByStateKindAndAccount(t *testing.T) {
+func TestMatchLinksAreListedByStateKindAccountAndTransaction(t *testing.T) {
 	household := newMatchLinkHousehold(t)
 	household.enter("2026-08-02", side{account: household.card, amount: "-30", settles: true}, side{account: household.grocer, category: &household.food, amount: "30"})
-	household.enter("2026-08-03", side{account: household.checking, amount: "-50", settles: true}, side{account: household.grocer, category: &household.food, amount: "50"})
+	typedDinner := household.enter("2026-08-03", side{account: household.checking, amount: "-50", settles: true}, side{account: household.grocer, category: &household.food, amount: "50"})
 	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{
 		bankLine("lunch", bankCard, "30", "2026-08-02"), bankLine("dinner", bankChecking, "50", "2026-08-03"),
 		bankLine("out", bankChecking, "200", "2026-08-10"), bankLine("in", bankCard, "-200", "2026-08-11"),
 	}})
 	household.rejectLink(household.linkOf("lunch"))
+	importedOut, _ := household.line("out")
 
 	const lunch, dinner, transfer = "typed_entry rejected", "typed_entry proposed", "transfer proposed"
 	proposed, typed := httpclient.MatchLinkStateProposed, httpclient.MatchLinkKindTypedEntry
 	one := 1
-	for name, test := range map[string]struct {
+	type listing struct {
 		params httpclient.ListMatchLinksParams
 		total  int64
 		want   []string
-	}{
+	}
+	requireListings := func(listings map[string]listing) {
+		t.Helper()
+		for name, test := range listings {
+			response, err := household.REST().ListMatchLinksWithResponse(context.Background(), &test.params)
+			requireClientResponse(t, "list match links", err, response.StatusCode(), http.StatusOK, response.Body)
+			got := []string{}
+			for _, link := range response.JSON200.MatchLinks {
+				got = append(got, string(link.Kind)+" "+string(link.State))
+			}
+			if response.JSON200.TotalCount != test.total || !slices.Equal(got, test.want) {
+				t.Fatalf("links %s = %v of %d, want %v of %d", name, got, response.JSON200.TotalCount, test.want, test.total)
+			}
+		}
+	}
+	requireListings(map[string]listing{
 		"all":                       {total: 3, want: []string{transfer, dinner, lunch}},
 		"proposed":                  {params: httpclient.ListMatchLinksParams{State: &proposed}, total: 2, want: []string{transfer, dinner}},
 		"typed entries":             {params: httpclient.ListMatchLinksParams{Kind: &typed}, total: 2, want: []string{dinner, lunch}},
 		"on the card":               {params: httpclient.ListMatchLinksParams{AccountId: &household.card.AccountId}, total: 2, want: []string{transfer, lunch}},
 		"proposed, on the checking": {params: httpclient.ListMatchLinksParams{AccountId: &household.checking.AccountId, State: &proposed}, total: 2, want: []string{transfer, dinner}},
 		"second page":               {params: httpclient.ListMatchLinksParams{Limit: &one, Offset: &one}, total: 3, want: []string{dinner}},
-	} {
-		response, err := household.REST().ListMatchLinksWithResponse(context.Background(), &test.params)
-		requireClientResponse(t, "list match links", err, response.StatusCode(), http.StatusOK, response.Body)
-		got := []string{}
-		for _, link := range response.JSON200.MatchLinks {
-			got = append(got, string(link.Kind)+" "+string(link.State))
-		}
-		if response.JSON200.TotalCount != test.total || !slices.Equal(got, test.want) {
-			t.Fatalf("links %s = %v of %d, want %v of %d", name, got, response.JSON200.TotalCount, test.want, test.total)
-		}
-	}
+		"of a typed entry":          {params: httpclient.ListMatchLinksParams{TransactionId: &typedDinner.TransactionId}, total: 1, want: []string{dinner}},
+		"of an imported half":       {params: httpclient.ListMatchLinksParams{TransactionId: &importedOut.TransactionId}, total: 1, want: []string{transfer}},
+	})
+	household.requireMerged(household.linkOf("dinner"))
+	household.requireMerged(household.linkOf("out"))
+	joined, _ := household.line("out")
+	requireListings(map[string]listing{
+		"of the entry that stayed": {params: httpclient.ListMatchLinksParams{TransactionId: &typedDinner.TransactionId}, total: 1, want: []string{"typed_entry approved"}},
+		"of the joined transfer":   {params: httpclient.ListMatchLinksParams{TransactionId: &joined.TransactionId}, total: 1, want: []string{"transfer approved"}},
+	})
 	household.requireReopens()
 }
 

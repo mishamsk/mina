@@ -58,6 +58,7 @@ import {
 } from "@/store";
 import { refreshListResource } from "@/store/widgets";
 
+import { bankLines, isSuspenseAccount } from "./bank-line";
 import {
   activeEditModeRecords,
   editModeCategoryTargetRecords,
@@ -65,7 +66,10 @@ import {
   predictEditMode,
   summarizeEditModeSkips,
 } from "./edit-mode-prediction";
-import { isMaterializedExpectedRecurringTransaction } from "./format";
+import {
+  buildLookupMaps,
+  isMaterializedExpectedRecurringTransaction,
+} from "./format";
 import {
   type AmountSavePageRefresh,
   TransactionAmountConflictError,
@@ -172,6 +176,7 @@ interface UseTransactionBrowserPageOptions {
   readonly position: ReturnType<typeof readTransactionPageFromSearchParams>;
   readonly scope?: ResolvedScope;
   readonly setSearchParams: SetURLSearchParams;
+  readonly suggestCategories?: boolean;
 }
 
 export const useTransactionBrowserPage = ({
@@ -183,6 +188,7 @@ export const useTransactionBrowserPage = ({
   position,
   scope,
   setSearchParams,
+  suggestCategories,
 }: UseTransactionBrowserPageOptions) => {
   const { currentParams, params: searchParams, setParamsInPlace } = controls;
   const { enabled: editMode, pendingAmountSave } = useTransactionEditModeView();
@@ -218,6 +224,7 @@ export const useTransactionBrowserPage = ({
     usePageNames(pageRead),
     undefined,
     anchorDate,
+    suggestCategories,
   );
   const {
     cancelDateJump,
@@ -246,6 +253,10 @@ export const useTransactionBrowserPage = ({
     }
   }, [cancelDateJump, dateJumpEnabled]);
   const lookups = useLedgerLookupsResource();
+  const maps = useMemo(
+    () => buildLookupMaps(lookups.snapshot),
+    [lookups.snapshot],
+  );
   const { anchor, retryAnchor } = useTransactionAnchor(
     ready ? request?.anchorDate : undefined,
   );
@@ -681,6 +692,41 @@ export const useTransactionBrowserPage = ({
     [afterRefresh, detail, showNotice],
   );
 
+  const settleBankLine = useCallback(
+    async (transaction: Transaction, action: "accept" | "confirm") => {
+      const suggestion =
+        action === "accept" ? transaction.category_suggestion : undefined;
+      const suspense = transaction.records.find((record) =>
+        isSuspenseAccount(record.account_id, maps),
+      );
+      if (suggestion && suspense) {
+        const replaced = await replaceTransactionAccount(
+          [transaction.transaction_id],
+          suspense.account_id,
+          suggestion.account_id,
+          suggestion.category_id,
+        );
+        if (!replaced.data) throw new Error(apiErrorMessage(replaced.error));
+      }
+      const confirmed = await updateJournalRecordsReconciliation(
+        bankLines(transaction).map((record) => record.record_id),
+        "reconciled",
+      );
+      // An accepted category stays even when the line could not be confirmed.
+      await afterRefresh(
+        refreshAfterTransactionWrite([transaction], [], {
+          additionalAccountIds: suggestion && [suggestion.account_id],
+        }),
+      );
+      await detail.refreshSelectedTransactionDetail(transaction.transaction_id);
+      if (!confirmed.data) throw new Error(apiErrorMessage(confirmed.error));
+      showNotice(
+        action === "accept" ? "Suggestion accepted." : "Bank line confirmed.",
+      );
+    },
+    [afterRefresh, detail, maps, showNotice],
+  );
+
   const postTransaction = useCallback(
     async (transaction: Transaction, postedDate?: string) => {
       const recordIds = transaction.records
@@ -997,6 +1043,7 @@ export const useTransactionBrowserPage = ({
           transactions.map((transaction) => transaction.transaction_id),
           update.sourceAccountId,
           update.replacementAccountId,
+          update.categoryId,
         );
         if (!result.data) {
           throw new Error(apiErrorMessage(result.error));
@@ -1194,6 +1241,7 @@ export const useTransactionBrowserPage = ({
     pageSize,
     pendingAmountSave,
     postTransaction,
+    settleBankLine,
     refreshErrorMessage,
     retryPageLoad: lookups.errorMessage
       ? () => void refreshLedgerLookups()

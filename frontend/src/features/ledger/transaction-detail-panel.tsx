@@ -32,6 +32,7 @@ import { sidePanelHeaderClassName } from "@/components/side-panel";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TransactionMatchLinks } from "@/features/match-links";
 import {
   escapeBelongsToAnotherOverlay,
   transactionRowName,
@@ -60,6 +61,8 @@ import { formatInstantTimestamp, localCivilDate } from "@/utils/date";
 
 import { AccountDisplayLabel } from "./account-display-label";
 import { AmountText, UnavailableUsdAmountChip } from "./amount-text";
+import { BankDetails } from "./bank-details";
+import { bankLines } from "./bank-line";
 import { ClassBadge } from "./class-badge";
 import { ExpectedTransactionConfirmDialog } from "./expected-transaction-confirm-dialog";
 import {
@@ -125,6 +128,8 @@ interface TransactionDetailPanelProps {
     opener: HTMLElement,
   ) => void;
   readonly onEdit?: (transaction: Transaction, opener: HTMLElement) => void;
+  /** Shows the notice of a settled match link where it outlives the panel. */
+  readonly onNotice?: (message: string) => void;
   readonly onPost?: (
     transaction: Transaction,
     postedDate?: string,
@@ -863,6 +868,7 @@ export const TransactionDetailPanel = ({
   onDismissExpected,
   onDuplicate,
   onEdit,
+  onNotice,
   onPost,
   onSplit,
   onFilterCategory,
@@ -1536,16 +1542,31 @@ export const TransactionDetailPanel = ({
         ) : errorMessage ? (
           <TransactionDetailErrorContent errorMessage={errorMessage} />
         ) : transaction ? (
-          <TransactionDetailContent
-            maps={maps}
-            onFilterCategory={onFilterCategory}
-            onFilterMember={onFilterMember}
-            onFilterTag={onFilterTag}
-            recordTableVariant="decluttered"
-            recurringDefinitionProvenance={recurringDefinitionProvenance}
-            showUSDDisplayAmounts
-            transaction={transaction}
-          />
+          <>
+            <TransactionDetailContent
+              maps={maps}
+              onFilterCategory={onFilterCategory}
+              onFilterMember={onFilterMember}
+              onFilterTag={onFilterTag}
+              recordTableVariant="decluttered"
+              recurringDefinitionProvenance={recurringDefinitionProvenance}
+              showUSDDisplayAmounts
+              transaction={transaction}
+            />
+            {bankLines(transaction).length > 0 ? (
+              <div className="space-y-5 px-4 pb-4">
+                <BankDetails maps={maps} transaction={transaction} />
+                <TransactionMatchLinks
+                  key={transaction.transaction_id}
+                  maps={maps}
+                  readOnly={readOnly}
+                  transaction={transaction}
+                  onClose={closePanel}
+                  onNotice={onNotice}
+                />
+              </div>
+            ) : null}
+          </>
         ) : null}
       </div>
       {projectionConfirmErrorMessage ? (

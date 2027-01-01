@@ -64,6 +64,7 @@ type SearchResult struct {
 
 // BulkSearchFacts contains transaction-owned facts used by account search contexts.
 type BulkSearchFacts struct {
+	// CommonSourceIDs are the accounts that every selected transaction holds and a bulk replacement can take records off.
 	CommonSourceIDs    []int64
 	AffectedCurrencies []string
 }
@@ -208,7 +209,7 @@ func accountEligibleForSearch(account Reference, opts SearchOptions, commonSourc
 	case SearchContextShorthandFlow:
 		return account.AccountType == AccountTypeFlow
 	case SearchContextBulkSource:
-		return account.AccountType != AccountTypeSystem && commonSources.Contains(account.ID)
+		return commonSources.Contains(account.ID)
 	case SearchContextBulkReplacement:
 		if source == nil || account.ID == source.ID || account.AccountType == AccountTypeSystem {
 			return false
@@ -273,16 +274,17 @@ func searchSourceReference(states map[int64]accountReferenceState, sourceID int6
 	if !ok || !state.active {
 		return Reference{}, services.InvalidRequest("source account missing or inactive resource")
 	}
-	if state.reference.AccountType == AccountTypeSystem {
-		return Reference{}, services.InvalidRequest("source account must be non-system")
-	}
 	return state.reference, nil
 }
 
+// searchAccountTypesCompatible lets the other side of a bank line, which waits on a system account, become any side of the books.
 func searchAccountTypesCompatible(source AccountType, replacement AccountType) bool {
-	if source == AccountTypeFlow {
+	switch source {
+	case AccountTypeFlow:
 		return replacement == AccountTypeFlow
+	case AccountTypeSystem:
+		return true
+	default:
+		return replacement == AccountTypeOwned || replacement == AccountTypeParty
 	}
-	return (source == AccountTypeOwned || source == AccountTypeParty) &&
-		(replacement == AccountTypeOwned || replacement == AccountTypeParty)
 }

@@ -604,6 +604,11 @@
     width: 11.25rem;
   }
 
+  /* Accept or Confirm joins the actions of a pending row. */
+  .transactions-table--review .transactions-actions-column {
+    width: 13.25rem;
+  }
+
   .transactions-table--edit-mode .transactions-actions-column {
     display: none;
   }
@@ -927,6 +932,15 @@
       overflow: hidden;
       border-top: 1px solid var(--hairline);
       padding: 0.375rem 0.5rem 0.625rem;
+    }
+
+    .transactions-table
+      .transaction-description-text:has(.transaction-description-suggestion) {
+      flex-wrap: wrap;
+    }
+
+    .transactions-table .transaction-description-suggestion {
+      flex-basis: 100%;
     }
 
     .transactions-table--edit-mode

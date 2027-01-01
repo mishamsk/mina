@@ -35,6 +35,7 @@ import {
   publishRecurringDefinitionMutation,
   refreshTransactionLists,
 } from "@/features/ledger";
+import { refreshReview } from "@/features/match-links";
 import {
   captureOverlayOpener,
   type OverlayOpener,
@@ -169,6 +170,7 @@ export const refreshAfterRecurringDefinitionConfirmation = async () => {
     refreshOverview(),
     refreshManagementLists(),
     refreshProviderStatus(),
+    refreshReview(),
   ]);
 };
 

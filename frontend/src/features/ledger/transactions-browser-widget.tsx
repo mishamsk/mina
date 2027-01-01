@@ -74,6 +74,7 @@ export const TransactionsBrowserWidget = ({
     position,
     scope: resolved,
     setSearchParams,
+    suggestCategories: config.suggest_categories,
   });
   const failure = useVariableFailure(
     pageRead,
@@ -257,6 +258,9 @@ export const TransactionsBrowserWidget = ({
           onPostTransaction: browser.postTransaction,
           onRecoverTransactionAmountConflict: recoverTransactionAmountConflict,
           onSetEditMode: browser.setEditMode,
+          onSettleBankLine: config.suggest_categories
+            ? browser.settleBankLine
+            : undefined,
           onSplitTransaction: splitTransaction,
           onExtendSelection: browser.extendTransactionSelection,
           onSelectPage: browser.selectPageTransactions,
@@ -330,6 +334,7 @@ export const TransactionsBrowserWidget = ({
           onDismissExpected={browser.dismissExpectedTransactionFromRow}
           onDuplicate={duplicateTransaction}
           onEdit={editTransaction}
+          onNotice={browser.showNotice}
           onPost={browser.postTransaction}
           onSplit={splitTransaction}
           {...chips}

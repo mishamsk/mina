@@ -253,7 +253,7 @@ func (n Navigation) check() error {
 
 func defaults(catalog []pages.Profile) State {
 	order := []Item{
-		plain("overview"), plain("transactions"), plain("recurring"), plain("accounts"),
+		plain("overview"), plain("transactions"), plain("review"), plain("recurring"), plain("accounts"),
 		{Kind: "separator", Label: new("Reference")},
 		plain("categories"), plain("tags"), plain("members"), plain("templates"),
 	}

@@ -2,12 +2,12 @@ import { Check, Close } from "pixelarticons/react";
 import { useEffect, useEffectEvent } from "react";
 
 import type { ProviderResponse, ProviderSignIn } from "@/api";
+import { ActionButton, ActionFailure } from "@/components/action-button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { bankAccountTitle } from "@/features/provider-status";
 import { SettingsCardHeading } from "@/features/setting-fields";
 import { formatInstantDateTime } from "@/utils/date";
 
-import { ActionButton, ActionFailure } from "./action-button";
 import { plaid } from "./provider";
 import type { PlaidActions } from "./use-plaid-actions";
 import { signInWords } from "./words";

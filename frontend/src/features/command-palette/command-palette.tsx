@@ -82,6 +82,7 @@ import {
   transactionPartsLabel,
 } from "@/features/ledger";
 import { formatDecimalAmount } from "@/features/ledger/format";
+import { useReviewCount } from "@/features/match-links";
 import {
   captureOverlayOpener,
   type OverlayOpener,
@@ -220,6 +221,7 @@ const transactionOptionId = (transactionId: number): string =>
 const pageAliases: Readonly<Record<string, readonly string[]>> = {
   transactions: ["ledger", "activity"],
   accounts: ["chart of accounts"],
+  review: ["match links", "bank lines"],
   templates: ["transaction templates", "reusable"],
 };
 
@@ -457,6 +459,7 @@ export const CommandPalette = () => {
       transactions: [],
     });
   const templatesResource = useTransactionTemplatesResource(open);
+  const reviewCount = useReviewCount(open);
   const templates = useMemo(
     () => templatesResource.snapshot?.templates ?? [],
     [templatesResource.snapshot],
@@ -601,6 +604,10 @@ export const CommandPalette = () => {
           id: "page-" + JSON.stringify(item),
           group: "Navigation",
           label: link.label,
+          detail:
+            link.role === "review" && reviewCount > 0
+              ? `${reviewCount} waiting`
+              : undefined,
           keywords: link.role && pageAliases[link.role],
           icon: link.icon,
           to: link.to,
@@ -917,6 +924,7 @@ export const CommandPalette = () => {
     shell,
     lastTransactionsPageSearch,
     answerEntity,
+    reviewCount,
     openEntryCommand,
     openTemplateCommand,
     query,

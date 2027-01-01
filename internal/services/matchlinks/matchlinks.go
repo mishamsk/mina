@@ -102,8 +102,10 @@ type ListOptions struct {
 	Kind  *Kind
 	// AccountID selects links with a record on the account.
 	AccountID *int64
-	Limit     *int
-	Offset    int
+	// TransactionID selects links with a record in the transaction.
+	TransactionID *int64
+	Limit         *int
+	Offset        int
 }
 
 // SkipReason says why an approval left a match link alone.

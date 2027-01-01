@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
+  bankLineStates,
   compareTransactionFilterDecimals,
   normalizeTransactionFilterCurrency,
   recordRoles,
@@ -86,6 +87,7 @@ type EntityDimension =
 type RangeDimension = "amount" | "amountUsd" | "initiated";
 type MembershipDimension =
   | EntityDimension
+  | "bank_line"
   | "class"
   | "currency"
   | "lifecycle"
@@ -158,6 +160,12 @@ const dimensions: readonly DimensionDefinition[] = [
     modes: singleValueModes,
   },
   {
+    field: "bank_line",
+    id: "bank_line",
+    label: "Bank line",
+    modes: multiValueModes,
+  },
+  {
     field: "class",
     id: "class",
     label: "Transaction class",
@@ -206,8 +214,9 @@ const settlementChipValueLabel = (settlement: TransactionSettlement): string =>
       ? "Not applicable"
       : settlementStatusLabel(settlement);
 
-const accountingLabel = (value: RecordRole | TransactionShapeType): string =>
-  `${value.charAt(0).toUpperCase()}${value.slice(1)}`;
+const accountingLabel = (
+  value: RecordRole | TransactionShapeType | (typeof bankLineStates)[number],
+): string => `${value.charAt(0).toUpperCase()}${value.slice(1)}`;
 
 const editorFocusableSelector = [
   "button:not(:disabled)",
@@ -1698,6 +1707,19 @@ export const TransactionFilterControls = ({
         />
       );
     }
+    if (dimension === "bank_line") {
+      return (
+        <CheckboxList
+          idPrefix={idPrefix}
+          values={bankLineStates}
+          selectedValues={
+            selectedValues as readonly (typeof bankLineStates)[number][]
+          }
+          labelFor={accountingLabel}
+          onChange={update}
+        />
+      );
+    }
     if (dimension === "class") {
       return (
         <CheckboxList
@@ -1953,7 +1975,7 @@ export const TransactionFilterControls = ({
         tooltip: value,
       };
     }
-    if (field === "shape" || field === "role") {
+    if (field === "shape" || field === "role" || field === "bank_line") {
       return {
         label: accountingLabel(value as RecordRole),
         tooltip: value,

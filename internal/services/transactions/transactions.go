@@ -1681,7 +1681,8 @@ func (s *Service) BulkReplaceAccount(ctx context.Context, transactionIDs []int64
 	return response, nil
 }
 
-// BulkAccountSearchFacts returns transaction-owned common-source and affected-currency facts for account search.
+// BulkAccountSearchFacts returns transaction-owned common-source and affected-currency facts for account search. The only
+// system account that can be a source is system:suspense of a transaction that holds exactly one bank line.
 func (s *Service) BulkAccountSearchFacts(ctx context.Context, transactionIDs []int64, sourceAccountID *int64) (accounts.BulkSearchFacts, error) {
 	if err := validatePositiveUniqueIDs("transaction_ids", transactionIDs); err != nil {
 		return accounts.BulkSearchFacts{}, err
@@ -1712,7 +1713,11 @@ func (s *Service) BulkAccountSearchFacts(ctx context.Context, transactionIDs []i
 		}
 
 		current := map[int64]bool{}
+		oneBankLine := onlyBankLine(transaction) != nil
 		for _, record := range transaction.Records {
+			if record.AccountType == accounts.AccountTypeSystem && (record.AccountFQN != SuspenseFQN || !oneBankLine) {
+				continue
+			}
 			current[record.AccountID] = true
 			if sourceAccountID != nil && record.AccountID == *sourceAccountID {
 				affectedCurrencies[record.Currency] = true

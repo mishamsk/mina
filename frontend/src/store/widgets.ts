@@ -18,6 +18,7 @@ import type {
   GroupState,
   HouseholdFlowDataset,
   HouseholdFlowReportQuery,
+  MatchLink,
   Member,
   PageDefinition,
   PageWidget,
@@ -78,6 +79,12 @@ interface ListSnapshots {
     readonly groups: readonly GroupState[];
   };
   readonly members: { readonly members: readonly Member[] };
+  readonly matchLinks: {
+    readonly links: readonly MatchLink[];
+    readonly totalCount: number;
+  };
+  /** What waits on Review: proposed match links plus the transactions of the review list. */
+  readonly reviewCount: { readonly count: number };
   readonly tags: {
     readonly tags: readonly Tag[];
     readonly groups: readonly GroupState[];
@@ -184,7 +191,9 @@ const initialWidgetsState: WidgetsState = {
     figures: {},
     historyRange: {},
     householdFlow: {},
+    matchLinks: {},
     monthPulse: {},
+    reviewCount: {},
     sql: {},
     transactionList: {},
   },

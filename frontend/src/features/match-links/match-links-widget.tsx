@@ -1,0 +1,253 @@
+import { Search } from "pixelarticons/react";
+import { useMemo, useState } from "react";
+
+import {
+  apiErrorMessage,
+  approveMatchLinks,
+  findMatchLinks,
+  type MatchLink,
+  type SkippedMatchLink,
+} from "@/api";
+import { ActionButton, ActionFailure } from "@/components/action-button";
+import { ErrorState } from "@/components/error-state";
+import { Toast } from "@/components/toast";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  buildLookupMaps,
+  refreshAfterTransactionWrite,
+  useLedgerLookupsResource,
+} from "@/features/ledger";
+import {
+  captureOverlayOpener,
+  restoreOverlayOpener,
+} from "@/features/overlay-focus";
+import { refreshAfterRecurringDefinitionConfirmation } from "@/features/recurring";
+import { WidgetFrame } from "@/features/widget-frame";
+import { cn } from "@/lib/utils";
+
+import { MatchLinkConfirmation, MatchLinkRow } from "./match-link-row";
+import { useMatchLinkActions } from "./use-match-link-actions";
+import { useMatchLinks } from "./use-match-links";
+import { kindWords, skipWords } from "./words";
+
+const pageSize = 25;
+
+const states = { approved: "Approved", proposed: "Proposed" } as const;
+
+const captureFocus = (control: HTMLElement) => {
+  const opener = captureOverlayOpener(control);
+  return () => restoreOverlayOpener(opener);
+};
+
+/** Transfers and possible duplicates are approved one at a time. */
+const approvedTogether = ({ is_exact: exact, kind }: MatchLink): boolean =>
+  exact && (kind === "expected_bill" || kind === "typed_entry");
+
+const counted = (count: number, noun: string): string =>
+  `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+/** Proposed match links with the actions that settle them, or the approved ones with Split apart. */
+export const MatchLinksWidget = () => {
+  const lookups = useLedgerLookupsResource();
+  const maps = useMemo(
+    () => buildLookupMaps(lookups.snapshot),
+    [lookups.snapshot],
+  );
+  const [state, setState] = useState<keyof typeof states>("proposed");
+  const [limit, setLimit] = useState(pageSize);
+  const { errorMessage, loading, retry, snapshot } = useMatchLinks({
+    limit,
+    state,
+  });
+  const [notice, setNotice] = useState<{
+    readonly id: number;
+    readonly message: string;
+  }>();
+  const [leftOut, setLeftOut] = useState<
+    readonly { readonly link: MatchLink; readonly skipped: SkippedMatchLink }[]
+  >([]);
+  const showNotice = (message: string) =>
+    setNotice((current) => ({ id: (current?.id ?? 0) + 1, message }));
+  const actions = useMatchLinkActions({ captureFocus, onNotice: showNotice });
+
+  const links = (snapshot?.links ?? []).filter((link) => link.state === state);
+  const exact = links.filter(approvedTogether);
+
+  const approveExact = (opener: HTMLElement) => {
+    setLeftOut([]);
+    const [only] = exact;
+    if (only && exact.length === 1) {
+      actions.approve(only, opener);
+      return;
+    }
+    actions.run(opener, async () => {
+      const { data, error } = await approveMatchLinks({
+        body: { match_link_ids: exact.map((link) => link.match_link_id) },
+      });
+      if (!data)
+        return apiErrorMessage(error, "The links could not be approved.");
+      showNotice(`${counted(data.merged.length, "link")} merged.`);
+      setLeftOut(
+        data.skipped.flatMap((skipped) => {
+          const link = exact.find(
+            ({ match_link_id: id }) => id === skipped.match_link_id,
+          );
+          return link ? [{ link, skipped }] : [];
+        }),
+      );
+      await refreshAfterTransactionWrite(
+        data.merged.flatMap((link) => [
+          link.transaction,
+          link.other_transaction,
+        ]),
+        exact.flatMap((link) => [link.transaction, link.other_transaction]),
+      );
+    });
+  };
+
+  const findLinks = (opener: HTMLElement) => {
+    setLeftOut([]);
+    actions.run(opener, async () => {
+      const { data, error } = await findMatchLinks();
+      if (!data) return apiErrorMessage(error, "Links could not be searched.");
+      showNotice(
+        data.proposed === 0
+          ? "No new links."
+          : `${counted(data.proposed, "new link")}.`,
+      );
+      // The search first brings the bills that are due into the books.
+      await refreshAfterRecurringDefinitionConfirmation();
+    });
+  };
+
+  return (
+    <WidgetFrame
+      title="Match links"
+      className="flex min-w-0 flex-col gap-3"
+      data-testid="match-links"
+      data-widget-restore-target
+      tabIndex={-1}
+      trailing={
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex gap-2" role="group" aria-label="Link state">
+            {(["proposed", "approved"] as const).map((option) => (
+              <Button
+                key={option}
+                type="button"
+                variant="outline"
+                aria-pressed={state === option}
+                className={
+                  state === option ? "bg-[var(--table-header)]" : undefined
+                }
+                onClick={() => {
+                  setState(option);
+                  setLimit(pageSize);
+                }}
+              >
+                {states[option]}
+              </Button>
+            ))}
+          </div>
+          {state === "proposed" && links.length > 0 ? (
+            <ActionButton
+              pending={actions.pending}
+              unavailable={
+                exact.length === 0
+                  ? "No exact bill or entry to approve together"
+                  : undefined
+              }
+              onClick={approveExact}
+            >
+              Approve all exact
+            </ActionButton>
+          ) : null}
+          <ActionButton pending={actions.pending} onClick={findLinks}>
+            <Search aria-hidden="true" />
+            Find links now
+          </ActionButton>
+        </div>
+      }
+    >
+      <ActionFailure
+        message={actions.confirmation ? undefined : actions.failure}
+      />
+      {leftOut.length > 0 ? (
+        <div
+          className="bg-card border-2 border-[var(--border-ink)] p-3 text-sm"
+          role="status"
+        >
+          <p className="font-semibold">
+            {counted(leftOut.length, "link")} not merged:
+          </p>
+          <ul className="list-disc pl-5">
+            {leftOut.map(({ link, skipped }) => (
+              <li key={link.match_link_id}>
+                {kindWords[link.kind]}, {link.other_transaction.display_title}:{" "}
+                {skipWords[skipped.reason]}.
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {errorMessage ? (
+        <ErrorState
+          message="Match links could not be loaded."
+          details={errorMessage}
+          onRetry={retry}
+        />
+      ) : (
+        <Card
+          aria-busy={loading || undefined}
+          className={cn(links.length > 0 && "py-0")}
+        >
+          {links.length > 0 ? (
+            <ul aria-label={`${states[state]} match links`}>
+              {links.map((link) => (
+                <MatchLinkRow
+                  key={link.match_link_id}
+                  actions={actions}
+                  className="focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
+                  data-focus-row={`match-link-${link.match_link_id}`}
+                  link={link}
+                  maps={maps}
+                  tabIndex={-1}
+                />
+              ))}
+            </ul>
+          ) : (
+            <CardContent>
+              {loading ? (
+                <Skeleton className="h-16" />
+              ) : (
+                <p className="text-muted-foreground">
+                  {state === "proposed"
+                    ? "No links to review."
+                    : "No approved links."}
+                </p>
+              )}
+            </CardContent>
+          )}
+        </Card>
+      )}
+      {snapshot && links.length > 0 && snapshot.totalCount > links.length ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="self-start"
+          onClick={() => setLimit(limit + pageSize)}
+        >
+          Show more
+        </Button>
+      ) : null}
+      <MatchLinkConfirmation actions={actions} maps={maps} />
+      <Toast
+        key={notice?.id ?? "empty"}
+        className="text-[var(--color-money-in)]"
+        message={notice?.message}
+        onDismiss={() => setNotice(undefined)}
+      />
+    </WidgetFrame>
+  );
+};

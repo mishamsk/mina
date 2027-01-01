@@ -168,6 +168,10 @@ func (s *MatchLinkStore) List(ctx context.Context, opts matchlinks.ListOptions) 
 		conditions = append(conditions, `? IN (jr.account_id, other.account_id)`)
 		args = append(args, *opts.AccountID)
 	}
+	if opts.TransactionID != nil {
+		conditions = append(conditions, `? IN (jr.transaction_id, other.transaction_id)`)
+		args = append(args, *opts.TransactionID)
+	}
 	from := s.from()
 	if len(conditions) > 0 {
 		from += "\nWHERE " + strings.Join(conditions, " AND ")

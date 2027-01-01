@@ -9,6 +9,7 @@ export const builtinPageTitles = new Map<string, string>(
   Object.entries({
     overview: "Overview",
     transactions: "Transactions",
+    review: "Review",
     recurring: "Recurring",
     accounts: "Accounts",
     categories: "Categories",
@@ -42,6 +43,7 @@ const detail = (
 export const pageRoutes: PageRoute[] = [
   { role: "overview", path: "/overview" },
   { role: "transactions", path: "/transactions" },
+  { role: "review", path: "/review" },
   { role: "recurring", path: "/recurring" },
   { role: "accounts", path: "/accounts" },
   { role: "categories", path: "/categories" },

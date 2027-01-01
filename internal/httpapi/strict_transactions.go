@@ -696,7 +696,8 @@ func transactionAPIResponse(transaction transactions.Transaction, includeRawPayl
 	}
 	if suggested := transaction.CategorySuggestion; suggested != nil {
 		response.CategorySuggestion = &openapi.TransactionCategorySuggestion{
-			AccountId: suggested.AccountID, CategoryId: suggested.CategoryID, TransactionId: suggested.TransactionID,
+			AccountId: suggested.AccountID, CategoryId: suggested.CategoryID,
+			TransactionId: suggested.TransactionID, InitiatedDate: openAPIDate(suggested.InitiatedDate),
 		}
 	}
 

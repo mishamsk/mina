@@ -15,6 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { WidgetIdContext } from "@/features/overlay-focus";
 
 import { AccountDisplayLabel } from "./account-display-label";
+import { isSuspenseAccount } from "./bank-line";
 import {
   type EditModeSkipSummary,
   formatEditModeSkipReasons,
@@ -40,6 +41,8 @@ type ReferenceEditDockAction = Exclude<EditDockAction, "account">;
 
 export type EditDockUpdate =
   | {
+      /** The category of the records a flow account takes over from `system:suspense`. */
+      readonly categoryId?: number;
       readonly kind: "account";
       readonly replacementAccountId: number;
       readonly sourceAccountId: number;
@@ -390,6 +393,8 @@ const AccountReplaceEditor = ({
   const [sourcePickerOption, setSourcePickerOption] = useState<EntityOption>();
   const [replacementPickerOption, setReplacementPickerOption] =
     useState<EntityOption>();
+  const [categoryId, setCategoryId] = useState<number>();
+  const [categoryOption, setCategoryOption] = useState<EntityOption>();
   const reviewButtonRef = useRef<HTMLButtonElement>(null);
   const transactionIds = selectedTransactions.map(
     (transaction) => transaction.transaction_id,
@@ -416,11 +421,17 @@ const AccountReplaceEditor = ({
             ).length,
           0,
         );
+  const needsCategory =
+    sourceAccountId !== undefined &&
+    isSuspenseAccount(sourceAccountId, maps) &&
+    (replacementAccount?.account_type ??
+      replacementPickerOption?.accountType) === "flow";
   const canReview =
     !blocked &&
     !saving &&
     sourceAccountId !== undefined &&
-    replacementAccountId !== undefined;
+    replacementAccountId !== undefined &&
+    (!needsCategory || categoryId !== undefined);
 
   const confirm = async () => {
     if (
@@ -435,6 +446,7 @@ const AccountReplaceEditor = ({
     setErrorMessage(undefined);
     try {
       await onApply({
+        categoryId: needsCategory ? categoryId : undefined,
         kind: "account",
         replacementAccountId,
         sourceAccountId,
@@ -549,8 +561,26 @@ const AccountReplaceEditor = ({
             setReplacementPickerOption(option);
           }}
         />
+        {needsCategory ? (
+          <EntityPicker
+            disabled={saving || blocked}
+            id="edit-dock-account-category"
+            label="Category"
+            loadKey={`account-category:${includeHidden}`}
+            loadOptions={categoryPickerLoader({
+              context: "record_assignment",
+              include_hidden: includeHidden,
+            })}
+            options={categoryOption ? [categoryOption] : []}
+            value={categoryId}
+            onChange={(nextCategoryId, option) => {
+              setCategoryId(nextCategoryId);
+              setCategoryOption(option);
+            }}
+          />
+        ) : null}
         <p className="font-mono text-xs">
-          Search shows up to 6 common non-system accounts. Type to narrow.
+          Search shows up to 6 accounts. Type to narrow.
         </p>
         {sourceAccountId === undefined ? null : (
           <p
@@ -575,7 +605,9 @@ const AccountReplaceEditor = ({
                   ? "Choose an account common to every selected transaction"
                   : canReview
                     ? "Review replacement · Ctrl+Enter (in this editor)"
-                    : "Choose a replacement compatible with every affected record"
+                    : needsCategory
+                      ? "Choose the category of the replaced records"
+                      : "Choose a replacement compatible with every affected record"
           }
           hoverOnly={canReview}
           focusable={!canReview}
@@ -662,6 +694,12 @@ const AccountReplaceEditor = ({
           ) : null}{" "}
           on every matching active record.
         </p>
+        {needsCategory && categoryOption ? (
+          <p>
+            The replaced records take the category{" "}
+            <strong>{categoryOption.label}</strong>.
+          </p>
+        ) : null}
         <p>
           {affectedRecordCount} record{affectedRecordCount === 1 ? "" : "s"}
           {" across "}

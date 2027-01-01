@@ -24,11 +24,11 @@ func TestShellChoices(t *testing.T) {
 	n := stock.Navigation
 	overview := httpclient.DefaultPage{Kind: "role", Role: new("overview")}
 	transactions := httpclient.DefaultPage{Kind: "role", Role: new("transactions")}
-	if len(stock.Pages) != 15 || n.Revision != 1 || n.Value != nil || len(n.Effective.Order) != 9 || len(n.Effective.Hidden) != 0 || !n.Effective.ShowFeaturedBalances || *n.Effective.Order[4].Label != "Reference" || stock.DefaultPage.Value != nil || !reflect.DeepEqual(stock.DefaultPage.Effective, overview) {
+	if len(stock.Pages) != 16 || n.Revision != 1 || n.Value != nil || len(n.Effective.Order) != 10 || len(n.Effective.Hidden) != 0 || !n.Effective.ShowFeaturedBalances || *n.Effective.Order[5].Label != "Reference" || stock.DefaultPage.Value != nil || !reflect.DeepEqual(stock.DefaultPage.Effective, overview) {
 		t.Fatal(stock)
 	}
-	for i, name := range pageRoleNames[:8] {
-		if i >= 4 {
+	for i, name := range pageRoleNames[:9] {
+		if i >= 5 {
 			i++
 		}
 		if !reflect.DeepEqual(n.Effective.Order[i], httpclient.NavigationItem{Kind: "role", Role: &name}) {
@@ -37,7 +37,7 @@ func TestShellChoices(t *testing.T) {
 	}
 	for _, page := range stock.Pages {
 		want := []httpclient.AddressInput{}
-		for _, role := range pageRoleNames[8:] {
+		for _, role := range pageRoleNames[9:] {
 			if page.Id == role {
 				key, kind, entity := role, "leaf", strings.TrimSuffix(role, "_group")
 				if role != entity {

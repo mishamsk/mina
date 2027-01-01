@@ -3,7 +3,7 @@ import { type ReactNode } from "react";
 import { Tooltip } from "@/components/tooltip";
 import { Button } from "@/components/ui/button";
 
-/** One of the tab's actions: held while another runs, and with its reason when it is unavailable. */
+/** A text button held, and still focusable, while another action runs, and with its reason when it is unavailable. */
 export const ActionButton = ({
   children,
   onClick,

@@ -2,6 +2,7 @@ import {
   Calendar,
   CardText,
   Check,
+  CheckDouble,
   Close,
   Copy,
   Pencil,
@@ -77,6 +78,7 @@ import {
 import { localTodayISODate } from "@/utils/date";
 
 import { AmountText, UnavailableUsdAmountChip } from "./amount-text";
+import { bankLineAction } from "./bank-line";
 import {
   type EditModeSkipSummary,
   summarizeEditModeSkips,
@@ -211,6 +213,11 @@ interface TransactionBrowserProps {
       postedDate?: string,
     ) => Promise<void>;
     readonly onSetEditMode: (enabled: boolean) => void;
+    /** Present where the rows carry category suggestions: accepts one, or confirms a categorized bank line. */
+    readonly onSettleBankLine?: (
+      transaction: Transaction,
+      action: "accept" | "confirm",
+    ) => Promise<void>;
     readonly onRecoverTransactionAmountConflict?: (
       transaction: Transaction,
       records: readonly [JournalRecord, JournalRecord],
@@ -256,6 +263,16 @@ interface TransactionBrowserProps {
     readonly selectionAnchorId?: number;
   };
 }
+
+type RowBusyAction = "accept" | "cancel" | "confirm" | "post" | "restore";
+
+const rowBusyReasons: Record<RowBusyAction, string> = {
+  accept: "Accepting the suggestion.",
+  cancel: "Cancelling transaction.",
+  confirm: "Confirming the bank line.",
+  post: "Posting transaction.",
+  restore: "Restoring transaction.",
+};
 
 const unavailableCheckboxClassName =
   "aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:shadow-none aria-disabled:active:translate-x-0 aria-disabled:active:translate-y-0";
@@ -739,6 +756,7 @@ export const TransactionBrowser = ({
     onEditTransaction,
     onPostTransaction,
     onSetEditMode,
+    onSettleBankLine,
     onRecoverTransactionAmountConflict,
     onDiscardTransactionAmountConflict,
     onSplitTransaction,
@@ -823,7 +841,7 @@ export const TransactionBrowser = ({
     string | undefined
   >();
   const [lifecycleActionsBusy, setLifecycleActionsBusy] = useState<
-    ReadonlyMap<number, "cancel" | "post" | "restore">
+    ReadonlyMap<number, RowBusyAction>
   >(() => new Map());
   const [lifecycleActionErrorMessage, setLifecycleActionErrorMessage] =
     useState<string>();
@@ -1380,21 +1398,23 @@ export const TransactionBrowser = ({
     }
   };
 
-  const changeLifecycle = useCallback(
+  const runRowAction = useCallback(
     async (
       transaction: Transaction,
-      action: "cancel" | "restore",
+      action: Exclude<RowBusyAction, "post">,
       opener: HTMLElement,
+      run: () => Promise<void>,
     ) => {
-      if (!onChangeTransactionLifecycle) return;
       focusWithoutTooltip(opener, { preventScroll: true });
       setLifecycleActionsBusy((current) =>
         new Map(current).set(transaction.transaction_id, action),
       );
       setLifecycleActionErrorMessage(undefined);
       try {
-        await onChangeTransactionLifecycle(transaction, action);
+        await run();
       } catch (error) {
+        deletedRowFocusIndexRef.current = undefined;
+        retainedRowFocusTransactionIdRef.current = undefined;
         setLifecycleActionErrorMessage(
           error instanceof Error ? error.message : "The API request failed.",
         );
@@ -1406,8 +1426,33 @@ export const TransactionBrowser = ({
         });
       }
     },
-    [onChangeTransactionLifecycle],
+    [],
   );
+
+  const changeLifecycle = (
+    transaction: Transaction,
+    action: "cancel" | "restore",
+    opener: HTMLElement,
+  ) => {
+    if (!onChangeTransactionLifecycle) return;
+    void runRowAction(transaction, action, opener, () =>
+      onChangeTransactionLifecycle(transaction, action),
+    );
+  };
+
+  const settleBankLine = (
+    transaction: Transaction,
+    action: "accept" | "confirm",
+    rowIndex: number,
+    opener: HTMLElement,
+  ) => {
+    if (!onSettleBankLine) return;
+    deletedRowFocusIndexRef.current = rowIndex;
+    retainedRowFocusTransactionIdRef.current = transaction.transaction_id;
+    void runRowAction(transaction, action, opener, () =>
+      onSettleBankLine(transaction, action),
+    );
+  };
 
   const restorePostFocus = useCallback(
     (transaction: Transaction, rowIndex: number, opener: HTMLElement) => {
@@ -1865,6 +1910,7 @@ export const TransactionBrowser = ({
             "transactions-table w-full table-fixed border-collapse text-sm",
             editMode && "transactions-table--edit-mode",
             !editor && "transactions-table--preview",
+            onSettleBankLine && "transactions-table--review",
           )}
         >
           <colgroup>
@@ -1938,6 +1984,13 @@ export const TransactionBrowser = ({
               const category = lineCategory(transaction, maps);
               const tags = lineTags(transaction, maps);
               const member = lineMember(transaction, maps);
+              const suggestion = onSettleBankLine
+                ? transaction.category_suggestion
+                : undefined;
+              const suggestedCategory =
+                suggestion && maps.categoriesById.get(suggestion.category_id);
+              const settleAction =
+                onSettleBankLine && bankLineAction(transaction, maps);
               const simpleAmountRecords =
                 simpleTransactionAmountRecords(transaction);
               const retainedAmountEditorRecords = amountEditorRecords.get(
@@ -2148,6 +2201,12 @@ export const TransactionBrowser = ({
                               </div>
                             </Tooltip>
                           </>
+                        ) : null}
+                        {suggestion && suggestedCategory ? (
+                          <p className="transaction-description-suggestion text-xs wrap-anywhere">
+                            Suggested: {suggestedCategory.fqn}, as on{" "}
+                            {formatInitiatedDate(suggestion.initiated_date)}
+                          </p>
                         ) : null}
                       </div>
                       {displayStatus ? (
@@ -2452,6 +2511,35 @@ export const TransactionBrowser = ({
                                       : []),
                                   ]
                                 : [
+                                    ...(settleAction
+                                      ? [
+                                          {
+                                            disabled:
+                                              Boolean(lifecycleBusyAction),
+                                            disabledReason:
+                                              lifecycleBusyAction &&
+                                              rowBusyReasons[
+                                                lifecycleBusyAction
+                                              ],
+                                            id: "settle-bank-line",
+                                            icon: (
+                                              <CheckDouble aria-hidden="true" />
+                                            ),
+                                            label:
+                                              settleAction === "accept"
+                                                ? "Accept"
+                                                : "Confirm",
+                                            onSelect: (opener: HTMLElement) => {
+                                              settleBankLine(
+                                                transaction,
+                                                settleAction,
+                                                transactionIndex,
+                                                opener,
+                                              );
+                                            },
+                                          },
+                                        ]
+                                      : []),
                                     ...(actionApplicability.edit &&
                                     onEditTransaction
                                       ? [
@@ -2556,12 +2644,12 @@ export const TransactionBrowser = ({
                                             disabled:
                                               Boolean(lifecycleBusyAction),
                                             disabledReason:
-                                              lifecycleBusyAction === "cancel"
-                                                ? "Cancelling transaction."
-                                                : lifecycleBusyAction ===
-                                                    "restore"
-                                                  ? "Restoring transaction."
-                                                  : undefined,
+                                              lifecycleBusyAction &&
+                                              lifecycleBusyAction !== "post"
+                                                ? rowBusyReasons[
+                                                    lifecycleBusyAction
+                                                  ]
+                                                : undefined,
                                             id: "post-transaction",
                                             icon: <Check aria-hidden="true" />,
                                             label:
@@ -2601,8 +2689,11 @@ export const TransactionBrowser = ({
                                             disabled:
                                               Boolean(lifecycleBusyAction),
                                             disabledReason:
-                                              lifecycleBusyAction === "post"
-                                                ? "Posting transaction."
+                                              lifecycleBusyAction &&
+                                              lifecycleBusyAction !== "cancel"
+                                                ? rowBusyReasons[
+                                                    lifecycleBusyAction
+                                                  ]
                                                 : undefined,
                                             id: "cancel-transaction",
                                             icon: <Close aria-hidden="true" />,
@@ -2611,7 +2702,7 @@ export const TransactionBrowser = ({
                                                 ? "Cancelling transaction"
                                                 : "Cancel transaction",
                                             onSelect: (opener: HTMLElement) => {
-                                              void changeLifecycle(
+                                              changeLifecycle(
                                                 transaction,
                                                 "cancel",
                                                 opener,
@@ -2632,7 +2723,7 @@ export const TransactionBrowser = ({
                                                 ? "Restoring transaction"
                                                 : "Restore transaction",
                                             onSelect: (opener: HTMLElement) => {
-                                              void changeLifecycle(
+                                              changeLifecycle(
                                                 transaction,
                                                 "restore",
                                                 opener,

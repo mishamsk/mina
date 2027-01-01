@@ -9,6 +9,7 @@ import {
 import { type ReactNode, useId } from "react";
 
 import type { ProviderBankAccount, ProviderConnection } from "@/api";
+import { ActionButton, ActionFailure } from "@/components/action-button";
 import { type RowAction, RowActions } from "@/components/row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -22,7 +23,6 @@ import {
 import { cn } from "@/lib/utils";
 import { formatInstantDateTime, formatLocalCivilDate } from "@/utils/date";
 
-import { ActionButton, ActionFailure } from "./action-button";
 import type { PlaidActions } from "./use-plaid-actions";
 import {
   connectionErrorWords,

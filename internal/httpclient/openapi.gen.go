@@ -1165,6 +1165,21 @@ func (e MatchLinkState) Valid() bool {
 	}
 }
 
+// Defines values for MatchLinksPageWidgetKind.
+const (
+	MatchLinksPageWidgetKindMatchLinks MatchLinksPageWidgetKind = "match_links"
+)
+
+// Valid indicates whether the value is a known member of the MatchLinksPageWidgetKind enum.
+func (e MatchLinksPageWidgetKind) Valid() bool {
+	switch e {
+	case MatchLinksPageWidgetKindMatchLinks:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MemberListPageWidgetKind.
 const (
 	MemberListPageWidgetKindMemberList MemberListPageWidgetKind = "member_list"
@@ -5505,6 +5520,28 @@ type MatchLinkSkipReason string
 // MatchLinkState defines model for MatchLinkState.
 type MatchLinkState string
 
+// MatchLinksPageWidget Proposed match links with the actions that settle them, and the approved ones with Split apart.
+type MatchLinksPageWidget struct {
+	// Config Exactly `{}`.
+	Config EmptyWidgetConfig `json:"config"`
+
+	// Id Unique within the page; keys the widget's session state and notices. Outside the page's `primary_widget` it also prefixes the widget's transaction detail key in the page address, the only prefixed key.
+	Id   PageWidgetID             `json:"id"`
+	Kind MatchLinksPageWidgetKind `json:"kind"`
+
+	// ShowHeader Whether the widget draws its heading and the links beside it; defaults to true. A hidden heading still names a widget that has one for assistive technology.
+	ShowHeader *PageWidgetShowHeader `json:"show_header,omitempty"`
+
+	// Title Nonblank plain-text heading that replaces the kind's own and names the widget. Omitted, the widget takes its kind's own heading; `group`, `markdown`, `sql`, `stat`, `input`, `controls` and `period_control` have none, so they draw no heading.
+	Title *PageWidgetTitle `json:"title,omitempty"`
+
+	// Width `full` (the default when omitted) takes a row; adjacent `narrow` and `wide` widgets share a row 2:3 on wide screens and stack below.
+	Width *PageWidgetWidth `json:"width,omitempty"`
+}
+
+// MatchLinksPageWidgetKind defines model for MatchLinksPageWidget.Kind.
+type MatchLinksPageWidgetKind string
+
 // Member defines model for Member.
 type Member struct {
 	CreatedAt time.Time `json:"created_at"`
@@ -5887,7 +5924,7 @@ type PageRoleTarget struct {
 	View *PageViewMode `json:"view,omitempty"`
 }
 
-// PageRoles Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+// PageRoles Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` and `review` need a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
 type PageRoles = map[string]string
 
 // PageRolesEffective Every role's page read. A role whose page is missing or cannot serve it reads Mina's default of its built-in page with `view` `default`, and a notice names it.
@@ -5897,7 +5934,7 @@ type PageRolesEffective = map[string]PageRoleTarget
 type PageRolesReplacement struct {
 	ExpectedRevision int64 `json:"expected_revision"`
 
-	// Value Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+	// Value Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` and `review` need a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
 	Value PageRoles `json:"value"`
 }
 
@@ -5908,7 +5945,7 @@ type PageRolesSetting struct {
 	Notices   []ShellNotice      `json:"notices"`
 	Revision  int64              `json:"revision"`
 
-	// Value Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` needs a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
+	// Value Maps a system link, called a role, to the page ID that serves it. Each role has a default built-in page that serves it when the role is omitted. A page may serve several roles. `overview` and `review` need a page that opens without an entity from its address. `transactions`, `recurring`, `accounts`, `categories`, `tags`, `members` and `templates` need such a page that also holds their editor without a scope binding: the full `transactions` browser or the matching `recurring_list`, `account_list`, `category_list`, `tag_list`, `member_list` or `template_list`. The five list roles name the page that manages their entity. `account`, `account_group`, `category`, `category_group`, `tag`, `tag_group` and `member` need a page whose `scope` is `{"source":"url","entity_kind":"<entity>","scope_kind":"leaf"}`, or `group` for the `_group` roles.
 	Value *PageRoles `json:"value,omitempty"`
 }
 
@@ -7172,6 +7209,9 @@ type TransactionCategorySuggestion struct {
 	AccountId  int64 `json:"account_id"`
 	CategoryId int64 `json:"category_id"`
 
+	// InitiatedDate The day of that transaction.
+	InitiatedDate openapi_types.Date `json:"initiated_date"`
+
 	// TransactionId The transaction that the suggestion is based on.
 	TransactionId int64 `json:"transaction_id"`
 }
@@ -7377,6 +7417,9 @@ type TransactionsFullWidgetConfig struct {
 
 	// SortDir Default sort direction.
 	SortDir *TransactionsFullWidgetConfigSortDir `json:"sort_dir,omitempty"`
+
+	// SuggestCategories Shows each plain import's suggested category with Accept, and offers Confirm on a bank line that is categorized and not reconciled. Unlike the fields above it applies to every location.
+	SuggestCategories *bool `json:"suggest_categories,omitempty"`
 
 	// TransactionClass Default transaction classes.
 	TransactionClass *[]TransactionClass `json:"transaction_class,omitempty"`
@@ -8204,6 +8247,9 @@ type ListMatchLinksParams struct {
 
 	// AccountId Only links with a record on this account.
 	AccountId *int64 `form:"account_id,omitempty" json:"account_id,omitempty"`
+
+	// TransactionId Only links with a record in this transaction.
+	TransactionId *int64 `form:"transaction_id,omitempty" json:"transaction_id,omitempty"`
 
 	// Limit Maximum links to return.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -9447,6 +9493,32 @@ func (t *PageWidget) FromMonthPulsePageWidget(v MonthPulsePageWidget) error {
 
 // MergeMonthPulsePageWidget performs a merge with any union data inside the PageWidget, using the provided MonthPulsePageWidget
 func (t *PageWidget) MergeMonthPulsePageWidget(v MonthPulsePageWidget) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsMatchLinksPageWidget returns the union data inside the PageWidget as a MatchLinksPageWidget
+func (t PageWidget) AsMatchLinksPageWidget() (MatchLinksPageWidget, error) {
+	var body MatchLinksPageWidget
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromMatchLinksPageWidget overwrites any union data inside the PageWidget as the provided MatchLinksPageWidget
+func (t *PageWidget) FromMatchLinksPageWidget(v MatchLinksPageWidget) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeMatchLinksPageWidget performs a merge with any union data inside the PageWidget, using the provided MatchLinksPageWidget
+func (t *PageWidget) MergeMatchLinksPageWidget(v MatchLinksPageWidget) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -17337,6 +17409,18 @@ func NewListMatchLinksRequest(server string, params *ListMatchLinksParams) (*htt
 		if params.AccountId != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "account_id", *params.AccountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TransactionId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "transaction_id", *params.TransactionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {

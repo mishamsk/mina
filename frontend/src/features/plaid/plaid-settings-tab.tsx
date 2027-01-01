@@ -1,5 +1,6 @@
-import { ExternalLink, Play, Plus, Reload } from "pixelarticons/react";
+import { ExternalLink, Inbox, Play, Plus, Reload } from "pixelarticons/react";
 import { type ReactNode, type RefObject, useState } from "react";
+import { Link } from "react-router";
 
 import {
   type ProviderBankAccount,
@@ -8,9 +9,12 @@ import {
   type ProviderState,
   type SettingField,
 } from "@/api";
+import { ActionButton, ActionFailure } from "@/components/action-button";
 import { ConfirmationDialog } from "@/components/confirmation-dialog";
 import { Toast } from "@/components/toast";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { useReviewCount } from "@/features/match-links";
 import {
   captureOverlayOpener,
   type OverlayOpener,
@@ -28,10 +32,10 @@ import {
   SettingsRead,
   type SettingsReadContentProps,
 } from "@/features/setting-fields";
+import { pageAddress } from "@/models/page-routes";
 import { canLaunchEditor } from "@/store";
 import { formatLocalCivilDate } from "@/utils/date";
 
-import { ActionButton, ActionFailure } from "./action-button";
 import { ConnectionBlock } from "./connection-block";
 import {
   MappingEditor,
@@ -129,6 +133,7 @@ const Connections = ({
 }: SettingsReadContentProps<ProviderResponse>) => {
   const status = useProviderStatus() ?? data;
   const actions = usePlaidActions();
+  const reviewCount = useReviewCount();
   const [dialog, setDialog] = useState<OpenDialog>();
   const [mappingTarget, setMappingTarget] = useState<MappingTarget>();
 
@@ -243,6 +248,14 @@ const Connections = ({
                   <Reload aria-hidden="true" />
                   Refresh
                 </ActionButton>
+                <Button asChild variant="outline">
+                  <Link to={pageAddress("review")}>
+                    <Inbox aria-hidden="true" />
+                    {reviewCount > 0
+                      ? `Review · ${reviewCount} waiting`
+                      : "Review"}
+                  </Link>
+                </Button>
               </div>
               <ActionFailure message={actions.failureAt()} />
             </>

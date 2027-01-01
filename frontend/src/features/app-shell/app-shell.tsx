@@ -65,6 +65,7 @@ import {
   useKnownEntities,
   useLedgerLookupsResource,
 } from "@/features/ledger";
+import { useReviewCount } from "@/features/match-links";
 import {
   captureOverlayOpener,
   type OverlayOpener,
@@ -152,6 +153,8 @@ interface NavItem {
   readonly icon: PixelIcon;
   readonly label: string;
   readonly to: To;
+  /** How much waits there; nothing shows at zero. */
+  readonly waiting?: number;
 }
 
 const createEntryTypes: Readonly<Record<string, TransactionEntryType>> = {
@@ -189,13 +192,18 @@ const SidebarLink = ({
   readonly onNavigate?: () => void;
 }) => {
   const Anchor = item.active === undefined ? NavLink : Link;
+  const waiting = item.waiting ? `${item.waiting} waiting` : undefined;
+  const markClassName = cn(
+    "text-foreground grid h-5 min-w-5 shrink-0 place-items-center border border-[var(--border-ink)] bg-[var(--color-class-adjustment-bright)]",
+    collapsed ? "absolute -top-1 -right-1" : "ml-auto",
+  );
   const navLink = (
     <Anchor
       aria-current={item.active ? "page" : undefined}
       className={cn(
         navLinkClass({ collapsed }),
         item.pathLabel && !collapsed && "h-auto min-h-9",
-        item.attention && "relative",
+        (item.attention || waiting) && "relative",
       )}
       to={item.to}
       onClick={(event) => {
@@ -224,19 +232,22 @@ const SidebarLink = ({
         </span>
       )}
       {item.attention ? (
-        <span
-          className={cn(
-            "text-foreground grid size-5 shrink-0 place-items-center border border-[var(--border-ink)] bg-[var(--color-class-adjustment-bright)]",
-            collapsed ? "absolute -top-1 -right-1" : "ml-auto",
-          )}
-        >
+        <span className={markClassName}>
           <WarningDiamond className="size-4" aria-hidden="true" />
           <span className="sr-only">{item.attention}</span>
         </span>
       ) : null}
+      {waiting ? (
+        <span className={cn(markClassName, "px-1 font-mono text-xs")}>
+          <span>
+            {item.waiting}
+            <span className="sr-only"> waiting</span>
+          </span>
+        </span>
+      ) : null}
     </Anchor>
   );
-  const detail = item.attention ?? item.accountPath;
+  const detail = item.attention ?? waiting ?? item.accountPath;
 
   return collapsed ||
     item.attention ||
@@ -344,6 +355,7 @@ const HouseholdNavigation = ({
   const search = useLastTransactionsPageSearch();
   const location = useLocation();
   const answerEntity = useContext(DestinationEntitiesContext);
+  const reviewCount = useReviewCount();
   if (!data && !collapsed)
     return (
       <ErrorState
@@ -424,6 +436,7 @@ const HouseholdNavigation = ({
                 customTitle: link.customTitle,
                 pathLabel: link.pathLabel,
                 to: link.to,
+                waiting: link.role === "review" ? reviewCount : undefined,
               }}
             />
           );

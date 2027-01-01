@@ -6,14 +6,16 @@ import (
 	"slices"
 
 	"github.com/mishamsk/mina/internal/services/accounts"
+	"github.com/mishamsk/mina/internal/services/values"
 )
 
 // CategorySuggestion is where the latest reconciled bank line of the same merchant went. It is computed on read and stored nowhere.
 type CategorySuggestion struct {
 	AccountID  int64
 	CategoryID int64
-	// TransactionID is the transaction that the suggestion is based on.
+	// TransactionID is the transaction that the suggestion is based on, and InitiatedDate its day.
 	TransactionID int64
+	InitiatedDate values.CivilDate
 }
 
 // plainImport returns the bank record and the system:suspense record of an active transaction that holds nothing else.
@@ -88,7 +90,9 @@ func suggestionFrom(transaction Transaction) *CategorySuggestion {
 	}
 	for _, record := range transaction.Records {
 		if record.AccountType == accounts.AccountTypeFlow {
-			return &CategorySuggestion{AccountID: record.AccountID, CategoryID: *record.CategoryID, TransactionID: transaction.ID}
+			return &CategorySuggestion{
+				AccountID: record.AccountID, CategoryID: *record.CategoryID, TransactionID: transaction.ID, InitiatedDate: transaction.InitiatedDate,
+			}
 		}
 	}
 
