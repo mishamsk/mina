@@ -140,21 +140,21 @@ This pull request is complete by itself. Nothing in it may assume that a later o
 
 ## Success Criteria
 
-- [ ] On scripted answers, through REST: a bank is connected, its accounts are mapped, a load imports their lines, later loads follow changes, deletions, and replacements, a needed repair is made, a mapped account is unlinked and linked again, and a disconnect removes the connection and keeps the transactions.
-- [ ] A restart keeps connections, mappings, and reading positions, and forgets health, balances, last loads, sign-ins, and runs.
-- [ ] Match links of all four kinds are proposed, approved, rejected, split apart, and made by hand, and full database validation passes after each scenario.
-- [ ] The review list, category suggestions, and the bank's balance compared with Mina's read as `docs/import-semantics.md#review` says.
-- [ ] Every scripted and recorded scenario group of `docs/PLAID-TESTING.md`, as the tasks edit it, has its tests, and so do its audit-log, migration, and launched-process classes.
-- [ ] `docs/import-semantics.md`, `docs/plaid.md`, and `docs/PLAID-TESTING.md` carry every edit the tasks name, and neither they nor the code hold a rule for a case outside the target state.
-- [ ] Without the keys nothing contacts Plaid, provider configuration is neither read nor written, the operation list is the one before this pull request, and every earlier test passes unchanged apart from the settings read and the provider read gaining the load schedule.
-- [ ] The tracked recordings passed the gates in the order given above and replay offline in `just test`.
-- [ ] `api/openapi.yaml`, `api/client-surfaces.yaml`, and the generated server, client, and frontend code agree; `just openapi-check` and `just frontend-openapi-check` pass.
-- [ ] Every touched package has current package docs through the `write-package-docs` skill, and exported Go APIs that cross packages are documented in code.
-- [ ] `PROJECT_STATE.md` and the README describe bank import as Task 10 says.
-- [ ] `just pre-commit`, `just test`, `just test-integration`, `just test-frontend-e2e`, and `just test-docker` pass on the final commit, and `just prose-fmt` leaves no change.
-- [ ] The pull request is open and ready for review with a conventional-commit title, the validation that ran, and `UI impact: yes` with the screenshots of Task 4 and the state that `just ui-evidence` cannot show.
-- [ ] The pull request is recorded on mina#w2a8, which stays open; whoever started the implementer closes it after the pull request merges.
-- [ ] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
+- [x] On scripted answers, through REST: a bank is connected, its accounts are mapped, a load imports their lines, later loads follow changes, deletions, and replacements, a needed repair is made, a mapped account is unlinked and linked again, and a disconnect removes the connection and keeps the transactions.
+- [x] A restart keeps connections, mappings, and reading positions, and forgets health, balances, last loads, sign-ins, and runs.
+- [x] Match links of all four kinds are proposed, approved, rejected, split apart, and made by hand, and full database validation passes after each scenario.
+- [x] The review list, category suggestions, and the bank's balance compared with Mina's read as `docs/import-semantics.md#review` says.
+- [x] Every scripted and recorded scenario group of `docs/PLAID-TESTING.md`, as the tasks edit it, has its tests, and so do its audit-log, migration, and launched-process classes.
+- [x] `docs/import-semantics.md`, `docs/plaid.md`, and `docs/PLAID-TESTING.md` carry every edit the tasks name, and neither they nor the code hold a rule for a case outside the target state.
+- [x] Without the keys nothing contacts Plaid, provider configuration is neither read nor written, the operation list is the one before this pull request, and every earlier test passes unchanged apart from the settings read and the provider read gaining the load schedule.
+- [x] The tracked recordings passed the gates in the order given above and replay offline in `just test`.
+- [x] `api/openapi.yaml`, `api/client-surfaces.yaml`, and the generated server, client, and frontend code agree; `just openapi-check` and `just frontend-openapi-check` pass.
+- [x] Every touched package has current package docs through the `write-package-docs` skill, and exported Go APIs that cross packages are documented in code.
+- [x] `PROJECT_STATE.md` and the README describe bank import as Task 10 says.
+- [x] `just pre-commit`, `just test`, `just test-integration`, `just test-frontend-e2e`, and `just test-docker` pass on the final commit, and `just prose-fmt` leaves no change.
+- [x] The pull request is open and ready for review with a conventional-commit title, the validation that ran, and `UI impact: yes` with the screenshots of Task 4 and the state that `just ui-evidence` cannot show.
+- [x] The pull request is recorded on mina#w2a8, which stays open; whoever started the implementer closes it after the pull request merges.
+- [x] When the PR owner calls for it after the pull request converges, move this plan to `docs/plans/completed/` in a doc-only commit.
 
 ## Tasks
 
