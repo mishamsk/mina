@@ -493,6 +493,46 @@ plaid-record *scenarios:
 plaid-sign-in address_file:
     mise exec -- node scripts/plaid-sign-in.ts {{ quote(address_file) }}
 
+# Name each Plaid key that the environment does not hold, and nothing else.
+[no-exit-message]
+[private]
+plaid-keys:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    missing=0
+    for name in MINA_PLAID_CLIENT_ID MINA_PLAID_SECRET; do
+        if [ -z "${!name:-}" ]; then
+            echo "$name is not set" >&2
+            missing=1
+        fi
+    done
+    exit "$missing"
+
+[doc('''Serve a scratch Mina on Plaid Sandbox for the manual check: just --dotenv-path <keys file> plaid-sandbox-serve.
+Its books and bank connections stay in build/plaid-sandbox, so a restart continues from them.''')]
+[group('dev-tooling')]
+plaid-sandbox-serve port="18084": plaid-keys build
+    #!/usr/bin/env bash
+    set -euo pipefail
+
+    while IFS= read -r name; do
+        case "$name" in
+            MINA_PLAID_CLIENT_ID | MINA_PLAID_SECRET) ;;
+            *) unset "$name" ;;
+        esac
+    done < <(compgen -e | grep '^MINA_' || true)
+    root="$PWD/build/plaid-sandbox"
+    install -d -m 0700 "$root"
+    touch "$root/config.toml"
+    export XDG_CACHE_HOME="$root/cache" MINA_BACKUP_FILE_DIRECTORY="$root/backups" MINA_FX_AUTO_LOAD_ENABLED=false MINA_INFLATION_AUTO_LOAD_ENABLED=false MINA_PLAID_ENVIRONMENT=sandbox
+
+    exec ./bin/mina --config-file "$root/config.toml" serve --host 127.0.0.1 --port {{ quote(port) }} --db "$root/mina.db" --yes
+
+# Make Plaid Sandbox ask for a new sign-in on the scratch Mina's connection: just --dotenv-path <keys file> plaid-sandbox-repair.
+[group('dev-tooling')]
+plaid-sandbox-repair: plaid-keys
+    @go run ./internal/tools/plaidrepair build/plaid-sandbox
+
 # Run REST integration tests.
 [group('dev-tooling')]
 test-integration: frontend-build

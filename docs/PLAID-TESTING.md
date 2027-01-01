@@ -71,6 +71,7 @@ Read [Testing](TESTING.md) first for shared rules and test-class navigation, and
 ## Manual Sandbox Check
 
 - What no automated test covers is Plaid's real sign-in page in a person's browser and the return to Mina from it. It is checked by hand, on a scratch database with Sandbox keys, never on household data.
+- `just --dotenv-path <keys file> plaid-sandbox-serve` serves that scratch Mina on this machine only. Its books and connections stay in `build/plaid-sandbox`, so a restart continues from them and removing the directory starts over.
 - Enter one transaction that Sandbox's test bank will also report, so that a link exists to approve.
-- Then: connect and return to Mina to see it pick up the result; map an account; load; approve the link; categorize a line; force a repair and repair it; restart Mina and load again; disconnect.
-- Forcing the repair is a recipe that shows no credential.
+- Then: connect and return to Mina to see it pick up the result; map an account; load; open the load's run on Status and read what it lists; approve the link; categorize a line; connect the same bank a second time and decline when Mina says it looks like an existing connection; force a repair and repair it; restart Mina and load again; disconnect.
+- `just --dotenv-path <keys file> plaid-sandbox-repair` forces the repair and shows no credential. Refresh the connection in Mina to see it.

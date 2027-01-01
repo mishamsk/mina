@@ -184,9 +184,9 @@ Makes true: `docs/webui-design.md#review`, the Bank details block and links of t
 - In `docs/PLAID-TESTING.md#manual-sandbox-check`, name both recipes and add two steps: open the load's run on Status and read what it lists; connect the same bank a second time and decline when Mina says it looks like an existing connection.
 - `PROJECT_STATE.md`, in its existing form: add the web UI and demo parts of bank import, and replace the words that the browser has no screens for bank connections and that match links are settled through REST, CLI, and MCP.
 
-- [ ] Both recipes refuse to run without the keys in their environment, naming the missing variable and nothing else.
-- [ ] `just pre-commit` passes, because the forced repair is Go code, and `just prose-fmt` leaves no change.
-- [ ] Commit as `chore(plaid): add the manual Sandbox check recipes`.
+- [x] Both recipes refuse to run without the keys in their environment, naming the missing variable and nothing else.
+- [x] `just pre-commit` passes, because the forced repair is Go code, and `just prose-fmt` leaves no change.
+- [x] Commit as `chore(plaid): add the manual Sandbox check recipes`.
 
 ### Task 5: The content for the owner's approval
 
