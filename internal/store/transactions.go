@@ -478,10 +478,13 @@ WHERE tx.tombstoned_at IS NULL`
 	LEFT JOIN ` + s.db.accountingName("category") + ` c ON c.category_id = jr.category_id
 	JOIN ` + s.db.accountingName("account") + ` a ON a.account_id = jr.account_id
 	LEFT JOIN ` + s.db.accountingName("member") + ` m ON m.member_id = jr.member_id
+	LEFT JOIN ` + s.db.accountingName("import_details") + ` details ON details.record_id = jr.record_id
 	WHERE jr.transaction_id = tx.transaction_id
 	  AND jr.tombstoned_at IS NULL
 	  AND (
 		  lower(COALESCE(jr.memo, '')) LIKE ? ESCAPE '\'
+		  OR lower(COALESCE(details.merchant_name, '')) LIKE ? ESCAPE '\'
+		  OR lower(COALESCE(details.description, '')) LIKE ? ESCAPE '\'
 		  OR lower(a.fqn) LIKE ? ESCAPE '\'
 		  OR lower(c.fqn) LIKE ? ESCAPE '\'
 		  OR lower(COALESCE(m.name, '')) LIKE ? ESCAPE '\'
@@ -496,6 +499,8 @@ WHERE tx.tombstoned_at IS NULL`
 	  )
 )`
 		args.values = append(args.values,
+			searchPattern,
+			searchPattern,
 			searchPattern,
 			searchPattern,
 			searchPattern,

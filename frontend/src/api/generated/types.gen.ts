@@ -9979,7 +9979,7 @@ export type ListTransactionsData = {
          */
         transaction_class?: Array<TransactionClass>;
         /**
-         * Case-insensitive search over active journal records. Contains-match fields are record memo, counterparty account name, account FQN, category FQN, tag FQN, member name, and account external_id. Record currency matches by exact case-insensitive code equality. Account external_system is intentionally excluded to avoid broad system-label matches.
+         * Case-insensitive search over active journal records. Contains-match fields are record memo, counterparty account name, account FQN, category FQN, tag FQN, member name, account external_id, and a bank line's merchant and description. Record currency matches by exact case-insensitive code equality. Account external_system is intentionally excluded to avoid broad system-label matches.
          */
         search?: string;
         /**

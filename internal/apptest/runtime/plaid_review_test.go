@@ -53,6 +53,18 @@ func TestPlaidReviewListHoldsUnreconciledBankLines(t *testing.T) {
 	)
 }
 
+func TestPlaidSearchFindsWhatTheBankSays(t *testing.T) {
+	household := newPlaidHousehold(t)
+	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{
+		{ID: "bistro", AccountID: bankCard, Amount: "20", Date: "2026-08-01", Name: "SQ *CORNER 77", Merchant: "Corner Bistro", Category: "FOOD_AND_DRINK"},
+		{ID: "tailor", AccountID: bankCard, Amount: "30", Date: "2026-08-02", Name: "TAILOR 12"},
+	}})
+	household.replaceSuspense(http.StatusOK, household.grocer, &household.food, "bistro")
+	for term, want := range map[string][]string{"corner bis": {"bistro"}, "sq *corner": {"bistro"}, "tailor": {"tailor"}, "and_drink": {}} {
+		household.requireListed("a search for "+term, httpclient.ListTransactionsParams{Search: &term}, want...)
+	}
+}
+
 func TestPlaidSuggestsWhereTheLatestReconciledLineWent(t *testing.T) {
 	household := newPlaidHousehold(t)
 	market := household.Scenario().Account("expense:Market")
@@ -229,8 +241,13 @@ func TestPlaidComparesNothingUntilItKnowsAgain(t *testing.T) {
 // requireReview compares the bank lines that a filter lists, by id.
 func (h *plaidHousehold) requireReview(filter string, want ...string) {
 	h.t.Helper()
-	response, err := h.REST().ListTransactionsWithResponse(context.Background(), &httpclient.ListTransactionsParams{Filter: &filter})
-	requireClientResponse(h.t, "list "+filter, err, response.StatusCode(), http.StatusOK, response.Body)
+	h.requireListed(filter, httpclient.ListTransactionsParams{Filter: &filter}, want...)
+}
+
+func (h *plaidHousehold) requireListed(what string, params httpclient.ListTransactionsParams, want ...string) {
+	h.t.Helper()
+	response, err := h.REST().ListTransactionsWithResponse(context.Background(), &params)
+	requireClientResponse(h.t, "list "+what, err, response.StatusCode(), http.StatusOK, response.Body)
 	got := []string{}
 	for _, transaction := range response.JSON200.Transactions {
 		for _, record := range transaction.Records {
@@ -241,7 +258,7 @@ func (h *plaidHousehold) requireReview(filter string, want ...string) {
 	}
 	slices.Sort(got)
 	if !slices.Equal(got, want) || len(response.JSON200.Transactions) != len(want) {
-		h.t.Fatalf("%s lists %v in %d transactions, want %v", filter, got, len(response.JSON200.Transactions), want)
+		h.t.Fatalf("%s lists %v in %d transactions, want %v", what, got, len(response.JSON200.Transactions), want)
 	}
 }
 

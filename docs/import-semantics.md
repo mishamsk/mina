@@ -185,6 +185,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - Accepting a suggestion replaces the suspense record's account with the suggested account and category, then reconciles the bank line.
 - Bulk account replacement accepts `system:suspense` as the account to replace. A `flow` replacement requires a category. An `owned` or `party` replacement takes the bank line's settlement, so every selected transaction must then hold exactly one bank line.
 - Transaction detail reads expose a bank line's import details, read-only.
+- Transaction search also matches a bank line's merchant and description.
 - The bank's balance is provider state: the latest current balance of each bank account and when Mina read it, with no history. It is compared with the Mina account's posted balance and its balance including pending records, in the same currency only, and reads as matches when it equals either, as differs by its distance from the posted balance, or as not compared. It is not compared when the bank gave no figure, and from a load that skipped the connection until one that does not. Mina never corrects from it.
 
 ## Provider Contract
