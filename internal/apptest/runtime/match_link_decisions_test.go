@@ -171,8 +171,9 @@ func TestMatchLinksMergeAPossibleDuplicate(t *testing.T) {
 
 	live, _ := household.line("current")
 	retired.Amount = "95"
-	for _, message := range []apptest.PlaidPage{changed(retired), {Removed: []string{"retired"}}} {
-		household.load(message)
+	for _, message := range []apptest.PlaidPage{changed(retired), {Added: []apptest.PlaidLine{retired}}, {Removed: []string{"retired"}}} {
+		household.requireCounts(household.load(message), 0, 0, 0)
+		household.requireBooks(one)
 		if after, _ := household.line("current"); !reflect.DeepEqual(after, live) {
 			t.Fatalf("transaction after %+v = %+v, want it untouched: %+v", message, after, live)
 		}

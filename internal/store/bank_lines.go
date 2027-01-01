@@ -106,6 +106,7 @@ func (s *TransactionStore) BankLinesByRecord(ctx context.Context, recordIDs []in
 
 func (s *TransactionStore) bankLines(ctx context.Context, condition string, args []any) (lines []transactions.BankLine, err error) {
 	rows, err := s.db.query().QueryContext(ctx, `SELECT jr.external_id, jr.transaction_id, jr.tombstoned_at IS NULL, CAST(tx.lifecycle_status AS VARCHAR),
+	EXISTS (SELECT 1 FROM `+s.db.accountingName("match_link")+` link WHERE link.absorbed_record_id = jr.record_id),
 	`+importDetailsColumns+`
 FROM `+s.db.accountingName("import_details")+` details
 JOIN `+s.db.accountingName("journal_record")+` jr ON jr.record_id = details.record_id
@@ -121,10 +122,10 @@ WHERE `+condition, args...)
 	}()
 	for rows.Next() {
 		var line transactions.BankLine
-		var active bool
+		var active, absorbed bool
 		var lifecycle string
 		var details scannedImportDetails
-		if err := rows.Scan(append([]any{&line.ID, &line.TransactionID, &active, &lifecycle}, details.destinations()...)...); err != nil {
+		if err := rows.Scan(append([]any{&line.ID, &line.TransactionID, &active, &lifecycle, &absorbed}, details.destinations()...)...); err != nil {
 			return nil, fmt.Errorf("scan bank line: %w", err)
 		}
 		if line.Details, err = details.importDetails(); err != nil {
@@ -132,7 +133,7 @@ WHERE `+condition, args...)
 		}
 		line.RecordID = details.recordID.Int64
 		switch {
-		case line.Details.BankDeletedAt != nil:
+		case line.Details.BankDeletedAt != nil && !absorbed:
 			line.State = transactions.BankLineBankDeleted
 		case active && lifecycle == enumValue(transactions.LifecycleStatusActive):
 			line.State = transactions.BankLineInBooks
