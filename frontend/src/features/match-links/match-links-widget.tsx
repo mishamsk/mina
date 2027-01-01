@@ -33,6 +33,8 @@ import { useMatchLinks } from "./use-match-links";
 import { kindWords, skipWords } from "./words";
 
 const pageSize = 25;
+/** The most links one approval request may name. */
+const maxApproved = 500;
 
 const states = { approved: "Approved", proposed: "Proposed" } as const;
 
@@ -76,17 +78,23 @@ export const MatchLinksWidget = () => {
   const exact = links.filter(approvedTogether);
 
   const approveExact = (opener: HTMLElement) => {
+    const sent = exact.slice(0, maxApproved);
     setLeftOut([]);
     actions.run(opener, async () => {
       const { data, error } = await approveMatchLinks({
-        body: { match_link_ids: exact.map((link) => link.match_link_id) },
+        body: { match_link_ids: sent.map((link) => link.match_link_id) },
       });
       if (!data)
         return apiErrorMessage(error, "The links could not be approved.");
-      showNotice(`${counted(data.merged.length, "link")} merged.`);
+      const merged = `${counted(data.merged.length, "link")} merged.`;
+      showNotice(
+        exact.length > sent.length
+          ? `${merged} Up to ${maxApproved} are approved at a time; press Approve all exact again for the rest.`
+          : merged,
+      );
       setLeftOut(
         data.skipped.flatMap((skipped) => {
-          const link = exact.find(
+          const link = sent.find(
             ({ match_link_id: id }) => id === skipped.match_link_id,
           );
           return link ? [{ link, skipped }] : [];
@@ -97,7 +105,7 @@ export const MatchLinksWidget = () => {
           link.transaction,
           link.other_transaction,
         ]),
-        exact.flatMap((link) => [link.transaction, link.other_transaction]),
+        sent.flatMap((link) => [link.transaction, link.other_transaction]),
       );
     });
   };
