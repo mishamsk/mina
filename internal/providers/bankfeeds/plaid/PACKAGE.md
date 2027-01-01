@@ -18,6 +18,7 @@
 - Removal at Plaid comes before removal from the file, so a connection that Plaid bills never disappears from Mina.
 - A refresh takes one connection and never retries. Health, consent expiry, balances, and last errors live in the provider's memory and are lost with it; a failure leaves what an earlier refresh read in place, and a read of changes that works clears the last error.
 - A page of changes has a time limit of its own, because 500 lines can take longer than a refresh call may.
+- A read of changes keeps the received bytes of each line and pairs them with the decoded line by array and position, because encoding an SDK transaction again loses fields that Plaid sent.
 - A refresh or a read that its caller cuts short records nothing about its connection; a call that reaches its own time limit records a failure.
 - Plaid documents no error for a cursor it no longer accepts. `INVALID_FIELD` on a read of changes is taken as that, because Sandbox answers it to every cursor it does not know; no other call sends a field that can grow old.
 - Only the meaning of a Plaid error is kept. An error's text holds Plaid's raw body, so it is neither returned nor logged.

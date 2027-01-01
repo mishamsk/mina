@@ -1,6 +1,7 @@
 package runtime_test
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"testing"
 
@@ -27,6 +28,7 @@ func TestPlaidFollowsChangedDaysAndDetails(t *testing.T) {
 	household.requireBooks("2026-08-01: checking:Everyday -50 posted 2026-08-05 reconciled #groceries | expense:Grocer 50 [Food] reconciled")
 
 	line.OriginalDescription, line.Merchant, line.Category = "GROCER 0042", "Grocer Ltd", "FOOD_AND_DRINK_GROCERIES"
+	line.Extra = map[string]any{"made_up": map[string]any{"kept": "same", "dropped": true}}
 	household.requireCounts(household.load(changed(line)), 0, 1, 0)
 	household.requireBooks("2026-08-01: checking:Everyday -50 posted 2026-08-05 reconciled #groceries | expense:Grocer 50 [Food] reconciled")
 	details := household.details("groceries")
@@ -34,6 +36,11 @@ func TestPlaidFollowsChangedDaysAndDetails(t *testing.T) {
 		details.BankDate.String() != "2026-08-05" || details.AuthorizedDate.String() != "2026-08-01" {
 		t.Fatalf("details = %+v, want what the bank says now", details)
 	}
+
+	line.Extra = map[string]any{"made_up": map[string]any{"kept": "same", "empty": nil, "large": json.Number("9007199254740993.10")}}
+	household.requireCounts(household.load(changed(line)), 0, 1, 0)
+	household.requireBooks("2026-08-01: checking:Everyday -50 posted 2026-08-05 reconciled #groceries | expense:Grocer 50 [Food] reconciled")
+	apptest.RequirePlaidObject(t, household.plaid, "groceries", household.details("groceries").RawPayload)
 
 	household.requireCounts(household.load(changed(line)), 0, 0, 0)
 }

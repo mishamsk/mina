@@ -5146,6 +5146,9 @@ type ImportDetails struct {
 	Description  *string `json:"description"`
 	MerchantName *string `json:"merchant_name"`
 
+	// RawPayload The provider's complete transaction object, including its account and transaction ids and the amount in its own sign convention. Present on GET responses when the bank line has a provider answer. Omitted from write responses.
+	RawPayload json.RawMessage `json:"raw_payload,omitempty"`
+
 	// Status Whether the line is still pending at the bank.
 	Status SettlementStatus `json:"status"`
 }

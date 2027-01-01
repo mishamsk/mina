@@ -1,9 +1,11 @@
 package runtime_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mishamsk/mina/internal/apptest"
@@ -102,6 +104,13 @@ func TestMatchLinksMergeATypedEntryWithItsBankLine(t *testing.T) {
 	household.requireBooks(apart...)
 	household.requireCounts(household.load(apptest.PlaidPage{}), 0, 0, 0)
 	household.requireBooks(apart...)
+	for _, operation := range []string{"replaceTransaction", "approveMatchLinks", "splitMatchLink"} {
+		entries := listAPIAuditEntries(t, household.Client, &httpclient.ListAPIAuditEntriesParams{OperationId: &operation}).Entries
+		logged, err := json.Marshal(entries)
+		if err != nil || len(entries) != 1 || !strings.Contains(string(logged), `"import_details"`) || strings.Contains(string(logged), `"raw_payload"`) {
+			t.Fatalf("%d audit entries of %s = %s (%v), want one with the bank's details and without the raw payload", len(entries), operation, logged, err)
+		}
+	}
 	household.requireReopens()
 }
 

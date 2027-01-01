@@ -20,6 +20,7 @@ CREATE TABLE import_details (
 	bank_date_at TIMESTAMP WITH TIME ZONE,
 	amount DECIMAL(18,8) NOT NULL,
 	currency TEXT NOT NULL,
+	raw_payload JSON,
 	bank_deleted_at TIMESTAMP WITH TIME ZONE,
 	left_out_at TIMESTAMP WITH TIME ZONE,
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -37,6 +38,7 @@ COMMENT ON COLUMN import_details.bank_date IS 'The bank''s day for the line.';
 COMMENT ON COLUMN import_details.bank_date_at IS 'Exact time behind bank_date when the bank gives one.';
 COMMENT ON COLUMN import_details.amount IS 'The bank''s last amount in Mina''s sign convention: money entering the account is positive.';
 COMMENT ON COLUMN import_details.currency IS 'The bank''s last currency.';
+COMMENT ON COLUMN import_details.raw_payload IS 'Last complete transaction object the provider supplied for this bank line, including its account and transaction ids. NULL for a demo line without a provider answer.';
 COMMENT ON COLUMN import_details.bank_deleted_at IS 'When the bank removed the line while it was in the books, or later the rest of its transaction; NULL for every other line.';
 COMMENT ON COLUMN import_details.left_out_at IS 'When a read of the bank''s complete history last left the line out; NULL once a read lists it.';
 

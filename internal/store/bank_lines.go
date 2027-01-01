@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -16,7 +17,8 @@ import (
 
 // importDetailsColumns reads a joined import_details row under the alias details into scannedImportDetails.
 const importDetailsColumns = `details.record_id, details.description, details.merchant_name, details.bank_category, CAST(details.status AS VARCHAR),
-	details.authorized_date, details.authorized_at, details.bank_date, details.bank_date_at, details.amount, details.currency, details.bank_deleted_at`
+	details.authorized_date, details.authorized_at, details.bank_date, details.bank_date_at, details.amount, details.currency, CAST(details.raw_payload AS VARCHAR),
+	details.bank_deleted_at`
 
 // scannedImportDetails is a joined import_details row; every value is null for a record that is not a bank line.
 type scannedImportDetails struct {
@@ -31,13 +33,14 @@ type scannedImportDetails struct {
 	bankDateAt     sql.NullTime
 	amount         sql.Null[duckdb.Decimal]
 	currency       sql.NullString
+	rawPayload     sql.NullString
 	bankDeletedAt  sql.NullTime
 }
 
 func (d *scannedImportDetails) destinations() []any {
 	return []any{
 		&d.recordID, &d.description, &d.merchant, &d.category, &d.status, &d.authorizedDate, &d.authorizedAt, &d.bankDate, &d.bankDateAt,
-		&d.amount, &d.currency, &d.bankDeletedAt,
+		&d.amount, &d.currency, &d.rawPayload, &d.bankDeletedAt,
 	}
 }
 
@@ -52,7 +55,7 @@ func (d *scannedImportDetails) importDetails() (transactions.ImportDetails, erro
 			Status:        transactions.SettlementStatus(strings.ToLower(d.status.String)),
 			AuthorizedDay: civilDateFromNullTime(d.authorizedDate), AuthorizedAt: nullableTimeFromSQL(d.authorizedAt),
 			Day: values.CivilDateFromTime(d.bankDate.Time), At: nullableTimeFromSQL(d.bankDateAt),
-			Amount: amount, Currency: d.currency.String,
+			Amount: amount, Currency: d.currency.String, RawPayload: json.RawMessage(d.rawPayload.String),
 		},
 		BankDeletedAt: nullableTimeFromSQL(d.bankDeletedAt),
 	}, nil
@@ -60,7 +63,7 @@ func (d *scannedImportDetails) importDetails() (transactions.ImportDetails, erro
 
 // importDetailsAssignments pairs with bankFactArgs.
 const importDetailsAssignments = `description = ?, merchant_name = ?, bank_category = ?, status = CAST(? AS %s), authorized_date = ?, authorized_at = ?,
-	bank_date = ?, bank_date_at = ?, amount = ?, currency = ?`
+	bank_date = ?, bank_date_at = ?, amount = ?, currency = ?, raw_payload = CAST(? AS JSON)`
 
 func bankFactArgs(facts transactions.BankFacts) []any {
 	var authorizedDay any
@@ -70,7 +73,7 @@ func bankFactArgs(facts transactions.BankFacts) []any {
 	return []any{
 		nullableTextArg(facts.Description), nullableTextArg(facts.Merchant), nullableTextArg(facts.Category), enumValue(facts.Status),
 		authorizedDay, nullableTimestampArg(facts.AuthorizedAt), civilDateArg(facts.Day), nullableTimestampArg(facts.At),
-		facts.Amount.LibraryDecimal(), facts.Currency,
+		facts.Amount.LibraryDecimal(), facts.Currency, nullableTextArg(string(facts.RawPayload)),
 	}
 }
 
@@ -142,8 +145,8 @@ WHERE `+condition, args...)
 // AddImportDetails stores what the bank says about a new bank line.
 func (s *TransactionStore) AddImportDetails(ctx context.Context, recordID int64, facts transactions.BankFacts) error {
 	if _, err := s.db.query().ExecContext(ctx, `INSERT INTO `+s.db.accountingName("import_details")+` (
-	record_id, description, merchant_name, bank_category, status, authorized_date, authorized_at, bank_date, bank_date_at, amount, currency
-) VALUES (?, ?, ?, ?, CAST(? AS `+s.db.accountingName("bank_line_status")+`), ?, ?, ?, ?, ?, ?)`, append([]any{recordID}, bankFactArgs(facts)...)...); err != nil {
+	record_id, description, merchant_name, bank_category, status, authorized_date, authorized_at, bank_date, bank_date_at, amount, currency, raw_payload
+) VALUES (?, ?, ?, ?, CAST(? AS `+s.db.accountingName("bank_line_status")+`), ?, ?, ?, ?, ?, ?, CAST(? AS JSON))`, append([]any{recordID}, bankFactArgs(facts)...)...); err != nil {
 		return fmt.Errorf("insert import details: %w", err)
 	}
 

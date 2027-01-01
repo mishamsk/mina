@@ -62,6 +62,7 @@ func followsNewActivity(t *testing.T, plaid *apptest.PlaidScenario) {
 		for _, after := range second {
 			if after.RecordId == before.RecordId && after.PostedDate != nil && after.PendingDate != nil {
 				posted++
+				apptest.RequirePlaidObject(t, plaid, *after.ExternalId, after.ImportDetails.RawPayload)
 			}
 		}
 	}

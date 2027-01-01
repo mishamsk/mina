@@ -11,7 +11,7 @@
 - Nothing protects a category, tag, member or account that only a deleted transaction uses, so an approval can bring a bank-deleted line back to a transaction that lost some: the line itself then returns without its member and tags.
 - Import details alone make a record a bank line; an outside id on any other record means nothing to the import.
 - Category suggestions are computed for the page a list returns and set only when it asks; the transaction they are based on is the newest reconciled one alike, and a split there gives none rather than an older answer.
-- A bank change is measured against the import details, not against the record, so an edited value stays until the bank changes that fact again.
+- A bank change is measured against the import details, not against the record, so an edited value stays until the bank changes that fact again. A change in the raw payload alone updates the import details and the transaction's update timestamp, never a record's values.
 - Reconciling a bank line, in bulk or through a replacement, reconciles every active record of its transaction. A bank change never reconciles and reopens only the bank record.
 - Recurring-definition filters share entity reference resolution and compare direct provenance; ID literals also match cancelled definitions; lifecycle predicates remain independent and projections use the same predicate.
 - Create, replace, and reference-sensitive bulk operations hold a shared reference lease across validation and persistence; concurrent material bulk changes to one transaction surface as retryable conflicts. Cancellation, restoration, deletion, settlement, reconciliation, and backfill are fact-only mutations and do not take that lease.

@@ -16,7 +16,7 @@
 - Active transactions can be cancelled and restored; deletion is a separate tombstone action. Owned and party records carry pending/posted settlement dates. Expected recurring transactions are excluded from unfiltered lists; supplying any filter expression makes that expression solely responsible for lifecycle inclusion.
 - Source exchange rates have CRUD and a read-only dense daily USD-rate snapshot. Loading identifies needed currencies, refreshes the snapshot, and backfills resolvable missing USD values.
 - The household chooses a BLS CPI-U area (U.S. city average, census region, or metro) from a built-in catalog; Mina loads its published monthly values into the accounting database and serves the index with readiness, coverage, interpolated and carried months, and the BLS notice through REST, CLI, and MCP.
-- Refund and reimbursement record links are metadata-only pairwise associations. A journal record keeps the outside id it was imported with; one that a bank import created also keeps what the bank last said about it, without a raw answer.
+- Refund and reimbursement record links are metadata-only pairwise associations. A journal record keeps the outside id it was imported with; one that a bank import created also keeps what the bank last said about it, with the provider's whole transaction object, readable through REST, CLI, MCP, and page SQL.
 
 ## Reusable and scheduled transactions
 

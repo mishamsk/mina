@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
+	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -154,6 +157,8 @@ type PlaidLine struct {
 	Pending             bool
 	// Replaces is the id of the pending line that this one takes the place of.
 	Replaces string
+	// Extra holds fields that the SDK does not know.
+	Extra map[string]any
 }
 
 // orNull is how Plaid leaves out a text.
@@ -179,6 +184,7 @@ func (l PlaidLine) body() map[string]any {
 	if l.Category != "" {
 		body["personal_finance_category"] = map[string]any{"primary": "MADE_UP", "detailed": l.Category, "confidence_level": "HIGH"}
 	}
+	maps.Copy(body, l.Extra)
 	return body
 }
 
@@ -219,6 +225,40 @@ func PlaidAddedLines(t testing.TB, answer []byte) []PlaidLine {
 		})
 	}
 	return lines
+}
+
+// RequirePlaidObject compares a raw payload with the whole object that source last listed for the line, every number as it was written.
+// A failure names fields only, because an object can come from a recording.
+func RequirePlaidObject(t testing.TB, source PlaidSource, lineID string, payload json.RawMessage) {
+	t.Helper()
+	var listed map[string]any
+	for _, answer := range source.ChangeAnswers() {
+		decoded, err := decodePlaidJSON(answer)
+		if err != nil {
+			t.Fatalf("decode a Plaid answer: %v", err)
+		}
+		page := decoded.(map[string]any)
+		for _, line := range slices.Concat(page["added"].([]any), page["modified"].([]any)) {
+			if object := line.(map[string]any); object["transaction_id"] == lineID {
+				listed = object
+			}
+		}
+	}
+	if listed == nil || len(payload) == 0 {
+		t.Fatalf("bank line %s: listed by the source %t, raw payload of %d bytes", lineID, listed != nil, len(payload))
+	}
+	decoded, err := decodePlaidJSON(payload)
+	if err != nil {
+		t.Fatalf("bank line %s: decode its raw payload: %v", lineID, err)
+	}
+	kept := decoded.(map[string]any)
+	for _, name := range slices.Concat(slices.Collect(maps.Keys(listed)), slices.Collect(maps.Keys(kept))) {
+		sent, isSent := listed[name]
+		got, isKept := kept[name]
+		if isSent != isKept || !reflect.DeepEqual(sent, got) {
+			t.Errorf("bank line %s: raw payload differs from the source's object in %s", lineID, name)
+		}
+	}
 }
 
 // PlaidPage is one page of changes. The zero value is a last page without any, from a bank whose history is complete.

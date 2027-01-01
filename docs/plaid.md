@@ -55,6 +55,7 @@ This document is the ground truth for Mina's Plaid provider: what it asks of Pla
 - `TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION` restarts the read from the position it began with.
 - `TRANSACTIONS_SYNC_ITEM_LIMIT_EXCEEDED` is reported on the connection and never retried automatically.
 - `added` and `modified` are added and changed lines, and `removed` gives removed ids. `pending_transaction_id` is the id a line replaces. Plaid sends the removal and the line that replaces it within one update, not always on one page.
+- Each line keeps its object from `added` or `modified` as Plaid sent it, with `account_id`, `transaction_id`, Plaid's own amount sign, and fields the SDK does not know.
 - The amount is Plaid's amount negated, because Plaid counts money leaving the account as positive. The currency is `iso_currency_code`; a line with only an unofficial currency code cannot be booked.
 - The authorized day and time are `authorized_date` and `authorized_datetime`; the bank's day and time are `date` and `datetime`. `pending` tells pending from posted.
 - The description is `original_description`, else `name`; the merchant is `merchant_name`; the bank's category is `personal_finance_category`.
@@ -67,7 +68,7 @@ This document is the ground truth for Mina's Plaid provider: what it asks of Pla
 
 - Item errors that ask for a new sign-in are needs repair; institution errors are bank unavailable; rate limits and Plaid outages are try later; missing keys are not configured.
 - A failed connection is not retried inside a run; the next run tries again.
-- Plaid's raw errors, request ids, and bodies are never returned or stored.
+- Plaid's raw errors, request ids, and error bodies are never returned or stored.
 
 ## Connection Budget
 

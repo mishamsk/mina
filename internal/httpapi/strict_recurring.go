@@ -105,7 +105,7 @@ func (s *strictServer) ConfirmNextRecurringDefinition(ctx context.Context, reque
 		return nil, err
 	}
 
-	return openapi.ConfirmNextRecurringDefinition200JSONResponse(transactionAPIResponse(transaction)), nil
+	return openapi.ConfirmNextRecurringDefinition200JSONResponse(transactionAPIResponse(transaction, false)), nil
 }
 
 func (s *strictServer) DeferRecurringDefinition(ctx context.Context, request openapi.DeferRecurringDefinitionRequestObject) (openapi.DeferRecurringDefinitionResponseObject, error) {

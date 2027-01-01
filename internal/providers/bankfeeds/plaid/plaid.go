@@ -47,7 +47,9 @@ type Provider struct {
 	environment   string
 	configuration providerconfig.Store
 	client        *client.Client
-	clock         Clock
+	// httpClient carries every request of client.
+	httpClient *http.Client
+	clock      Clock
 
 	// completing is held while a sign-in is checked or decided, so that its public token is exchanged once.
 	completing sync.Mutex
@@ -98,6 +100,7 @@ func New(opts Options) *Provider {
 	provider.environment = opts.Environment
 	provider.configuration = opts.Configuration
 	provider.client = newClient(opts)
+	provider.httpClient = cmp.Or(opts.HTTPClient, http.DefaultClient)
 	provider.clock = opts.Clock
 	provider.document = stored
 	provider.observed = map[string]observation{}

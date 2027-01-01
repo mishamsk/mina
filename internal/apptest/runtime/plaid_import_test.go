@@ -70,7 +70,7 @@ func importsTwoAccounts(t *testing.T, plaid *apptest.PlaidScenario) {
 		t.Fatalf("first load = %+v, want %d new transactions", first, len(expected))
 	}
 	books := activeTransactions(t, client)
-	requireImported(t, books, expected, accounts)
+	requireImported(t, plaid, books, expected, accounts)
 
 	requireNothingNew := func(client *apptest.Client, load httpclient.ConnectionLoad) {
 		t.Helper()
@@ -101,7 +101,7 @@ func importsTwoAccounts(t *testing.T, plaid *apptest.PlaidScenario) {
 }
 
 // requireImported compares every transaction with the bank line that it was made from.
-func requireImported(t *testing.T, books []httpclient.Transaction, lines []apptest.PlaidLine, accounts map[string]int64) {
+func requireImported(t *testing.T, plaid apptest.PlaidSource, books []httpclient.Transaction, lines []apptest.PlaidLine, accounts map[string]int64) {
 	t.Helper()
 	if len(books) != len(lines) {
 		t.Fatalf("%d transactions for %d bank lines", len(books), len(lines))
@@ -145,6 +145,7 @@ func requireImported(t *testing.T, books []httpclient.Transaction, lines []appte
 			(details.AuthorizedAt == nil) != (line.AuthorizedDatetime == "") {
 			t.Fatalf("line %+v has details %+v", line, details)
 		}
+		apptest.RequirePlaidObject(t, plaid, line.ID, details.RawPayload)
 	}
 }
 

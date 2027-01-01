@@ -17,7 +17,7 @@ func (s *strictServer) ListMatchLinks(ctx context.Context, request openapi.ListM
 		return nil, err
 	}
 
-	return openapi.ListMatchLinks200JSONResponse{MatchLinks: matchLinkResponses(listed.Items), TotalCount: listed.TotalCount}, nil
+	return openapi.ListMatchLinks200JSONResponse{MatchLinks: matchLinkResponses(listed.Items, true), TotalCount: listed.TotalCount}, nil
 }
 
 func (s *strictServer) CreateMatchLink(ctx context.Context, request openapi.CreateMatchLinkRequestObject) (openapi.CreateMatchLinkResponseObject, error) {
@@ -26,7 +26,7 @@ func (s *strictServer) CreateMatchLink(ctx context.Context, request openapi.Crea
 		return nil, err
 	}
 
-	return openapi.CreateMatchLink201JSONResponse(matchLinkResponse(link)), nil
+	return openapi.CreateMatchLink201JSONResponse(matchLinkResponse(link, false)), nil
 }
 
 func (s *strictServer) FindMatchLinks(ctx context.Context, _ openapi.FindMatchLinksRequestObject) (openapi.FindMatchLinksResponseObject, error) {
@@ -43,7 +43,7 @@ func (s *strictServer) ApproveMatchLinks(ctx context.Context, request openapi.Ap
 	if err != nil {
 		return nil, err
 	}
-	response := openapi.ApproveMatchLinks200JSONResponse{Merged: matchLinkResponses(result.Merged), Skipped: []openapi.SkippedMatchLink{}}
+	response := openapi.ApproveMatchLinks200JSONResponse{Merged: matchLinkResponses(result.Merged, false), Skipped: []openapi.SkippedMatchLink{}}
 	for _, skipped := range result.Skipped {
 		response.Skipped = append(response.Skipped, openapi.SkippedMatchLink{MatchLinkId: skipped.LinkID, Reason: openapi.MatchLinkSkipReason(skipped.Reason)})
 	}
@@ -57,7 +57,7 @@ func (s *strictServer) RejectMatchLink(ctx context.Context, request openapi.Reje
 		return nil, err
 	}
 
-	return openapi.RejectMatchLink200JSONResponse(matchLinkResponse(link)), nil
+	return openapi.RejectMatchLink200JSONResponse(matchLinkResponse(link, false)), nil
 }
 
 func (s *strictServer) SplitMatchLink(ctx context.Context, request openapi.SplitMatchLinkRequestObject) (openapi.SplitMatchLinkResponseObject, error) {
@@ -66,23 +66,23 @@ func (s *strictServer) SplitMatchLink(ctx context.Context, request openapi.Split
 		return nil, err
 	}
 
-	return openapi.SplitMatchLink200JSONResponse(matchLinkResponse(link)), nil
+	return openapi.SplitMatchLink200JSONResponse(matchLinkResponse(link, false)), nil
 }
 
-func matchLinkResponses(links []matchlinks.View) []openapi.MatchLink {
+func matchLinkResponses(links []matchlinks.View, includeRawPayload bool) []openapi.MatchLink {
 	responses := make([]openapi.MatchLink, 0, len(links))
 	for _, link := range links {
-		responses = append(responses, matchLinkResponse(link))
+		responses = append(responses, matchLinkResponse(link, includeRawPayload))
 	}
 
 	return responses
 }
 
-func matchLinkResponse(link matchlinks.View) openapi.MatchLink {
+func matchLinkResponse(link matchlinks.View, includeRawPayload bool) openapi.MatchLink {
 	response := openapi.MatchLink{
 		MatchLinkId: link.ID, Kind: openapi.MatchLinkKind(link.Kind), State: openapi.MatchLinkState(link.State), Basis: openapi.MatchLinkBasis(link.Basis),
 		IsExact: link.IsExact, RecordId: link.Record.RecordID, OtherRecordId: link.Other.RecordID,
-		Transaction: transactionAPIResponse(link.Transaction), OtherTransaction: transactionAPIResponse(link.OtherTransaction),
+		Transaction: transactionAPIResponse(link.Transaction, includeRawPayload), OtherTransaction: transactionAPIResponse(link.OtherTransaction, includeRawPayload),
 		Discards: openapi.MatchLinkDiscards{
 			AccountIds: append([]int64{}, link.Discards.AccountIDs...), CategoryIds: append([]int64{}, link.Discards.CategoryIDs...),
 			TagIds: append([]int64{}, link.Discards.TagIDs...), MemberIds: append([]int64{}, link.Discards.MemberIDs...),

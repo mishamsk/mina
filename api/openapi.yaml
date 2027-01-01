@@ -11796,6 +11796,12 @@ components:
           format: date-time
           nullable: true
           description: When the bank took the line back; null for every other line.
+        raw_payload:
+          type: object
+          additionalProperties: true
+          x-go-type: json.RawMessage
+          x-go-type-skip-optional-pointer: true
+          description: The provider's complete transaction object, including its account and transaction ids and the amount in its own sign convention. Present on GET responses when the bank line has a provider answer. Omitted from write responses.
     JournalRecordSearchResponse:
       type: object
       additionalProperties: false

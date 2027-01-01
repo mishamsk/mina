@@ -1,8 +1,11 @@
 package transactions
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"maps"
+	"reflect"
 	"slices"
 	"time"
 
@@ -35,6 +38,8 @@ type BankFacts struct {
 	// Amount is in Mina's sign convention: money that enters the account is positive.
 	Amount   values.Decimal
 	Currency string
+	// RawPayload is the provider's complete transaction object for this line. Demo lines have none.
+	RawPayload json.RawMessage
 }
 
 // ImportDetails is what Mina keeps of the bank's side of a bank line.
@@ -67,7 +72,28 @@ type NewBankLine struct {
 func (f BankFacts) Equal(other BankFacts) bool {
 	return f.Description == other.Description && f.Merchant == other.Merchant && f.Category == other.Category &&
 		f.Status == other.Status && optionalSame(f.AuthorizedDay, other.AuthorizedDay) && optionalInstant(f.AuthorizedAt, other.AuthorizedAt) &&
-		f.Day == other.Day && optionalInstant(f.At, other.At) && f.Amount.Cmp(other.Amount) == 0 && f.Currency == other.Currency
+		f.Day == other.Day && optionalInstant(f.At, other.At) && f.Amount.Cmp(other.Amount) == 0 && f.Currency == other.Currency &&
+		sameJSON(f.RawPayload, other.RawPayload)
+}
+
+// sameJSON compares values and not their layout, with every number as it is written.
+func sameJSON(left json.RawMessage, right json.RawMessage) bool {
+	if bytes.Equal(left, right) {
+		return true
+	}
+	leftValue, leftErr := decodeJSON(left)
+	rightValue, rightErr := decodeJSON(right)
+
+	return leftErr == nil && rightErr == nil && reflect.DeepEqual(leftValue, rightValue)
+}
+
+func decodeJSON(raw json.RawMessage) (any, error) {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var value any
+	err := decoder.Decode(&value)
+
+	return value, err
 }
 
 func optionalSame[T comparable](left *T, right *T) bool {

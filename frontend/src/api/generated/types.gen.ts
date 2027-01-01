@@ -3732,6 +3732,12 @@ export type ImportDetails = {
      * When the bank took the line back; null for every other line.
      */
     bank_deleted_at: string | null;
+    /**
+     * The provider's complete transaction object, including its account and transaction ids and the amount in its own sign convention. Present on GET responses when the bank line has a provider answer. Omitted from write responses.
+     */
+    raw_payload?: {
+        [key: string]: unknown;
+    };
 };
 
 export type JournalRecordSearchResponse = {

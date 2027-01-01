@@ -12,7 +12,7 @@
 - A provider answers those calls with service errors in Mina's words, so the service passes them on unread.
 - The address of a sign-in leaves the service once, from its start; a status and a check never hold it.
 - A one-shot session refuses sign-ins, because a sign-in lives in the memory of the process that started it.
-- Status, sign-ins, and mappings name things by handle. Only `Feeds` holds the source's account ids, and it goes to loads alone.
+- Status, sign-ins, and mappings name things by handle. The source's account ids are only in `Feeds`, which goes to loads alone, and inside a line's raw payload, which no service reads.
 - Whether a mapping waits is decided on each read against the accounts as they are, and stored nowhere. A waiting mapping keeps its place: setting it again confirms it.
 - A load needs no caller but the operation's run: it reports its detail again after each connection, so a run that is still going or that failed shows what it had done.
 - A load proposes match links after its last connection, so what several banks say about one transfer meets in one run.

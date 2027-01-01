@@ -13,10 +13,10 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 ## Terms
 
 - **Provider:** a bank-feed implementation behind the [provider contract](#provider-contract); `plaid` is the only one.
-- **Connection:** one sign-in at one bank through a provider. Clients name it by a handle Mina mints and saves with it; the handle stays through repairs, and a bank connected again as new gets a new one. Provider ids of connections and accounts never leave Mina.
+- **Connection:** one sign-in at one bank through a provider. Clients name it by a handle Mina mints and saves with it; the handle stays through repairs, and a bank connected again as new gets a new one. The provider's connection ids never leave Mina, and no connection or mapping operation returns the provider's account ids.
 - **Bank account:** an account the bank shares through a connection. Clients name it by a handle Mina mints and saves with it.
 - **Bank line:** a journal record that has an import-detail row, whatever its `source`. It carries the provider's id of a bank transaction in `external_system` and `external_id` until the bank takes the line back. A record with an outside id and no import details is not a bank line.
-- **Import details:** what the bank last said about a bank line, written only by the import: description, merchant, the bank's category, pending or posted, the bank's times, its last amount and currency, the bank-deleted mark, and when a complete history last left the line out. They never hold provider account ids, connection ids, or raw answers.
+- **Import details:** what the bank last said about a bank line, written only by the import: description, merchant, the bank's category, pending or posted, the bank's times, its last amount and currency, the provider's last complete transaction object with its account and transaction ids, the bank-deleted mark, and when a complete history last left the line out. They never hold connection ids or credentials.
 - **Plain import:** an active transaction with exactly two active records, one bank line and one `system:suspense` record.
 - **Load:** one run of a provider's loading operation.
 - **Reading position:** the provider's opaque marker of how far one connection's changes were read.
@@ -92,7 +92,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 ## Bank Changes
 
 - For a known line in the books, the import compares each bank fact with the one stored in import details and applies only what the bank changed. A value a person edited stays until the bank next changes that fact.
-- Changed dates, status, and details always apply.
+- Changed dates, status, and details always apply. The provider's transaction object is replaced whole, also when only a field Mina does not name changed.
 - A changed amount is set on the bank record. Then:
   - when the transaction's other active records are exactly one record in that currency that is not a bank line, that record takes the opposite amount and reconciliation is left as it is;
   - otherwise the transaction's `system:suspense` record in that currency is set so the currency balances, created when absent and removed at zero, and the bank record returns to `UNRECONCILED`.
@@ -181,7 +181,7 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 - A suggestion is computed on read, stored nowhere, and never applied without a person or an agent.
 - Accepting a suggestion replaces the suspense record's account with the suggested account and category, then reconciles the bank line.
 - Bulk account replacement accepts `system:suspense` as the account to replace. A `flow` replacement requires a category. An `owned` or `party` replacement takes the bank line's settlement, so every selected transaction must then hold exactly one bank line.
-- Transaction detail reads expose a bank line's import details, read-only.
+- Transaction, record, and match link reads expose a bank line's import details, read-only, with the provider's transaction object as `raw_payload`; answers to writes leave that object out. [Page SQL](report-pages.md) can read it too.
 - Transaction search also matches a bank line's merchant and description.
 - The bank's balance is provider state: the latest current balance of each bank account and when Mina read it, with no history. It is compared with the Mina account's posted balance and its balance including pending records, in the same currency only, and reads as matches when it equals either, as differs by its distance from the posted balance, or as not compared. It is not compared when the bank gave no figure, and from a load that skipped the connection until one that does not. Mina never corrects from it.
 
@@ -189,9 +189,9 @@ This document is the provider-neutral ground truth for bank feeds: connections a
 
 - A provider implements a service-owned contract and holds everything specific to its source; the import rules, match links, and loading know no provider.
 - The contract covers: list connections with their bank accounts; start and check a sign-in; set a mapping; disconnect; refresh health and balances; read a connection's changes; supply its loading operation.
-- A read takes the position to read from, or none, and returns added and changed lines (id, bank account, amount and currency, days and times, description, merchant, the bank's category, pending or posted, the id the line replaces), removed ids, the next position, the period the bank returned, and whether the bank's history is complete.
+- A read takes the position to read from, or none, and returns added and changed lines (id, bank account, amount and currency, days and times, description, merchant, the bank's category, pending or posted, the id the line replaces, and the source's complete transaction object), removed ids, the next position, the period the bank returned, and whether the bank's history is complete.
 - A provider keeps no reading position; the import service stores the next one with the lines it applied.
-- A provider turns its source's errors into needs repair, bank unavailable, try later, position not accepted, or not configured; raw provider answers never pass through.
+- A provider turns its source's errors into needs repair, bank unavailable, try later, position not accepted, or not configured; raw errors and error bodies never pass through.
 - The provider supplies its loading operation; runtime registers it and attaches the schedule from host config. There is no provider registry and no provider access to the scheduler.
 
 ## Operations
@@ -203,10 +203,11 @@ Every capability is a REST operation with its own CLI and MCP decision; resource
 - Set a bank account's mapping; read the suggested first day for a Mina account; refresh; disconnect.
 - Loading: status, start with an optional read from the start, and run detail, through the shared operations API.
 - Match links: list by state, kind, or account; find links; link two records by hand; approve; reject; split apart.
-- The temporary sign-in address is the one sensitive value an operation returns, to the client that asked. Credentials and provider ids are never returned.
+- The temporary sign-in address is the one sensitive value an operation returns, to the client that asked. Credentials and the provider's connection ids are never returned, and its account ids only inside a bank line's transaction object.
 - Sign-in, mapping, refresh, and disconnect operations are audited with their metadata only, never their request or response bodies; handles travel in request bodies, never in addresses.
 
 ## Demo Mode
 
 - Demo seeds made-up connections in provider state and their imported lines through these rules; it never reads provider credentials or provider configuration and never contacts a provider.
+- Demo lines have no provider transaction object.
 - Mapping works in demo. Starting a sign-in, refresh, and loading answer that they are unavailable in demo.

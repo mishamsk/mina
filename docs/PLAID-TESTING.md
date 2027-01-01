@@ -23,8 +23,8 @@ Read [Testing](TESTING.md) first for shared rules and test-class navigation, and
 - Recordings are readable JSON in the app-test harness's test data, each with a note stating the bank, the test user, the date, and the SDK version.
 - Scenarios:
   - **Sign-in:** start, still pending, and a finished connection; a finished repair.
-  - **Import:** the bank and its accounts; a first import for two accounts; a repeat load that changes nothing; a load after a restart that sends the stored position back and changes nothing; a read from the start that changes nothing.
-  - **Updates:** new activity from Sandbox's changing test user, with added lines and pending lines that post. It is a recorded scenario only when Sandbox links the posted line to its pending one; otherwise the scripted bank owns it.
+  - **Import:** the bank and its accounts; a first import for two accounts, with Plaid's whole object on each line; a repeat load that changes nothing; a load after a restart that sends the stored position back and changes nothing; a read from the start that changes nothing.
+  - **Updates:** new activity from Sandbox's changing test user, with added lines and pending lines that post and then hold the posted object. It is a recorded scenario only when Sandbox links the posted line to its pending one; otherwise the scripted bank owns it.
   - **Needs repair:** a connection forced into requiring a new sign-in.
   - **Disconnect.**
 
@@ -34,7 +34,7 @@ Read [Testing](TESTING.md) first for shared rules and test-class navigation, and
 - Sandbox cannot produce changed lines, data changing while pages are read, rate limits, bank errors on data calls, account ids that change, or a newly shared account; the scripted bank owns these.
 - Database validation runs after every link scenario.
 - Scenarios:
-  - **Bank changes:** a date; details only; an amount with one other record, with a split, and on an approved transfer; a split difference corrected twice, then gone; an amount changed by hand, left alone until the bank changes the line; an exchange.
+  - **Bank changes:** a date; details only; a field the SDK does not know, alone; an amount with one other record, with a split, and on an approved transfer; a split difference corrected twice, then gone; an amount changed by hand, left alone until the bank changes the line; an exchange.
   - **Deletions:** a plain import; a categorized line; an entry merged with its bank line; one half of an approved transfer; the same deletion read twice; a line a person deleted that the bank lists again; a pending line a person deleted that the bank then posts; a line the bank deleted and lists again, booked as new and proposed as a possible duplicate when the deleted one carried work.
   - **Replacements:** pending to posted with Plaid's link, with the same amount and with a tip, on two pages of one load; a posted line that names a pending one an earlier load deleted, booked as new and proposed as a possible duplicate when the deleted one carried work; a posted line that names a pending one dated before the first day; a new line that names nothing, imported as an ordinary new line.
   - **Reading:** several pages; data changing while pages are read; history not ready yet; a line that cannot be booked.
@@ -49,7 +49,7 @@ Read [Testing](TESTING.md) first for shared rules and test-class navigation, and
 
 ## Other Test Classes
 
-- **Audit log, an `app-test`:** after a finished sign-in, a mapping change, a refused mapping change, and a disconnect, the audit log read through its API holds no token, sign-in address, handle, Plaid connection or account id, or mapping. An ordinary edit of an imported transaction is logged as any edit is, and may show the bank line's id.
+- **Audit log, an `app-test`:** after a finished sign-in, a mapping change, a refused mapping change, and a disconnect, the audit log read through its API holds no token, sign-in address, handle, Plaid connection or account id, or mapping. An ordinary edit of an imported transaction is logged as any edit is, and may show the bank line's id. The bodies logged for an accepted edit, an approval, and a split hold no `raw_payload`.
 - **Migration, an `app-test`:** the migration that adds match links and reading positions follows the migration-fixture rule of [Backend Testing](BACKEND-TESTING.md), on an archived database that holds data.
 - **Launched process, one `e2e-test` script without network:** with both keys the CLI reports Plaid as configured with no connections; with one key it reports Plaid as off and names what is missing; a one-shot session lists the connections of a prepared provider configuration and answers that a sign-in needs the running server; the loading operation is listed as scheduled with a schedule and as manual without one.
 - **Browser, one `frontend-e2e-test` journey on demo data:** open Settings, switch to the Plaid tab, and see both demo connections and their states; change a mapping and confirm its first day; on Review approve an exact link, reject another, accept a suggested category, and see a line's bank details; split apart an approved link and see both records again. Plaid's sign-in page is never automated in a test.
