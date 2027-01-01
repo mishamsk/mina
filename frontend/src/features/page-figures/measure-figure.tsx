@@ -126,7 +126,7 @@ const Change = ({
           name={unavailable}
           text={
             zero
-              ? `Nothing to compare with: the same window a year earlier ${counting ? "counts" : "sums to"} zero.`
+              ? `Nothing to compare with: the same window a year earlier ${counting ? "counts zero" : "sums to zero or almost zero"}.`
               : "Nothing to compare with: one of the two sums has no USD amount."
           }
         >
