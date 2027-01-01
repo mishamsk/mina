@@ -83,7 +83,7 @@ func (b approvalBatch) approve(ctx context.Context, id int64) (Link, SkipReason,
 			return Link{}, SkippedNotExact, nil
 		case !line.IsPosted:
 			return Link{}, SkippedPending, nil
-		case !line.IsPlain:
+		case !line.IsPlain || line.CarriesWork:
 			return Link{}, SkippedNotPlainImport, nil
 		}
 	}

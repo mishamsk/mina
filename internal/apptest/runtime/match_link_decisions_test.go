@@ -418,7 +418,7 @@ func (h *plaidHousehold) requireSkipped(result httpclient.MatchLinkApprovalResul
 
 func TestMatchLinksApproveSeveralWithoutADoubt(t *testing.T) {
 	household := newMatchLinkHousehold(t)
-	household.typed("2026-08-03", "10", "20", "40", "80", "160")
+	household.typed("2026-08-03", "10", "20", "40", "80", "160", "320")
 	pending := bankLine("pending", bankCard, "20", "2026-08-03")
 	pending.Pending = true
 	household.load(apptest.PlaidPage{Added: []apptest.PlaidLine{bankLine("retired", bankChecking, "7000", "2026-08-03")}})
@@ -426,12 +426,18 @@ func TestMatchLinksApproveSeveralWithoutADoubt(t *testing.T) {
 	household.load(apptest.PlaidPage{
 		Added: []apptest.PlaidLine{
 			bankLine("clear", bankCard, "10", "2026-08-03"), pending, bankLine("sorted", bankCard, "40", "2026-08-03"), bankLine("more", bankCard, "90", "2026-08-03"),
-			bankLine("rejected", bankCard, "160", "2026-08-03"),
+			bankLine("rejected", bankCard, "160", "2026-08-03"), bankLine("noted", bankCard, "320", "2026-08-03"),
 			bankLine("out", bankChecking, "5000", "2026-08-03"), bankLine("in", bankCard, "-5000", "2026-08-03"), bankLine("current", bankChecking, "7000", "2026-08-03"),
 		},
 		Removed: []string{"retired"},
 	})
 	household.replaceSuspense(http.StatusOK, household.grocer, &household.food, "sorted")
+	noted, bank := household.line("noted")
+	line, suspense := retainedRecord(noted.Records[bank]), retainedRecord(noted.Records[1-bank])
+	line.Memo = recurringStringPtr("With friends")
+	household.replace(noted, []httpclient.UpdateTransactionRequest_Records_Item{
+		apptest.ExistingTransactionRecord(noted.Records[bank].RecordId, line), apptest.ExistingTransactionRecord(noted.Records[1-bank].RecordId, suspense),
+	})
 	household.rejectLink(household.linkOf("rejected"))
 	named := func(ids ...string) (links []httpclient.MatchLink) {
 		for _, id := range ids {
@@ -440,14 +446,14 @@ func TestMatchLinksApproveSeveralWithoutADoubt(t *testing.T) {
 		return links
 	}
 
-	result := household.approve(named("clear", "pending", "sorted", "more", "rejected", "out", "current")...)
-	household.requireSkipped(result, httpclient.MatchLinkSkippedPending, httpclient.MatchLinkSkippedNotPlainImport, httpclient.MatchLinkSkippedNotExact,
+	result := household.approve(named("clear", "pending", "sorted", "noted", "more", "rejected", "out", "current")...)
+	household.requireSkipped(result, httpclient.MatchLinkSkippedPending, httpclient.MatchLinkSkippedNotPlainImport, httpclient.MatchLinkSkippedNotPlainImport, httpclient.MatchLinkSkippedNotExact,
 		httpclient.MatchLinkSkippedNotProposed, httpclient.MatchLinkSkippedNeedsOwnRequest, httpclient.MatchLinkSkippedNeedsOwnRequest)
 	if len(result.Merged) != 1 || household.describe(result.Merged[0]) != "typed_entry approved exact equal_amount: card:Travel -10 of 2026-08-03 ~ card:Travel -10 #clear" {
 		t.Fatalf("merged = %+v, want only the clear one", result.Merged)
 	}
 
-	for _, link := range named("pending", "sorted", "more", "out", "current") {
+	for _, link := range named("pending", "sorted", "noted", "more", "out", "current") {
 		household.requireMerged(link)
 	}
 	household.requireSkipped(household.approve(httpclient.MatchLink{MatchLinkId: 4711}), httpclient.MatchLinkSkippedNotProposed)
@@ -459,6 +465,7 @@ func TestMatchLinksApproveSeveralWithoutADoubt(t *testing.T) {
 		"2026-08-03: card:Travel -40 posted 2026-08-03 reconciled #sorted | expense:Grocer 40 [Food] reconciled",
 		"2026-08-03: card:Travel -90 posted 2026-08-03 reconciled #more | expense:Grocer 90 [Food] reconciled",
 		"2026-08-03: card:Travel -160 posted 2026-08-03 | expense:Grocer 160 [Food]",
+		"2026-08-03: card:Travel -320 posted 2026-08-03 reconciled #noted | expense:Grocer 320 [Food] reconciled",
 		"2026-08-03: checking:Everyday -7000 posted 2026-08-03 #current | expense:Grocer 7000 [Food]",
 		"2026-08-03: card:Travel -160 posted 2026-08-03 #rejected | system:suspense 160",
 		"2026-08-03: checking:Everyday -5000 posted 2026-08-03 #out | card:Travel 5000 posted 2026-08-03 #in",

@@ -25,7 +25,7 @@ func Operations() []Operation {
 			Method:      "POST",
 			Path:        "/api/match-links/approve",
 			Summary:     "Approve one or several proposed match links.",
-			Description: "Merge the two records of proposed match links by their exact IDs, as the records are now. The bank line's own transaction is deleted and what discards lists is lost, so read both transactions and ask the person first. Name one link to approve any kind; with several, only exact expected bills and typed entries with a posted plain import are merged. The answer lists what was merged and what was skipped with the reason.",
+			Description: "Merge the two records of proposed match links by their exact IDs, as the records are now. The bank line's own transaction is deleted and what discards lists is lost, so read both transactions and ask the person first. Name one link to approve any kind; with several, only exact expected bills and typed entries with a posted plain import that carries no work are merged. The answer lists what was merged and what was skipped with the reason.",
 			MCP: MCPOperation{
 				Group: "match_links", Name: "approve",
 				ReadOnly: false, Destructive: true, Idempotent: false, OpenWorld: false,

@@ -291,7 +291,7 @@ export const findMatchLinks = <ThrowOnError extends boolean = false>(options?: O
 /**
  * Approve one or several proposed match links.
  *
- * Merges the records of each link as they are now, in one database transaction. A transfer whose amounts differ keeps the difference on `system:suspense`. A request with one link approves any kind. A request with several approves only exact links of kind `expected_bill` and `typed_entry` whose bank line is posted and a plain import. Every other link is skipped, and the answer names the reason.
+ * Merges the records of each link as they are now, in one database transaction. A transfer whose amounts differ keeps the difference on `system:suspense`. A request with one link approves any kind. A request with several approves only exact links of kind `expected_bill` and `typed_entry` whose bank line is posted and a plain import that carries no work. Every other link is skipped, and the answer names the reason.
  */
 export const approveMatchLinks = <ThrowOnError extends boolean = false>(options: Options<ApproveMatchLinksData, ThrowOnError>): RequestResult<ApproveMatchLinksResponses, ApproveMatchLinksErrors, ThrowOnError> => (options.client ?? client).post<ApproveMatchLinksResponses, ApproveMatchLinksErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
